@@ -1,7 +1,31 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "neqsim-session",
-  "version": "0.1.0",
-  "description": "Run NeqSim calculations in a Python or Java session and use the public NeqSim agents and skills.",
-  "license": "Apache-2.0"
+  "version": "0.1.1",
+  "description": "Calculate fluid properties, phase equilibria and process flowsheets with NeqSim's open-source Java engine.",
+  "license": "Apache-2.0",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "NeqSim",
+        "shortDescription": "Process simulation and PVT",
+        "longDescription": "Calculate fluid properties and phase equilibria, estimate hydrate formation conditions, or simulate processes such as multistage separation. Engineers, researchers and students can find workflows in the public NeqSim and community agent and skill catalogs. In a session with Python and Java, the plugin runs supported calculations through the NeqSim MCP server. Use the Python or Java API for custom models and additional results. The first run needs access to the runtime downloads or locally installed dependencies.",
+        "developerName": "NeqSim",
+        "category": "Productivity",
+        "capabilities": [
+          "Calculate fluid properties",
+          "Simulate process flowsheets",
+          "Find NeqSim workflows"
+        ],
+        "websiteURL": "https://equinor.github.io/neqsimhome/",
+        "supportURL": "https://github.com/equinor/neqsim/discussions",
+        "logo": "./assets/neqsim-logo.png",
+        "composerIcon": "./assets/neqsim-icon.png",
+        "defaultPrompt": [
+          "Flash 90 mol% methane and 10 mol% water at 20 °C and 40 bara with SRK-CPA. Report the phase compositions.",
+          "Build a three-stage oil and gas separation model and show the flowsheet and stream table."
+        ]
+      }
+    }
+  }
 }

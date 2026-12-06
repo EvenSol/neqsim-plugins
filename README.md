@@ -9,7 +9,7 @@ Run open-source NeqSim thermodynamics and process simulations in the conversatio
 | Codex | Run `codex plugin marketplace add equinor/neqsim-plugins`, then `codex plugin add neqsim-session@neqsim-plugins`. |
 | Claude Code | Run `/plugin marketplace add equinor/neqsim-plugins`, then `/plugin install neqsim-session@neqsim-plugins`. |
 | GitHub Copilot CLI | Run `copilot plugin marketplace add equinor/neqsim-plugins`, then `copilot plugin install neqsim-session@neqsim-plugins`. The repository can also be added as a plugin marketplace in VS Code. |
-| ChatGPT | The session ZIP is the portable skills package for testing in an execution-enabled environment. Public directory installation requires a submitted and approved listing. |
+| ChatGPT | Open **Plugins → Add**, choose the built `neqsim-session.zip`, then select **Add plugin**. The package appears as **NeqSim** with the subtitle *Process simulation and PVT*. |
 
 Try “Use NeqSim to flash a feed of 90 mol% methane and 10 mol% water at 20 °C and 40 bara using SRK-CPA. Report both phase compositions and check the component balances.” An executor with compatible Python and Java can run it in the conversation. Browser access to an executor, a JVM and package downloads depends on the environment. The session plugin has no external calculation endpoint.
 
@@ -26,6 +26,8 @@ python plugins/neqsim-session/skills/neqsim-session/scripts/catalog.py pvt --kin
 ```
 
 On Windows PowerShell activate the environment with `.\.venv\Scripts\Activate.ps1`. For MCP on PowerShell, pipe the input using `Get-Content -Raw PATH_TO_JSON | python PATH_TO_MCP_SCRIPT --call runFlash`. The first MCP run downloads the official 3.30.0 Java runner and verifies its SHA-256. Subsequent starts use the cached JAR. Set `NEQSIM_MCP_JAR` for an existing trusted runner, `NEQSIM_MCP_CACHE` for a different cache directory or `JAVA_TOOL_OPTIONS` for a larger study. Once the JAR, wheel and JVM are available, the calculation runs offline. The Python binding calls the Java engine in the same process. For another fluid or flowsheet, use the appropriate upstream agent and the full NeqSim API.
+
+The session ZIP includes the NeqSim wordmark for the listing and the circular emblem for the chat composer. Both are square crops of the [original NeqSim artwork](https://github.com/equinor/neqsimhome/blob/1c1c406d68362c267aa4064dbbf2ea0aa80db5e8/figures/neqsimlogocircleflat.PNG). Edit the listing text and image paths in `plugins/neqsim-session/plugin.json`. The build copies those fields into the compatibility manifest used by older ZIP importers.
 
 ## Build the distribution
 
