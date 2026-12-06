@@ -2,6 +2,7 @@
 
 import json
 import math
+import struct
 import subprocess
 import sys
 from importlib.metadata import distribution
@@ -23,6 +24,22 @@ def main():
         TemporaryDirectory() as tmp,
         ZipFile(ROOT / "dist/neqsim-session.zip") as archive,
     ):
+        manifest = json.loads(archive.read("plugin.json"))
+        codex = json.loads(archive.read(".codex-plugin/plugin.json"))
+        claude = json.loads(archive.read(".claude-plugin/plugin.json"))
+        for field in ("name", "version", "description"):
+            assert manifest[field] == codex[field] == claude[field]
+        listing = manifest["extensions"]["com.openai"]["interface"]
+        assert listing == codex["interface"] and listing["displayName"] == "NeqSim"
+        assert 0 < len(listing["shortDescription"]) <= 30
+        assert 0 < len(listing["longDescription"]) <= 4000
+        for field in ("logo", "composerIcon"):
+            path = listing[field]
+            assert path.startswith("./assets/")
+            image = archive.read(path[2:])
+            assert image.startswith(b"\x89PNG\r\n\x1a\n") and len(image) <= 5 * 1024**2
+            width, height = struct.unpack_from(">II", image, 16)
+            assert width == height and 48 <= width <= 4096
         archive.extractall(tmp)
         scripts = Path(tmp) / "skills/neqsim-session/scripts"
         result = json.loads(run(sys.executable, scripts / "flash.py"))

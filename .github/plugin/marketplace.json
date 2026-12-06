@@ -6,9 +6,9 @@
   "plugins": [
     {
       "name": "neqsim-session",
-      "description": "Run NeqSim calculations in a Python or Java session and use the public NeqSim agents and skills.",
+      "description": "Calculate fluid properties, phase equilibria and process flowsheets with NeqSim's open-source Java engine.",
       "source": "./plugins/neqsim-session",
-      "version": "0.1.0"
+      "version": "0.1.1"
     }
   ]
 }
