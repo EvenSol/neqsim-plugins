@@ -1,0 +1,35 @@
+name: Build and verify public plugins
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-distribution:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build from pinned public sources
+        run: |
+          python -m pip install PyYAML==6.0.3
+          python tools/build.py --fetch --workspace "$RUNNER_TEMP/neqsim-sources"
+      - name: Verify a real PVT workflow and compare Python with Java
+        run: |
+          python -m pip install mcp==1.29.0 neqsim==3.30.0 "$RUNNER_TEMP/neqsim-sources/neqsim-community-skills/skills/pvt/neqsim-fluid-quality-check"
+          python tests/check_session.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: neqsim-public-plugins
+          path: dist/*.zip
+          if-no-files-found: error

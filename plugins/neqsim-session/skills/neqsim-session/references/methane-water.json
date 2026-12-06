@@ -1,0 +1,9 @@
+{
+  "components": "{\"methane\":0.9,\"water\":0.1}",
+  "temperature": 293.15,
+  "temperatureUnit": "K",
+  "pressure": 40.0,
+  "pressureUnit": "bara",
+  "eos": "CPA",
+  "flashType": "TP"
+}

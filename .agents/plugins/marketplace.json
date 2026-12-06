@@ -1,0 +1,20 @@
+{
+  "name": "neqsim-plugins",
+  "interface": {
+    "displayName": "NeqSim"
+  },
+  "plugins": [
+    {
+      "name": "neqsim-session",
+      "source": {
+        "source": "local",
+        "path": "./plugins/neqsim-session"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Engineering"
+    }
+  ]
+}
