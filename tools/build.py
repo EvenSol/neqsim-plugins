@@ -149,6 +149,19 @@ def main():
         shutil.copytree(
             SESSION, session, ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
         )
+        # Older ZIP importers read presentation metadata from the Codex manifest.
+        manifest = json.loads((session / "plugin.json").read_text())
+        compatibility = {
+            key: manifest[key] for key in ("name", "version", "description", "license")
+        }
+        compatibility["skills"] = "./skills/"
+        compatibility["interface"] = manifest["extensions"]["com.openai"]["interface"]
+        codex = session / ".codex-plugin"
+        codex.mkdir()
+        (codex / "plugin.json").write_text(
+            json.dumps(compatibility, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
         shutil.copy2(ROOT / "LICENSE", session / "LICENSE")
         zip_tree(session, stage / "neqsim-session.zip")
 
