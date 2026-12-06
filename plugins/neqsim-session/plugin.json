@@ -1,0 +1,7 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "neqsim-session",
+  "version": "0.1.0",
+  "description": "Run NeqSim calculations in a Python or Java session and use the public NeqSim agents and skills.",
+  "license": "Apache-2.0"
+}

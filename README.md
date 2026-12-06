@@ -1,2 +1,59 @@
-# neqsim-plugins
-neqsim-plugins
+# NeqSim plugins
+
+Run open-source NeqSim thermodynamics and process simulations in the conversation. The plugin uses the official Java MCP server for supported calculations and the full NeqSim API through Python or Java for other calculations. The session plugin also locates workflows from NeqSim core, NeqSim Community Agents and NeqSim Community Skills. Each source link identifies the exact revision used in the build.
+
+## Use the session plugin
+
+| Client | Installation from this repository |
+| --- | --- |
+| Codex | Run `codex plugin marketplace add equinor/neqsim-plugins`, then `codex plugin add neqsim-session@neqsim-plugins`. |
+| Claude Code | Run `/plugin marketplace add equinor/neqsim-plugins`, then `/plugin install neqsim-session@neqsim-plugins`. |
+| GitHub Copilot CLI | Run `copilot plugin marketplace add equinor/neqsim-plugins`, then `copilot plugin install neqsim-session@neqsim-plugins`. The repository can also be added as a plugin marketplace in VS Code. |
+| ChatGPT | The session ZIP is the portable skills package for testing in an execution-enabled environment. Public directory installation requires a submitted and approved listing. |
+
+Try “Use NeqSim to flash a feed of 90 mol% methane and 10 mol% water at 20 °C and 40 bara using SRK-CPA. Report both phase compositions and check the component balances.” An executor with compatible Python and Java can run it in the conversation. Browser access to an executor, a JVM and package downloads depends on the environment. The session plugin has no external calculation endpoint.
+
+To reproduce from this checkout with Java 21 and Python 3.12, use a virtual environment:
+
+```sh
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install mcp==1.29.0 neqsim==3.30.0
+python plugins/neqsim-session/skills/neqsim-session/scripts/mcp_session.py --list
+python plugins/neqsim-session/skills/neqsim-session/scripts/mcp_session.py --call runFlash < plugins/neqsim-session/skills/neqsim-session/references/methane-water.json
+python plugins/neqsim-session/skills/neqsim-session/scripts/flash.py
+python plugins/neqsim-session/skills/neqsim-session/scripts/catalog.py pvt --kind agent
+```
+
+On Windows PowerShell activate the environment with `.\.venv\Scripts\Activate.ps1`. For MCP on PowerShell, pipe the input using `Get-Content -Raw PATH_TO_JSON | python PATH_TO_MCP_SCRIPT --call runFlash`. The first MCP run downloads the official 3.30.0 Java runner and verifies its SHA-256. Subsequent starts use the cached JAR. Set `NEQSIM_MCP_JAR` for an existing trusted runner, `NEQSIM_MCP_CACHE` for a different cache directory or `JAVA_TOOL_OPTIONS` for a larger study. Once the JAR, wheel and JVM are available, the calculation runs offline. The Python binding calls the Java engine in the same process. For another fluid or flowsheet, use the appropriate upstream agent and the full NeqSim API.
+
+## Build the distribution
+
+Run from this repository. Choose a new workspace directory for the three pinned public source checkouts, or supply existing clean checkouts at those exact commits.
+
+```sh
+python -m pip install PyYAML==6.0.3
+python tools/build.py --fetch --workspace ../neqsim-public-sources
+```
+
+| Output | Contents |
+| --- | --- |
+| `dist/neqsim-session.zip` | Portable session skill, session-local Java MCP launcher, direct Python flash example and searchable pinned index of every public core/community agent and skill. Reading an indexed workflow requires GitHub access, a source checkout or the full packs. |
+| `dist/neqsim-public-packs.zip` | The actual public skills, code and agent definitions assembled by NeqSim's existing builder, native agent files for Claude Code and Copilot, and the version-pinned local MCP launcher. Extract to a directory and add that directory as a local marketplace. Install both `neqsim` and `neqsim-community` for the complete set. |
+
+The full packs use the upstream Copilot installer hooks. In other clients install any Python package required by a community skill into the session environment as documented by that skill. The local MCP launcher downloads the matching MCP runner when needed and supports an existing JAR through `NEQSIM_MCP_JAR`.
+
+CI builds both archives, installs the community composition checker, runs the MCP and direct flashes from the extracted session ZIP, checks phase and component balances and compares the output with a direct Java call. Download the archives from the workflow run's `neqsim-public-plugins` artifact. To reproduce its final check:
+
+```sh
+python -m pip install ../neqsim-public-sources/neqsim-community-skills/skills/pvt/neqsim-fluid-quality-check
+python tests/check_session.py
+```
+
+Update the revisions in `plugins/neqsim-session/skills/neqsim-session/references/sources.json` and regenerate the tracked index with `python tools/build.py --workspace PATH --refresh-index` when releasing a new catalog. Keep the tested wheel version and the local MCP runner version aligned. The private enterprise marketplace has its own release process.
+
+## Directory status
+
+This repository prepares installable packages. Public ChatGPT and Claude directory approval and publication are separate publisher steps. The local session package targets environments that already provide code execution. A hosted MCP deployment is an option for clients without a suitable executor.
+
+[OpenAI plugin submission](https://developers.openai.com/plugins/deploy/submission) · [Claude directory](https://claude.com/docs/build/overview) · [GitHub Copilot marketplaces](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/create-and-share-plugin-marketplaces)

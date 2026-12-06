@@ -1,0 +1,14 @@
+{
+  "name": "neqsim-plugins",
+  "owner": {
+    "name": "Equinor / NeqSim"
+  },
+  "plugins": [
+    {
+      "name": "neqsim-session",
+      "description": "Run NeqSim calculations in a Python or Java session and use the public NeqSim agents and skills.",
+      "source": "./plugins/neqsim-session",
+      "version": "0.1.0"
+    }
+  ]
+}

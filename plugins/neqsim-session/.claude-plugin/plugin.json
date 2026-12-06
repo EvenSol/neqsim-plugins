@@ -1,0 +1,6 @@
+{
+  "name": "neqsim-session",
+  "version": "0.1.0",
+  "description": "Run NeqSim calculations in a Python or Java session and use the public NeqSim agents and skills.",
+  "license": "Apache-2.0"
+}
