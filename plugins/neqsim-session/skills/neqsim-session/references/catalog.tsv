@@ -1,4 +1,5 @@
 kind	id	repo	path
+agent	anp-regulatory-agent	neqsim-community-agents	agents/anp-regulatory-agent/AGENT.md
 agent	artificial-lift-agent	neqsim-community-agents	agents/artificial-lift-agent/AGENT.md
 agent	asset-economics-agent	neqsim-community-agents	agents/asset-economics-agent/AGENT.md
 agent	brazil-offshore-infrastructure-agent	neqsim-community-agents	agents/brazil-offshore-infrastructure-agent/AGENT.md
@@ -156,7 +157,9 @@ skill	neqsim-advanced-control-mpc-and-virtual-sensing	neqsim	.github/skills/neqs
 skill	neqsim-ageing-life-extension-screening	neqsim-community-skills	skills/process/neqsim-ageing-life-extension-screening/SKILL.md
 skill	neqsim-agent-handoff	neqsim	.github/skills/neqsim-agent-handoff/SKILL.md
 skill	neqsim-agentic-process-optimization	neqsim	.github/skills/neqsim-agentic-process-optimization/SKILL.md
+skill	neqsim-anp-natural-gas-specification	neqsim-community-skills	skills/process/neqsim-anp-natural-gas-specification/SKILL.md
 skill	neqsim-anp-open-data	neqsim-community-skills	skills/field-development/neqsim-anp-open-data/SKILL.md
+skill	neqsim-anp-regulatory-framework	neqsim-community-skills	skills/process/neqsim-anp-regulatory-framework/SKILL.md
 skill	neqsim-anp-well-production-history	neqsim-community-skills	skills/field-development/neqsim-anp-well-production-history/SKILL.md
 skill	neqsim-api-patterns	neqsim	.github/skills/neqsim-api-patterns/SKILL.md
 skill	neqsim-artificial-lift-screening	neqsim-community-skills	skills/field-development/neqsim-artificial-lift-screening/SKILL.md
@@ -306,6 +309,7 @@ skill	neqsim-plant-layout-delivery	neqsim	.github/skills/neqsim-plant-layout-del
 skill	neqsim-plant-layout-geometry	neqsim	.github/skills/neqsim-plant-layout-geometry/SKILL.md
 skill	neqsim-plant-layout-study	neqsim	.github/skills/neqsim-plant-layout-study/SKILL.md
 skill	neqsim-platform-modeling	neqsim	.github/skills/neqsim-platform-modeling/SKILL.md
+skill	neqsim-plugin-status	neqsim-community-skills	skills/devtools/neqsim-plugin-status/SKILL.md
 skill	neqsim-polymeric-flowline-screening	neqsim-community-skills	skills/subsea/neqsim-polymeric-flowline-screening/SKILL.md
 skill	neqsim-power-generation	neqsim	.github/skills/neqsim-power-generation/SKILL.md
 skill	neqsim-pressure-drop-screening	neqsim-community-skills	skills/process/neqsim-pressure-drop-screening/SKILL.md
@@ -355,6 +359,7 @@ skill	neqsim-reservoir-mercury-estimation	neqsim	.github/skills/neqsim-reservoir
 skill	neqsim-reservoir-mercury-estimation	neqsim-community-skills	skills/subsurface/neqsim-reservoir-mercury-estimation/SKILL.md
 skill	neqsim-reservoir-model-builder	neqsim-community-skills	skills/field-development/neqsim-reservoir-model-builder/SKILL.md
 skill	neqsim-reservoir-souring-correlation	neqsim-community-skills	skills/subsurface/neqsim-reservoir-souring-correlation/SKILL.md
+skill	neqsim-reservoir-surface-coupling	neqsim-community-skills	skills/field-development/neqsim-reservoir-surface-coupling/SKILL.md
 skill	neqsim-resource-classification-screening	neqsim-community-skills	skills/field-development/neqsim-resource-classification-screening/SKILL.md
 skill	neqsim-riser-well-assignment	neqsim-community-skills	skills/subsea/neqsim-riser-well-assignment/SKILL.md
 skill	neqsim-root-cause-analysis	neqsim	.github/skills/neqsim-root-cause-analysis/SKILL.md

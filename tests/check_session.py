@@ -43,6 +43,7 @@ def main():
         archive.extractall(tmp)
         scripts = Path(tmp) / "skills/neqsim-session/scripts"
         result = json.loads(run(sys.executable, scripts / "flash.py"))
+        assert result["neqsim_python_version"] == "3.31.0"
         example = scripts.parent / "references/methane-water.json"
         with example.open() as args:
             response = json.loads(
@@ -59,8 +60,19 @@ def main():
             payload["tool"] == "runFlash"
             and payload["qualityGate"]["verdict"] == "passed"
         )
-        for name in ("pvt-agent", "neqsim-fluid-quality-check"):
+        for name in (
+            "pvt-agent", "neqsim-fluid-quality-check", "anp-regulatory-agent",
+            "neqsim-reservoir-surface-coupling", "neqsim-plugin-status",
+            "neqsim-anp-natural-gas-specification", "neqsim-anp-regulatory-framework",
+        ):
             assert name in run(sys.executable, scripts / "catalog.py", name)
+    with ZipFile(ROOT / "dist/neqsim-public-packs.zip") as archive:
+        for package in ("neqsim", "neqsim-community"):
+            full_manifest = json.loads(archive.read(f"{package}/plugin.json"))
+            assert full_manifest["version"] == manifest["version"]
+        properties = archive.read("neqsim/servers/neqsim-mcp-server.properties").decode()
+        assert "version=3.31.0\n" in properties
+        assert "jar=neqsim-mcp-server-3.31.0-runner.jar\n" in properties
     checker = FluidQualityChecker(required_components=("methane", "water"))
     assert checker.check(result["feed_mole_fraction"]).is_usable
     assert not checker.check({"methane": 0.9, "water": -0.1}).is_usable

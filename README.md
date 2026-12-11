@@ -2,6 +2,8 @@
 
 Run open-source NeqSim thermodynamics and process simulations in the conversation. The plugin uses the official Java MCP server for supported calculations and the full NeqSim API through Python or Java for other calculations. The session plugin also locates workflows from NeqSim core, NeqSim Community Agents and NeqSim Community Skills. Each source link identifies the exact revision used in the build.
 
+The current distribution targets [NeqSim 3.31.0](https://github.com/equinor/neqsim/releases/tag/v3.31.0) and includes the refreshed public community agent and skill catalog. The session and full-pack plugin versions are advanced together so clients can detect upgrades.
+
 ## Use the session plugin
 
 | Client | Installation from this repository |
@@ -18,14 +20,14 @@ To reproduce from this checkout with Java 21 and Python 3.12, use a virtual envi
 ```sh
 python -m venv .venv
 . .venv/bin/activate
-python -m pip install mcp==1.29.0 neqsim==3.30.0
+python -m pip install mcp==1.29.0 neqsim==3.31.0
 python plugins/neqsim-session/skills/neqsim-session/scripts/mcp_session.py --list
 python plugins/neqsim-session/skills/neqsim-session/scripts/mcp_session.py --call runFlash < plugins/neqsim-session/skills/neqsim-session/references/methane-water.json
 python plugins/neqsim-session/skills/neqsim-session/scripts/flash.py
 python plugins/neqsim-session/skills/neqsim-session/scripts/catalog.py pvt --kind agent
 ```
 
-On Windows PowerShell activate the environment with `.\.venv\Scripts\Activate.ps1`. For MCP on PowerShell, pipe the input using `Get-Content -Raw PATH_TO_JSON | python PATH_TO_MCP_SCRIPT --call runFlash`. The first MCP run downloads the official 3.30.0 Java runner and verifies its SHA-256. Subsequent starts use the cached JAR. Set `NEQSIM_MCP_JAR` for an existing trusted runner, `NEQSIM_MCP_CACHE` for a different cache directory or `JAVA_TOOL_OPTIONS` for a larger study. Once the JAR, wheel and JVM are available, the calculation runs offline. The Python binding calls the Java engine in the same process. For another fluid or flowsheet, use the appropriate upstream agent and the full NeqSim API.
+On Windows PowerShell activate the environment with `.\.venv\Scripts\Activate.ps1`. For MCP on PowerShell, pipe the input using `Get-Content -Raw PATH_TO_JSON | python PATH_TO_MCP_SCRIPT --call runFlash`. The first MCP run downloads the official 3.31.0 Java runner and verifies its SHA-256. Subsequent starts use the cached JAR. Set `NEQSIM_MCP_JAR` for an existing trusted runner, `NEQSIM_MCP_CACHE` for a different cache directory or `JAVA_TOOL_OPTIONS` for a larger study. Once the JAR, wheel and JVM are available, the calculation runs offline. The Python binding calls the Java engine in the same process. For another fluid or flowsheet, use the appropriate upstream agent and the full NeqSim API.
 
 The session ZIP includes the NeqSim wordmark for the listing and the circular emblem for the chat composer. Both are square crops of the [original NeqSim artwork](https://github.com/equinor/neqsimhome/blob/1c1c406d68362c267aa4064dbbf2ea0aa80db5e8/figures/neqsimlogocircleflat.PNG). Edit the listing text and image paths in `plugins/neqsim-session/plugin.json`. The build copies those fields into the compatibility manifest used by older ZIP importers.
 

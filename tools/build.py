@@ -16,7 +16,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SESSION = ROOT / "plugins/neqsim-session"
 REFERENCES = SESSION / "skills/neqsim-session/references"
-RUNTIME_VERSION = "3.30.0"
+RUNTIME_VERSION = "3.31.0"
 
 
 def source_repos(workspace, fetch):
@@ -174,6 +174,8 @@ def main():
                 full,
                 "--mcp-version",
                 RUNTIME_VERSION,
+                "--set-version",
+                manifest["version"],
                 "--only",
                 "neqsim",
                 "neqsim-community",

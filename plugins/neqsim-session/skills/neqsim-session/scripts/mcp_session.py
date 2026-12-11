@@ -16,10 +16,10 @@ from urllib.request import urlopen
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-RELEASE = "3.30.0"
+RELEASE = "3.31.0"
 JAR_NAME = f"neqsim-mcp-server-{RELEASE}-runner.jar"
 JAR_URL = f"https://github.com/equinor/neqsim/releases/download/v{RELEASE}/{JAR_NAME}"
-SHA256 = "01d7c028d3bf1f42eaf7de0b3d13272dd00553d19225b4daa943c982512f9f7f"
+SHA256 = "937959d051ab3689289839fc59e5f1d0595b6515d9966d9588220efc4141f20e"
 
 
 def verified(path):
