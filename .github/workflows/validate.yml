@@ -26,7 +26,7 @@ jobs:
           python tools/build.py --fetch --workspace "$RUNNER_TEMP/neqsim-sources"
       - name: Verify a real PVT workflow and compare Python with Java
         run: |
-          python -m pip install mcp==1.29.0 neqsim==3.30.0 "$RUNNER_TEMP/neqsim-sources/neqsim-community-skills/skills/pvt/neqsim-fluid-quality-check"
+          python -m pip install mcp==1.29.0 neqsim==3.31.0 "$RUNNER_TEMP/neqsim-sources/neqsim-community-skills/skills/pvt/neqsim-fluid-quality-check"
           python tests/check_session.py
       - uses: actions/upload-artifact@v4
         with:
