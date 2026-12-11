@@ -27,8 +27,19 @@ def main():
         manifest = json.loads(archive.read("plugin.json"))
         codex = json.loads(archive.read(".codex-plugin/plugin.json"))
         claude = json.loads(archive.read(".claude-plugin/plugin.json"))
-        for field in ("name", "version", "description"):
-            assert manifest[field] == codex[field] == claude[field]
+        for field in ("name", "version", "description", "license"):
+            assert manifest[field] == codex[field] == claude[field], (
+                f"Manifest mismatch for {field}: root={manifest[field]!r}, "
+                f"Codex={codex[field]!r}, Claude={claude[field]!r}"
+            )
+        # Direct marketplace installs use the tracked Claude manifest, not the ZIP.
+        tracked_claude = json.loads(
+            (ROOT / "plugins/neqsim-session/.claude-plugin/plugin.json").read_text()
+        )
+        for field in ("name", "version", "description", "license"):
+            assert tracked_claude[field] == manifest[field], (
+                f"Tracked Claude manifest mismatch for {field}"
+            )
         listing = manifest["extensions"]["com.openai"]["interface"]
         assert listing == codex["interface"] and listing["displayName"] == "NeqSim"
         assert 0 < len(listing["shortDescription"]) <= 30

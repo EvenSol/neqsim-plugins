@@ -162,6 +162,18 @@ def main():
             json.dumps(compatibility, indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
         )
+        # Derive Claude identity from the same canonical manifest as Codex.
+        # A stale tracked compatibility manifest must not leak into a release ZIP.
+        claude = session / ".claude-plugin"
+        claude.mkdir(exist_ok=True)
+        (claude / "plugin.json").write_text(
+            json.dumps(
+                {key: manifest[key] for key in ("name", "version", "description", "license")},
+                indent=2,
+                ensure_ascii=False,
+            ) + "\n",
+            encoding="utf-8",
+        )
         shutil.copy2(ROOT / "LICENSE", session / "LICENSE")
         zip_tree(session, stage / "neqsim-session.zip")
 
