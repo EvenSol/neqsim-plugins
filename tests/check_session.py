@@ -53,6 +53,35 @@ def main():
                     text=True,
                 )
             )
+        # Verify the SDK-free transport against the real pinned Java runner.
+        with example.open() as args:
+            stdio_response = json.loads(subprocess.check_output(
+                [sys.executable, scripts / "mcp_stdio.py", "--call", "runFlash"],
+                stdin=args, text=True,
+            ))
+        assert not stdio_response.get("isError")
+        stdio_payload = json.loads(stdio_response["content"][0]["text"])
+        assert stdio_payload["status"] == "success"
+        assert stdio_payload["provenance"]["converged"]
+        advertised = json.loads(run(sys.executable, scripts / "mcp_stdio.py", "--list"))
+        assert {"runFlash", "runProcess", "sizeEquipment", "generateReport"} <= set(advertised)
+        process = {
+            "fluid": {"model": "SRK", "temperature": 298.15, "pressure": 50.0,
+                      "mixingRule": "classic",
+                      "components": {"methane": 0.85, "ethane": 0.10, "propane": 0.05}},
+            "process": [
+                {"type": "Stream", "name": "feed", "properties": {"flowRate": [10000.0, "kg/hr"]}},
+                {"type": "Separator", "name": "HP Sep", "inlet": "feed"},
+            ],
+        }
+        process_response = json.loads(subprocess.check_output(
+            [sys.executable, scripts / "mcp_stdio.py", "--call", "runProcess"],
+            input=json.dumps({"processJson": process}), text=True,
+        ))
+        assert not process_response.get("isError")
+        process_payload = json.loads(process_response["content"][0]["text"])
+        assert process_payload["status"] == "success", process_payload
+        assert process_payload["provenance"]["converged"], process_payload
         assert not response.get("isError")
         payload = json.loads(response["content"][0]["text"])
         assert payload["status"] == "success" and payload["provenance"]["converged"]
