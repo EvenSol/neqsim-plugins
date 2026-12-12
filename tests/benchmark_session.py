@@ -51,6 +51,17 @@ async def benchmark(folder):
                 assert abs(phase["mole_fraction"] - expected["mole_fraction"]) <= 1e-8
                 for name, value in expected["composition"].items():
                     assert abs(phase["composition"][name] - value) <= 1e-8
+        subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-S",
+                ROOT / "tests/full_pack_replay.py",
+                folder,
+                saved,
+            ],
+            check=True,
+        )
         # Physical identity, not list order, defines each phase.
         capture["results"][0]["phases"].reverse()
         saved.write_text(json.dumps(capture))
