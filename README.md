@@ -31,6 +31,10 @@ On Windows PowerShell activate the environment with `.\.venv\Scripts\Activate.ps
 
 The session ZIP includes the NeqSim wordmark for the listing and the circular emblem for the chat composer. Both are square crops of the [original NeqSim artwork](https://github.com/equinor/neqsimhome/blob/1c1c406d68362c267aa4064dbbf2ea0aa80db5e8/figures/neqsimlogocircleflat.PNG). Edit the listing text and image paths in `plugins/neqsim-session/plugin.json`. The build copies those fields into the compatibility manifest used by older ZIP importers.
 
+## Engineering history example
+
+[`examples/tie-in-engineering-history`](examples/tie-in-engineering-history/README.md) is a worked agent study: four synthetic subsea wells tied in to an existing host, 27 recorded trials at two model fidelities and the decisions drawn from them. The session skill includes `scripts/study_history.py`, an append-only, hash-chained record of hypotheses, model runs and decisions for any iterative study.
+
 ## Build the distribution
 
 Run from this repository. Choose a new workspace directory for the three pinned public source checkouts, or supply existing clean checkouts at those exact commits.

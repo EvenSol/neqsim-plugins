@@ -28,6 +28,8 @@ jobs:
         run: |
           python -m pip install mcp==1.29.0 neqsim==3.31.0 "$RUNNER_TEMP/neqsim-sources/neqsim-community-skills/skills/pvt/neqsim-fluid-quality-check"
           python tests/check_session.py
+      - name: Verify the study history tool and the recorded tie-in history
+        run: python tests/check_history.py
       - uses: actions/upload-artifact@v4
         with:
           name: neqsim-public-plugins

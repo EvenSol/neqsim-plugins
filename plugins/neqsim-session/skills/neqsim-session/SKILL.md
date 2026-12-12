@@ -26,3 +26,21 @@ Search `references/catalog.tsv` for the relevant agent or skill. It contains bot
 Open the selected workflow and its required skills. Use local pinned checkouts, the full public packs, or GitHub access in the session. Resolve relative links and supporting package files against the original source directory. Community agents may distinguish required skills from optional context skills. For a composition/PVT task, start with `pvt-agent` and its required `neqsim-fluid-quality-check` skill. For code-bearing skills, use the package and documented entry point at the same revision.
 
 Report the actual engine version, model, input basis, units and numerical results. Preserve model warnings and distinguish component-balance checks from validation against measured data.
+
+## Keep an engineering history for iterative studies
+
+When a study runs more than a few model trials (an optimisation, a tie-in screening, a design search), record every trial with `scripts/study_history.py`. For the optimisation loop itself, follow the core `neqsim-agentic-process-optimization` skill. For a task that continues after its first report, use the core `neqsim-continuous-task-improvement` ledger. This history covers the iterations inside one study.
+
+```python
+import study_history as history
+trial = history.record_trial("history.jsonl", hypothesis="...", decisions=decisions, parent="T-003",
+                             status=status, results=results, utilisation=utilisation,
+                             engine={"neqsim": "3.31.0"}, model_sha256=history.file_sha256("model.py"))
+history.record_decision("history.jsonl", trials=[trial["id"]], verdict="adopt", rationale="...")
+```
+
+- Write the hypothesis before the run and the decision (`adopt`, `reject`, `verify` or `park`) after it.
+- Give a trial the status `unknown` when a solver did not converge or a unit failed. An unknown trial is never evidence about the design and never the best design.
+- Score every trial on the whole facility. A change that improves one unit can break a limit elsewhere.
+- Re-run the leading designs at a higher model fidelity before recommending one, and record those runs in the same history.
+- Never edit earlier lines. Correct a mistake with a new decision event. `python scripts/study_history.py check history.jsonl` detects changed or removed lines, and `render` writes a Markdown view.
