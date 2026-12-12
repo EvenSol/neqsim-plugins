@@ -207,7 +207,12 @@ def build(args, repos):
         stage = Path(tmp)
         session = stage / "neqsim-session"
         shutil.copytree(
-            SESSION, session, ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
+            SESSION,
+            session,
+            ignore=shutil.ignore_patterns(
+                "__pycache__", "*.pyc", "*.sqlite", "*.sqlite3", "*.db",
+                "*.sqlite-*", "*.sqlite3-*", "*.db-*",
+            ),
         )
         # Older ZIP importers read presentation metadata from the Codex manifest.
         manifest = json.loads((session / "plugin.json").read_text())

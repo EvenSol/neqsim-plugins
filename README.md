@@ -70,6 +70,10 @@ This repository prepares installable packages. Public ChatGPT and Claude directo
 
 [OpenAI plugin submission](https://developers.openai.com/plugins/deploy/submission) · [Claude directory](https://claude.com/docs/build/overview) · [GitHub Copilot marketplaces](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/create-and-share-plugin-marketplaces)
 
+## Engineering history (experimental)
+
+The session plugin includes an opt-in, local SQLite engineering history adapter. See the [engineering history guide](plugins/neqsim-session/skills/neqsim-session/references/engineering-history.md) for project-scoped study records, failed simulations, provenance, search, export and the engineering harness roadmap. It does not automatically collect or publish project information.
+
 ## Enterprise extensions
 
 Companies can build private plugins, agents and skills around pinned public releases. Keep company catalogs, data adapters and standards in separately governed packages. The public builder accepts only the three public source repositories. See the [proposed extension model and qualification exercise](docs/development-prompt.md#design-for-companies-building-their-own-plugins). Run `python tests/test_public_sources.py` to check the public source boundary.

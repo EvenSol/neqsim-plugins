@@ -78,6 +78,12 @@ def main():
         archive.extractall(tmp)
         scripts = Path(tmp) / "skills/neqsim-session/scripts"
         check_catalog(scripts)
+        assert (scripts.parent / "references/engineering-history.md").is_file()
+        with TemporaryDirectory() as project:
+            history = [sys.executable, scripts / "engineering_history.py",
+                       "--db", Path(project) / "history.sqlite"]
+            assert json.loads(run(*history, "init")) == {"schema_version": 1}
+            assert json.loads(run(*history, "search", "separation")) == []
         result = json.loads(run(sys.executable, scripts / "flash.py"))
         assert result["neqsim_python_version"] == "3.31.0"
         example = scripts.parent / "references/methane-water.json"
