@@ -54,6 +54,12 @@ def check_example():
     assert (EXAMPLE / "HISTORY.md").read_text() == history.render(
         path, ["export_oil_Sm3_per_d", "tie_in_rate_kg_per_h"]) + "\n"
 
+    import build_article
+
+    events, all_trials, verdict = build_article.load()
+    figure = build_article.figure_trials(all_trials, verdict)
+    assert (EXAMPLE / "figures/trials.svg").read_text(encoding="utf-8") == figure, "run build_article.py"
+
     import tie_in_case
     from trial import flat_results
 

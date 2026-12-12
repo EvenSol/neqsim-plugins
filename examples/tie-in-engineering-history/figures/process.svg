@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 340" role="img" aria-label="The work process: five steps in a loop, each recorded in the history" font-family="'Archivo Variable', Archivo, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+<rect width="960" height="340" rx="10" fill="#ffffff"/>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#10293a"/></marker></defs>
+<path d="M848.0 78 C 848.0 22, 112.0 22, 112.0 75" fill="none" stroke="#10293a" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="480.0" y="30.0" font-size="13" fill="#5b6f7c" text-anchor="middle" font-weight="400" >Next trial builds on what was learned</text>
+<rect x="32" y="78" width="160" height="92" rx="8" fill="#ffffff" stroke="#10293a" stroke-width="1.5"/>
+<text x="46.0" y="104.0" font-size="13" fill="#5b6f7c" text-anchor="start" font-weight="600" >1</text>
+<text x="46.0" y="126.0" font-size="15" fill="#10293a" text-anchor="start" font-weight="650" >State a hypothesis</text>
+<text x="46.0" y="145.0" font-size="12" fill="#5b6f7c" text-anchor="start" font-weight="400" >What should change,</text>
+<text x="46.0" y="160.0" font-size="12" fill="#5b6f7c" text-anchor="start" font-weight="400" >and why</text>
+<line x1="195" y1="124.0" x2="213" y2="124.0" stroke="#10293a" stroke-width="1.5" marker-end="url(#arrow)"/>
+<line x1="112.0" y1="170" x2="112.0" y2="218" stroke="#b9c7cf" stroke-width="1.5" stroke-dasharray="3 4"/>
+<rect x="216" y="78" width="160" height="92" rx="8" fill="#ffffff" stroke="#10293a" stroke-width="1.5"/>
+<text x="230.0" y="104.0" font-size="13" fill="#5b6f7c" text-anchor="start" font-weight="600" >2</text>
+<text x="230.0" y="126.0" font-size="15" fill="#10293a" text-anchor="start" font-weight="650" >Change the model</text>
+<text x="230.0" y="145.0" font-size="12" fill="#5b6f7c" text-anchor="start" font-weight="400" >One or two decisions,</text>
+<text x="230.0" y="160.0" font-size="12" fill="#5b6f7c" text-anchor="start" font-weight="400" >from a parent trial</text>
+<line x1="379" y1="124.0" x2="397" y2="124.0" stroke="#10293a" stroke-width="1.5" marker-end="url(#arrow)"/>
+<line x1="296.0" y1="170" x2="296.0" y2="218" stroke="#b9c7cf" stroke-width="1.5" stroke-dasharray="3 4"/>
+<rect x="400" y="78" width="160" height="92" rx="8" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<text x="414.0" y="104.0" font-size="13" fill="#dbeafc" text-anchor="start" font-weight="600" >3</text>
+<text x="414.0" y="126.0" font-size="15" fill="#ffffff" text-anchor="start" font-weight="650" >Run NeqSim</text>
+<text x="414.0" y="145.0" font-size="12" fill="#dbeafc" text-anchor="start" font-weight="400" >Subsea network,</text>
+<text x="414.0" y="160.0" font-size="12" fill="#dbeafc" text-anchor="start" font-weight="400" >then the host process</text>
+<line x1="563" y1="124.0" x2="581" y2="124.0" stroke="#10293a" stroke-width="1.5" marker-end="url(#arrow)"/>
+<line x1="480.0" y1="170" x2="480.0" y2="218" stroke="#b9c7cf" stroke-width="1.5" stroke-dasharray="3 4"/>
+<rect x="584" y="78" width="160" height="92" rx="8" fill="#ffffff" stroke="#10293a" stroke-width="1.5"/>
+<text x="598.0" y="104.0" font-size="13" fill="#5b6f7c" text-anchor="start" font-weight="600" >4</text>
+<text x="598.0" y="126.0" font-size="15" fill="#10293a" text-anchor="start" font-weight="650" >Check every limit</text>
+<text x="598.0" y="145.0" font-size="12" fill="#5b6f7c" text-anchor="start" font-weight="400" >The whole facility,</text>
+<text x="598.0" y="160.0" font-size="12" fill="#5b6f7c" text-anchor="start" font-weight="400" >not one unit</text>
+<line x1="747" y1="124.0" x2="765" y2="124.0" stroke="#10293a" stroke-width="1.5" marker-end="url(#arrow)"/>
+<line x1="664.0" y1="170" x2="664.0" y2="218" stroke="#b9c7cf" stroke-width="1.5" stroke-dasharray="3 4"/>
+<rect x="768" y="78" width="160" height="92" rx="8" fill="#ffffff" stroke="#10293a" stroke-width="1.5"/>
+<text x="782.0" y="104.0" font-size="13" fill="#5b6f7c" text-anchor="start" font-weight="600" >5</text>
+<text x="782.0" y="126.0" font-size="15" fill="#10293a" text-anchor="start" font-weight="650" >Decide</text>
+<text x="782.0" y="145.0" font-size="12" fill="#5b6f7c" text-anchor="start" font-weight="400" >Adopt, reject, verify</text>
+<text x="782.0" y="160.0" font-size="12" fill="#5b6f7c" text-anchor="start" font-weight="400" >or park</text>
+<line x1="848.0" y1="170" x2="848.0" y2="218" stroke="#b9c7cf" stroke-width="1.5" stroke-dasharray="3 4"/>
+<rect x="32" y="218" width="896" height="104" rx="8" fill="#eef3f5"/>
+<text x="48.0" y="242.0" font-size="14" fill="#10293a" text-anchor="start" font-weight="650" >history.jsonl</text>
+<text x="150.0" y="242.0" font-size="13" fill="#5b6f7c" text-anchor="start" font-weight="400" >Every trial and decision is appended. Each line carries the hash of the line before it.</text>
+<rect x="48" y="258" width="88" height="48" rx="6" fill="#ffffff" stroke="#10293a" stroke-width="1.2"/>
+<text x="58.0" y="278.0" font-size="13" fill="#10293a" text-anchor="start" font-weight="650" >T-001</text>
+<text x="58.0" y="296.0" font-size="12" fill="#5b6f7c" text-anchor="start" font-weight="400" >feasible</text>
+<line x1="136" y1="282" x2="146" y2="282" stroke="#10293a" stroke-width="1.5"/>
+<rect x="146" y="258" width="88" height="48" rx="6" fill="#ffffff" stroke="#10293a" stroke-width="1.2"/>
+<text x="156.0" y="278.0" font-size="13" fill="#10293a" text-anchor="start" font-weight="650" >T-002</text>
+<text x="156.0" y="296.0" font-size="12" fill="#5b6f7c" text-anchor="start" font-weight="400" >infeasible</text>
+<line x1="234" y1="282" x2="244" y2="282" stroke="#10293a" stroke-width="1.5"/>
+<rect x="244" y="258" width="88" height="48" rx="6" fill="#ffffff" stroke="#10293a" stroke-width="1.2"/>
+<text x="254.0" y="278.0" font-size="13" fill="#10293a" text-anchor="start" font-weight="650" >T-003</text>
+<text x="254.0" y="296.0" font-size="12" fill="#5b6f7c" text-anchor="start" font-weight="400" >infeasible</text>
+<line x1="332" y1="282" x2="342" y2="282" stroke="#10293a" stroke-width="1.5"/>
+<rect x="342" y="258" width="88" height="48" rx="6" fill="#ffffff" stroke="#10293a" stroke-width="1.2"/>
+<text x="352.0" y="278.0" font-size="13" fill="#10293a" text-anchor="start" font-weight="650" >T-004</text>
+<text x="352.0" y="296.0" font-size="12" fill="#5b6f7c" text-anchor="start" font-weight="400" >feasible</text>
+<line x1="430" y1="282" x2="440" y2="282" stroke="#10293a" stroke-width="1.5"/>
+<rect x="440" y="258" width="88" height="48" rx="6" fill="#ffffff" stroke="#10293a" stroke-width="1.2"/>
+<text x="450.0" y="278.0" font-size="13" fill="#10293a" text-anchor="start" font-weight="650" >T-005</text>
+<text x="450.0" y="296.0" font-size="12" fill="#5b6f7c" text-anchor="start" font-weight="400" >feasible</text>
+<line x1="528" y1="282" x2="538" y2="282" stroke="#10293a" stroke-width="1.5"/>
+<rect x="538" y="258" width="88" height="48" rx="6" fill="#ffffff" stroke="#257de0" stroke-width="1.2"/>
+<text x="548.0" y="278.0" font-size="13" fill="#10293a" text-anchor="start" font-weight="650" >D-001</text>
+<text x="548.0" y="296.0" font-size="12" fill="#5b6f7c" text-anchor="start" font-weight="400" >reject</text>
+<line x1="626" y1="282" x2="636" y2="282" stroke="#10293a" stroke-width="1.5"/>
+<rect x="636" y="258" width="88" height="48" rx="6" fill="#ffffff" stroke="#257de0" stroke-width="1.2"/>
+<text x="646.0" y="278.0" font-size="13" fill="#10293a" text-anchor="start" font-weight="650" >D-002</text>
+<text x="646.0" y="296.0" font-size="12" fill="#5b6f7c" text-anchor="start" font-weight="400" >reject</text>
+<line x1="724" y1="282" x2="734" y2="282" stroke="#10293a" stroke-width="1.5"/>
+<rect x="734" y="258" width="88" height="48" rx="6" fill="#ffffff" stroke="#257de0" stroke-width="1.2"/>
+<text x="744.0" y="278.0" font-size="13" fill="#10293a" text-anchor="start" font-weight="650" >D-003</text>
+<text x="744.0" y="296.0" font-size="12" fill="#5b6f7c" text-anchor="start" font-weight="400" >park</text>
+<text x="838.0" y="287.0" font-size="13" fill="#5b6f7c" text-anchor="start" font-weight="400" >… 42 events</text>
+</svg>

@@ -4,6 +4,10 @@ An agent explores how much oil an existing host can take from four new subsea we
 
 All data are synthetic. The result is a screening exercise and a demonstration of the workflow. It is not a design basis.
 
+[`article.html`](article.html) is an illustrated version of this page, with what the approach opens up next. Download it and open it in a browser.
+
+![The case: four subsea wells into an existing host](figures/case.svg)
+
 ## The case
 
 | Part | Model |
@@ -16,6 +20,10 @@ All data are synthetic. The result is a screening exercise and a demonstration o
 | Host limits | Export compressor 5.5 MW, recompression 6.2 MW, inlet separator K 0.11 m/s, export oil RVP 0.83 bara, oil heater 5 MW |
 
 Two fidelities are used. Screening runs the network at a fixed 60 °C and takes about 15 s. Verification mixes compositions from the 90 °C reservoir and loses heat to a 4 °C sea, and takes about 80 s.
+
+## How the work runs
+
+![The work process](figures/process.svg)
 
 ## What happened
 
@@ -33,13 +41,19 @@ The agent ran 27 trials and recorded 15 decisions in about 15 minutes of model t
 | Mistake in verification | T-020 to T-023 | The first verification runs had no heat loss configured and the fluid arrived at 91 °C. Parked by D-014, model revised |
 | Verification | T-024 to T-026 | Reference 18 108 Sm3/d. The screening design gives +4.4%. At this fidelity the compressor has spare capacity, and 60 bara arrival gives 19 071 Sm3/d, +5.3%, with the export compressor at 91% |
 
+![Export oil for each trial](figures/trials.svg)
+
 Recommended design from this exercise: T-026. Its cost is not modelled, and a larger trunkline is the main cost item.
 
 ## What the exercise shows
 
 - **A local gain can be a system failure.** The lowest arrival pressure gave the most flow from the wells and was the worst design for the host.
+
+  ![Use of each host limit at the reference and at 40 bara](figures/local.svg)
 - **An unconverged run is not a result.** T-008 has status `unknown`. It cannot be the best design and it does not show that 63 bara is infeasible.
 - **The screening optimum is not the verified optimum.** Screening found the direction. Verification moved the arrival pressure by 4 bar and reduced the gain from 6.1% to 5.3%.
+
+  ![Gain at each fidelity](figures/fidelity.svg)
 - **The record survives the agent's own mistakes.** One trial and four verification runs were wrong for reasons found later. They stay in the history, and decision events say why they do not count. Each trial carries the SHA-256 of the model file, which shows which of the three model revisions produced it.
 
 ## Open questions about the models
@@ -66,7 +80,7 @@ python trial.py "hypothesis" '{"choke_W4": 0.5}' --parent T-026 --fidelity verif
 python trial.py --decide reject T-028 "rationale"
 ```
 
-`tests/check_history.py` checks the hash chain and re-runs trial T-027 to confirm that the recorded numbers reproduce.
+`python build_article.py` rebuilds the figures and `article.html` from the history. `tests/check_history.py` checks the hash chain and re-runs trial T-027 to confirm that the recorded numbers reproduce.
 
 ## Limitations
 

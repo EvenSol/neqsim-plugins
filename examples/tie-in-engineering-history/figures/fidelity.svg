@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 268" role="img" aria-label="Gain over the reference at the screening and verification fidelities" font-family="'Archivo Variable', Archivo, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+<rect width="960" height="268" rx="10" fill="#ffffff"/>
+<line x1="340.0" y1="40" x2="340.0" y2="214" stroke="#b9c7cf" opacity="0.6"/>
+<text x="340.0" y="232.0" font-size="12" fill="#5b6f7c" text-anchor="middle" font-weight="400" >18 000</text>
+<line x1="480.0" y1="40" x2="480.0" y2="214" stroke="#b9c7cf" opacity="0.6"/>
+<text x="480.0" y="232.0" font-size="12" fill="#5b6f7c" text-anchor="middle" font-weight="400" >19 000</text>
+<line x1="620.0" y1="40" x2="620.0" y2="214" stroke="#b9c7cf" opacity="0.6"/>
+<text x="620.0" y="232.0" font-size="12" fill="#5b6f7c" text-anchor="middle" font-weight="400" >20 000</text>
+<line x1="760.0" y1="40" x2="760.0" y2="214" stroke="#b9c7cf" opacity="0.6"/>
+<text x="760.0" y="232.0" font-size="12" fill="#5b6f7c" text-anchor="middle" font-weight="400" >21 000</text>
+<line x1="900.0" y1="40" x2="900.0" y2="214" stroke="#b9c7cf" opacity="0.6"/>
+<text x="900.0" y="232.0" font-size="12" fill="#5b6f7c" text-anchor="middle" font-weight="400" >22 000</text>
+<text x="585.0" y="252.0" font-size="12" fill="#5b6f7c" text-anchor="middle" font-weight="400" >Export oil, Sm3/d</text>
+<text x="28.0" y="82.0" font-size="14" fill="#10293a" text-anchor="start" font-weight="650" >Screening</text>
+<text x="28.0" y="100.0" font-size="12" fill="#5b6f7c" text-anchor="start" font-weight="400" >fixed 60 °C, about 15 s</text>
+<line x1="686.0" y1="84" x2="861.0" y2="84" stroke="#257de0" stroke-width="2"/>
+<circle cx="686.0" cy="84" r="6" fill="#ffffff" stroke="#257de0" stroke-width="2"><title>Reference: 20,471 Sm3/d</title></circle>
+<text x="686.0" y="108.0" font-size="12" fill="#5b6f7c" text-anchor="middle" font-weight="400" >Reference</text>
+<circle cx="861.0" cy="84" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Best design, 64 bara: 21,722 Sm3/d</title></circle>
+<text x="861.0" y="71.0" font-size="13" fill="#10293a" text-anchor="middle" font-weight="650" >+6.1%</text>
+<text x="861.0" y="108.0" font-size="12" fill="#5b6f7c" text-anchor="middle" font-weight="400" >Best design, 64 bara</text>
+<text x="28.0" y="168.0" font-size="14" fill="#10293a" text-anchor="start" font-weight="650" >Verification</text>
+<text x="28.0" y="186.0" font-size="12" fill="#5b6f7c" text-anchor="start" font-weight="400" >compositional, heat loss, about 80 s</text>
+<line x1="355.1" y1="170" x2="490.0" y2="170" stroke="#257de0" stroke-width="2"/>
+<circle cx="355.1" cy="170" r="6" fill="#ffffff" stroke="#257de0" stroke-width="2"><title>Reference: 18,108 Sm3/d</title></circle>
+<text x="355.1" y="194.0" font-size="12" fill="#5b6f7c" text-anchor="middle" font-weight="400" >Reference</text>
+<circle cx="465.4" cy="170" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Same design: 18,896 Sm3/d</title></circle>
+<text x="465.4" y="157.0" font-size="13" fill="#10293a" text-anchor="middle" font-weight="650" >+4.4%</text>
+<text x="465.4" y="194.0" font-size="12" fill="#5b6f7c" text-anchor="end" font-weight="400" >Same design</text>
+<circle cx="490.0" cy="170" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>60 bara: 19,071 Sm3/d</title></circle>
+<text x="490.0" y="157.0" font-size="13" fill="#10293a" text-anchor="start" font-weight="650" >+5.3%</text>
+<text x="490.0" y="194.0" font-size="12" fill="#5b6f7c" text-anchor="start" font-weight="400" >60 bara</text>
+</svg>
