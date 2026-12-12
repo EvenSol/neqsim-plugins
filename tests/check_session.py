@@ -19,6 +19,24 @@ def run(*args):
     return subprocess.check_output(args, text=True)
 
 
+def check_catalog(scripts):
+    """Check workflow discovery from the extracted package without starting Java."""
+    def search(*args):
+        return run(sys.executable, scripts / "catalog.py", *args).splitlines()
+
+    assert any(line.startswith("agent\tnotebook-example\t")
+               for line in search("Notebook", "--kind", "agent", "--source", "core"))
+    query = "TRAIN separator"
+    revisions = json.loads((scripts.parent / "references/sources.json").read_text())
+    matches = search(query, "--kind", "skill")
+    for source, repo in (("core", "neqsim"), ("community", "neqsim-community-skills")):
+        prefix = f"skill\tneqsim-forward-separator-train\thttps://github.com/equinor/{repo}/blob/{revisions[repo]}/"
+        selected = search(query, "--kind", "skill", "--source", source)
+        assert any(line.startswith(prefix) for line in selected)
+        assert all(line in matches and f"/{repo}/blob/" in line for line in selected)
+    assert not search("separator nonexistent-workflow")
+
+
 def main():
     with (
         TemporaryDirectory() as tmp,
@@ -42,6 +60,7 @@ def main():
             assert width == height and 48 <= width <= 4096
         archive.extractall(tmp)
         scripts = Path(tmp) / "skills/neqsim-session/scripts"
+        check_catalog(scripts)
         result = json.loads(run(sys.executable, scripts / "flash.py"))
         assert result["neqsim_python_version"] == "3.31.0"
         example = scripts.parent / "references/methane-water.json"

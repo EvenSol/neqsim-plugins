@@ -31,6 +31,12 @@ On Windows PowerShell activate the environment with `.\.venv\Scripts\Activate.ps
 
 The session ZIP includes the NeqSim wordmark for the listing and the circular emblem for the chat composer. Both are square crops of the [original NeqSim artwork](https://github.com/equinor/neqsimhome/blob/1c1c406d68362c267aa4064dbbf2ea0aa80db5e8/figures/neqsimlogocircleflat.PNG). Edit the listing text and image paths in `plugins/neqsim-session/plugin.json`. The build copies those fields into the compatibility manifest used by older ZIP importers.
 
+## Find a workflow
+
+From the session skill directory, try `python scripts/catalog.py notebook --kind agent` for a teaching example or `python scripts/catalog.py "separator train" --kind skill` for an engineering study. Each space-separated term must occur in the ID, in any order. Use `--source core` or `--source community` to distinguish workflows sharing an ID. Search returns source links without executing code.
+
+Contributors can use the [cross-platform development prompt](docs/development-prompt.md) to plan, implement and qualify one improvement at a time.
+
 ## Build the distribution
 
 Run from this repository. Choose a new workspace directory for the three pinned public source checkouts, or supply existing clean checkouts at those exact commits.
