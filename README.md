@@ -31,6 +31,12 @@ On Windows PowerShell activate the environment with `.\.venv\Scripts\Activate.ps
 
 The session ZIP includes the NeqSim wordmark for the listing and the circular emblem for the chat composer. Both are square crops of the [original NeqSim artwork](https://github.com/equinor/neqsimhome/blob/1c1c406d68362c267aa4064dbbf2ea0aa80db5e8/figures/neqsimlogocircleflat.PNG). Edit the listing text and image paths in `plugins/neqsim-session/plugin.json`. The build copies those fields into the compatibility manifest used by older ZIP importers.
 
+## Find a workflow
+
+From the session skill directory, try `python scripts/catalog.py notebook --kind agent` for a teaching example or `python scripts/catalog.py "separator train" --kind skill` for an engineering study. Each space-separated term must occur in the ID, in any order. Use `--source core` or `--source community` to distinguish workflows sharing an ID. Search returns source links without executing code.
+
+Contributors can use the [cross-platform development prompt](docs/development-prompt.md) to plan, implement and qualify one improvement at a time.
+
 ## Build the distribution
 
 Run from this repository. Choose a new workspace directory for the three pinned public source checkouts, or supply existing clean checkouts at those exact commits.
@@ -61,3 +67,23 @@ Update the revisions in `plugins/neqsim-session/skills/neqsim-session/references
 This repository prepares installable packages. Public ChatGPT and Claude directory approval and publication are separate publisher steps. The local session package targets environments that already provide code execution. A hosted MCP deployment is an option for clients without a suitable executor.
 
 [OpenAI plugin submission](https://developers.openai.com/plugins/deploy/submission) · [Claude directory](https://claude.com/docs/build/overview) · [GitHub Copilot marketplaces](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/create-and-share-plugin-marketplaces)
+
+## Enterprise extensions
+
+Companies can build private plugins, agents and skills around pinned public releases. Keep company catalogs, data adapters and standards in separately governed packages. The public builder accepts only the three public source repositories. See the [proposed extension model and qualification exercise](docs/development-prompt.md#design-for-companies-building-their-own-plugins). Run `python tests/test_public_sources.py` to check the public source boundary.
+
+## Qualification and teaching
+
+Follow [the engineering roadmap](https://github.com/equinor/neqsim/issues/5823)
+and [client checks](docs/client-checks.md). In the extracted session skill,
+run `python scripts/catalog.py "characterization composition" --kind agent --details`
+to search descriptions and inspect declared dependencies as JSON lines.
+Try the [wet-gas lab](plugins/neqsim-session/skills/neqsim-session/references/water-lab.md)
+with `python scripts/water_lab.py worked`. Use a new output directory.
+
+After building both packages and installing the CI dependencies, run
+`python tests/check_session.py`. It also runs the three-temperature replay,
+failure tests and [synthetic enterprise example](examples/enterprise/README.md).
+The build checks out the pinned sources in a temporary directory to keep
+neighboring private repositories and uncommitted source edits out of the upstream builder.
+Development checkouts of the plugin itself must contain only public files.
