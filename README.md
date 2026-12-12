@@ -1,8 +1,10 @@
 # NeqSim plugins
 
-Run open-source NeqSim thermodynamics and process simulations in the conversation. The plugin uses the official Java MCP server for supported calculations and the full NeqSim API through Python or Java for other calculations. The session plugin also locates workflows from NeqSim core, NeqSim Community Agents and NeqSim Community Skills. Each source link identifies the exact revision used in the build.
+Run open-source NeqSim thermodynamics and process simulations in the conversation. The plugin first starts the official Java MCP server inside the current session for supported calculations and the full NeqSim API through Python or Java for other calculations. The session plugin also locates workflows from NeqSim core, NeqSim Community Agents and NeqSim Community Skills. Each source link identifies the exact revision used in the build.
 
 The current distribution targets [NeqSim 3.31.0](https://github.com/equinor/neqsim/releases/tag/v3.31.0) and includes the refreshed public community agent and skill catalog. The session and full-pack plugin versions are advanced together so clients can detect upgrades.
+
+See the [local execution guide](docs/local-session.md) for Claude and ChatGPT, workflow planning, the two-well field simulation, report generation and the separate opt-in HTTP test.
 
 ## Use the session plugin
 
@@ -13,7 +15,7 @@ The current distribution targets [NeqSim 3.31.0](https://github.com/equinor/neqs
 | GitHub Copilot CLI | Run `copilot plugin marketplace add equinor/neqsim-plugins`, then `copilot plugin install neqsim-session@neqsim-plugins`. The repository can also be added as a plugin marketplace in VS Code. |
 | ChatGPT | Open **Plugins → Add**, choose the built `neqsim-session.zip`, then select **Add plugin**. The package appears as **NeqSim** with the subtitle *Process simulation and PVT*. |
 
-Try “Use NeqSim to flash a feed of 90 mol% methane and 10 mol% water at 20 °C and 40 bara using SRK-CPA. Report both phase compositions and check the component balances.” An executor with compatible Python and Java can run it in the conversation. Browser access to an executor, a JVM and package downloads depends on the environment. The session plugin has no external calculation endpoint.
+Try “Use NeqSim to flash a feed of 90 mol% methane and 10 mol% water at 20 °C and 40 bara using SRK-CPA. Report both phase compositions and check the component balances.” An executor with compatible Python and Java can run it in the conversation. Browser access to an executor, a JVM and package downloads depends on the environment. The session plugin has no external calculation endpoint. The dependency-free stdio client requires only Python 3.10+, Java 21+ and the verified runner JAR. See [hosted MCP deployment](docs/hosted-mcp.md).
 
 To reproduce from this checkout with Java 21 and Python 3.12, use a virtual environment:
 
@@ -21,8 +23,8 @@ To reproduce from this checkout with Java 21 and Python 3.12, use a virtual envi
 python -m venv .venv
 . .venv/bin/activate
 python -m pip install mcp==1.29.0 neqsim==3.31.0
-python plugins/neqsim-session/skills/neqsim-session/scripts/mcp_session.py --list
-python plugins/neqsim-session/skills/neqsim-session/scripts/mcp_session.py --call runFlash < plugins/neqsim-session/skills/neqsim-session/references/methane-water.json
+python plugins/neqsim-session/skills/neqsim-session/scripts/mcp_stdio.py --list
+python plugins/neqsim-session/skills/neqsim-session/scripts/mcp_stdio.py --call runFlash < plugins/neqsim-session/skills/neqsim-session/references/methane-water.json
 python plugins/neqsim-session/skills/neqsim-session/scripts/flash.py
 python plugins/neqsim-session/skills/neqsim-session/scripts/catalog.py pvt --kind agent
 ```
@@ -61,12 +63,27 @@ python tests/check_session.py
 ```
 
 Update the revisions in `plugins/neqsim-session/skills/neqsim-session/references/sources.json` and regenerate the tracked index with `python tools/build.py --workspace PATH --refresh-index` when releasing a new catalog. Keep the tested wheel version and the local MCP runner version aligned. The private enterprise marketplace has its own release process.
+Also update the matching public revisions in `examples/enterprise/extension.json` and run both enterprise tests. The sample deliberately rejects stale pins.
 
 ## Directory status
 
 This repository prepares installable packages. Public ChatGPT and Claude directory approval and publication are separate publisher steps. The local session package targets environments that already provide code execution. A hosted MCP deployment is an option for clients without a suitable executor.
 
 [OpenAI plugin submission](https://developers.openai.com/plugins/deploy/submission) · [Claude directory](https://claude.com/docs/build/overview) · [GitHub Copilot marketplaces](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/create-and-share-plugin-marketplaces)
+
+## Engineering history (experimental)
+
+The session plugin includes an opt-in, local SQLite engineering history adapter. See the [engineering history guide](plugins/neqsim-session/skills/neqsim-session/references/engineering-history.md) for project-scoped study records, failed simulations, provenance, search, export and the engineering harness roadmap. It does not automatically collect or publish project information.
+
+## Community workflow availability
+
+The public build uses merged revisions in `sources.json`. Run
+`python scripts/catalog.py illustration --details` from the session skill
+directory to inspect missing required or optional skills. The default search
+and native packs omit community agents with missing required skills. The full
+archive lists omissions in `unavailable-agents.json`. Optional context gaps
+do not disable unrelated calculations. After a dependency merges, refresh
+the skills pin and rebuild with `--refresh-index` to restore affected agents.
 
 ## Enterprise extensions
 
@@ -87,3 +104,7 @@ failure tests and [synthetic enterprise example](examples/enterprise/README.md).
 The build checks out the pinned sources in a temporary directory to keep
 neighboring private repositories and uncommitted source edits out of the upstream builder.
 Development checkouts of the plugin itself must contain only public files.
+
+[Run the engineering benchmarks](benchmarks/README.md) for a phase envelope,
+hydrate margin, steady and transient pipelines, three-stage separation with
+recompression, constrained pressure screening and a CO₂ compression study.

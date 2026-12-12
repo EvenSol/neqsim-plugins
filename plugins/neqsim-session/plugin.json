@@ -1,15 +1,15 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "neqsim-session",
-  "version": "0.1.4",
-  "description": "Calculate fluid properties, phase equilibria and process flowsheets with NeqSim's open-source Java engine.",
+  "version": "0.1.6",
+  "description": "Run NeqSim thermodynamics and process studies locally in a session with Java and Python. Search engineering workflows and generate checked field reports.",
   "license": "Apache-2.0",
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "NeqSim",
         "shortDescription": "Process simulation and PVT",
-        "longDescription": "Calculate fluid properties and phase equilibria, estimate hydrate formation conditions, or simulate processes such as multistage separation. Engineers, researchers and students can find workflows in the public NeqSim and community agent and skill catalogs. In a session with Python and Java, the plugin runs supported calculations through the NeqSim MCP server. Use the Python or Java API for custom models and additional results. The first run needs access to the runtime downloads or locally installed dependencies.",
+        "longDescription": "Start NeqSim inside your execution environment. Study fluid properties, phase equilibria, flow assurance and process flowsheets. Search public agents and skills. Run a wet-gas lab or a two-well reservoir-to-export screen and generate a diagram, stream table and printable report. Requires local Java and Python. The first run may need runtime downloads. Case data is never automatically sent to a hosted calculation service.",
         "developerName": "NeqSim",
         "category": "Productivity",
         "capabilities": [
@@ -23,7 +23,8 @@
         "composerIcon": "./assets/neqsim-icon.png",
         "defaultPrompt": [
           "Flash 90 mol% methane and 10 mol% water at 20 °C and 40 bara with SRK-CPA. Report the phase compositions.",
-          "Build a three-stage oil and gas separation model and show the flowsheet and stream table."
+          "Build a three-stage oil and gas separation model and show the flowsheet and stream table.",
+          "Run the public two-well reservoir-to-export case at 240 and 220 bara. Compare intermediate pressures and generate the report."
         ]
       }
     }

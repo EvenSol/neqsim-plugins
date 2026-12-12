@@ -1,5 +1,6 @@
 """Verify the installable ZIP, upstream PVT composition check and Python/Java parity."""
 
+import csv
 import json
 import math
 import struct
@@ -60,10 +61,23 @@ def main():
         ZipFile(ROOT / "dist/neqsim-session.zip") as archive,
     ):
         manifest = json.loads(archive.read("plugin.json"))
+        assert "local_first.py" in archive.read("README.md").decode("utf-8")
         codex = json.loads(archive.read(".codex-plugin/plugin.json"))
         claude = json.loads(archive.read(".claude-plugin/plugin.json"))
-        for field in ("name", "version", "description"):
-            assert manifest[field] == codex[field] == claude[field]
+        for field in ("name", "version", "description", "license"):
+            assert manifest[field] == codex[field] == claude[field], (
+                f"Manifest mismatch for {field}: root={manifest[field]!r}, "
+                f"Codex={codex[field]!r}, Claude={claude[field]!r}"
+            )
+        # Direct marketplace installs use the tracked Claude manifest, not the ZIP.
+        tracked_claude = json.loads(
+            (ROOT / "plugins/neqsim-session/.claude-plugin/plugin.json").read_text()
+        )
+        for field in ("name", "version", "description", "license"):
+            assert (
+                tracked_claude[field] == manifest[field]
+            ), f"Tracked Claude manifest mismatch for {field}"
+        assert claude == tracked_claude
         listing = manifest["extensions"]["com.openai"]["interface"]
         assert listing == codex["interface"] and listing["displayName"] == "NeqSim"
         assert 0 < len(listing["shortDescription"]) <= 30
@@ -78,6 +92,16 @@ def main():
         archive.extractall(tmp)
         scripts = Path(tmp) / "skills/neqsim-session/scripts"
         check_catalog(scripts)
+        assert (scripts.parent / "references/engineering-history.md").is_file()
+        with TemporaryDirectory() as project:
+            history = [
+                sys.executable,
+                scripts / "engineering_history.py",
+                "--db",
+                Path(project) / "history.sqlite",
+            ]
+            assert json.loads(run(*history, "init")) == {"schema_version": 1}
+            assert json.loads(run(*history, "search", "separation")) == []
         result = json.loads(run(sys.executable, scripts / "flash.py"))
         assert result["neqsim_python_version"] == "3.31.0"
         example = scripts.parent / "references/methane-water.json"
@@ -89,6 +113,81 @@ def main():
                     text=True,
                 )
             )
+        # Disable site-packages so an installed SDK cannot mask a dependency.
+        with example.open() as args:
+            routed = json.loads(
+                subprocess.check_output(
+                    [
+                        sys.executable,
+                        "-S",
+                        scripts / "local_first.py",
+                        "runFlash",
+                        "--require-mcp",
+                    ],
+                    stdin=args,
+                    text=True,
+                )
+            )
+        assert routed["route"] == "local-stdio" and not routed["failed"]
+        # Verify the SDK-free transport against the real pinned Java runner.
+        with example.open() as args:
+            stdio_response = json.loads(
+                subprocess.check_output(
+                    [
+                        sys.executable,
+                        "-S",
+                        scripts / "mcp_stdio.py",
+                        "--call",
+                        "runFlash",
+                    ],
+                    stdin=args,
+                    text=True,
+                )
+            )
+        assert not stdio_response.get("isError")
+        stdio_payload = json.loads(stdio_response["content"][0]["text"])
+        assert stdio_payload["status"] == "success"
+        assert stdio_payload["provenance"]["converged"]
+        advertised = json.loads(
+            run(sys.executable, "-S", scripts / "mcp_stdio.py", "--list")
+        )
+        assert {"runFlash", "runProcess", "sizeEquipment", "generateReport"} <= set(
+            advertised
+        )
+        process = {
+            "fluid": {
+                "model": "SRK",
+                "temperature": 298.15,
+                "pressure": 50.0,
+                "mixingRule": "classic",
+                "components": {"methane": 0.85, "ethane": 0.10, "propane": 0.05},
+            },
+            "process": [
+                {
+                    "type": "Stream",
+                    "name": "feed",
+                    "properties": {"flowRate": [10000.0, "kg/hr"]},
+                },
+                {"type": "Separator", "name": "HP Sep", "inlet": "feed"},
+            ],
+        }
+        process_response = json.loads(
+            subprocess.check_output(
+                [
+                    sys.executable,
+                    "-S",
+                    scripts / "mcp_stdio.py",
+                    "--call",
+                    "runProcess",
+                ],
+                input=json.dumps({"processJson": process}),
+                text=True,
+            )
+        )
+        assert not process_response.get("isError")
+        process_payload = json.loads(process_response["content"][0]["text"])
+        assert process_payload["status"] == "success", process_payload
+        assert process_payload["provenance"]["converged"], process_payload
         assert not response.get("isError")
         payload = json.loads(response["content"][0]["text"])
         assert payload["status"] == "success" and payload["provenance"]["converged"]
@@ -100,13 +199,60 @@ def main():
             "pvt-agent",
             "neqsim-fluid-quality-check",
             "anp-regulatory-agent",
+            "engineering-3d-illustration-agent",
+            "subsea-illustration-agent",
+            "subsea-layout-screening-agent",
+            "neqsim-engineering-3d-illustration",
+            "neqsim-subsea-3d-illustration",
             "neqsim-reservoir-surface-coupling",
             "neqsim-plugin-status",
             "neqsim-anp-natural-gas-specification",
             "neqsim-anp-regulatory-framework",
         ):
             assert name in run(sys.executable, scripts / "catalog.py", name)
+        refs = scripts.parent / "references"
+        with (refs / "catalog.tsv").open(encoding="utf-8") as stream:
+            rows = list(csv.DictReader(stream, delimiter="\t"))
+        meta = json.loads((refs / "workflows.json").read_text(encoding="utf-8"))
+        skills = {row["id"] for row in rows if row["kind"] == "skill"}
+        agents = {}
+        for row in rows:
+            if row["repo"] != "neqsim-community-agents":
+                continue
+            info = meta[row["repo"] + "/" + row["path"]]
+            for field in ("required_skills", "context_skills"):
+                expected = sorted(set(info.get(field, [])) - skills)
+                assert info.get("missing_" + field, []) == expected
+            agents[row["id"]] = info.get("missing_required_skills", [])
+        visible = run(
+            sys.executable,
+            scripts / "catalog.py",
+            "--kind",
+            "agent",
+            "--source",
+            "community",
+        )
+        assert {line.split("\t")[1] for line in visible.splitlines()} == {
+            name for name, missing in agents.items() if not missing
+        }
     with ZipFile(ROOT / "dist/neqsim-public-packs.zip") as archive:
+        assert json.loads(archive.read("unavailable-agents.json")) == {
+            name: missing for name, missing in agents.items() if missing
+        }
+        members = set(archive.namelist())
+        assert (
+            "neqsim-community/skills/neqsim-subsea-3d-illustration/"
+            "src/subsea_3d_illustration/viewer_template.html" in members
+        )
+        for name, missing in agents.items():
+            for path in (
+                f"agents/{name}.md",
+                f"com.github.copilot/agents/{name}.agent.md",
+            ):
+                assert (f"neqsim-community/{path}" in members) == (not missing), name
+        for row in rows:
+            if row["repo"] == "neqsim-community-skills":
+                assert f"neqsim-community/skills/{row['id']}/SKILL.md" in members
         for package in ("neqsim", "neqsim-community"):
             full_manifest = json.loads(archive.read(f"{package}/plugin.json"))
             assert full_manifest["version"] == manifest["version"]
@@ -168,11 +314,15 @@ def main():
         assert activities[0] > 0 and math.isclose(*activities, abs_tol=0, rel_tol=1e-5)
     assert java["gas"][1] > 0.99 and java["aqueous"][2] > 0.99
     print(json.dumps(result, indent=2))
+    for study in ("flow.py", "transient.py", "separation.py", "co2.py"):
+        subprocess.run([sys.executable, ROOT / "benchmarks" / study], check=True)
     for test in (
         "test_public_sources.py",
         "test_mcp_status.py",
         "benchmark_session.py",
         "enterprise_example.py",
+        "enterprise_upgrade.py",
+        "test_local_workflows.py",
     ):
         subprocess.run([sys.executable, ROOT / "tests" / test], check=True)
 

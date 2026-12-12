@@ -1,0 +1,7 @@
+# Hosted NeqSim MCP
+
+A plugin upload does not deploy a server. Use the official [NeqSim 3.31.0 release](https://github.com/equinor/neqsim/releases/tag/v3.31.0) runner. Verify its SHA-256: `937959d051ab3689289839fc59e5f1d0595b6515d9966d9588220efc4141f20e`. The server supports Streamable HTTP at /mcp. See the [server documentation](https://github.com/equinor/neqsim/tree/v3.31.0/neqsim-mcp-server).
+
+For local testing only: `java -Dquarkus.http.host=127.0.0.1 -Dquarkus.http.port=8080 -jar neqsim-mcp-server-3.31.0-runner.jar`. Do not expose the unauthenticated local listener directly.
+
+Provision an authorized always-on Java 21/container host with authenticated TLS ingress, restricted origins, tenant isolation, resource limits and audit policy. The upstream enterprise transport profile supports OIDC. Select the engineering governance profile according to the approved tool scope and do not bypass approval gates. Verify authenticated initialize, tools/list, runFlash, runProcess, sizing and reporting (where permitted), convergence, balances, and unauthorized-request rejection. Keep the public package local-first. Configure any approved endpoint separately in the private deployment. Require explicit authorization for the endpoint and case data. Never commit credentials. See the [opt-in HTTP probe](local-session.md#optional-http-qualification). This repository does not currently deploy or claim an external endpoint.

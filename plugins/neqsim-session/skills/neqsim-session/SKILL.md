@@ -5,13 +5,19 @@ description: Run NeqSim thermodynamic and process calculations in the current se
 
 # Run NeqSim in the session
 
-Use a connected NeqSim MCP server first. If the client has no connection and the conversation has an executor, start the official Java MCP server **inside the session**. With Java 21 and Python 3.12 available, install `mcp==1.29.0` in a session virtual environment. From the skill directory:
+Start the official Java MCP server **inside the current Claude, ChatGPT, Codex or Copilot execution environment first**, even when a hosted connector is visible. Reuse the session-local stdio server. If the requested operation needs the full API or startup is unavailable, prefer local Python/JPype or Java with the exact same case, respecting host policy. Never forward inputs automatically. Only use a hosted connector when explicitly authorized for the data and endpoint. If no route is available, return unexecuted instructions. Do not bypass policy denials, retry failed calculations as successes or disclose credentials. With Java 21 and Python 3.12 available, use the following commands from the skill directory. When the Python MCP SDK is absent, the local router uses the bundled standard-library client. Install `mcp==1.29.0` in a session virtual environment for the asynchronous SDK and multi-call studies.
 
 ```sh
-python scripts/mcp_session.py --list
-python scripts/mcp_session.py --describe runFlash
-python scripts/mcp_session.py --call runFlash < references/methane-water.json
+python scripts/mcp_stdio.py --list
+python scripts/mcp_stdio.py --describe runFlash
+python scripts/local_first.py runFlash < references/methane-water.json
 ```
+
+The local router returns the execution route and preserves the MCP envelope.
+It can fall back automatically only for the exact public CPA exercise at 20–30 °C
+before invocation. Set NEQSIM_REQUIRE_MCP=1 to prevent this. Set NEQSIM_OFFLINE=1
+to prohibit runner downloads. Use the plain mcp_stdio.py --call command for
+the unwrapped MCP envelope. Use absolute script paths in a read-only installation.
 
 The helper downloads the pinned NeqSim 3.31.0 release JAR, verifies its SHA-256 and caches it. Set `NEQSIM_MCP_JAR` to use an existing trusted runner JAR. Each command starts the Java server over stdio and closes it on exit. For a study, import `open_session` from the script and reuse one `async with open_session() as session` block for all discovery and calls. Inspect the advertised input schema before selecting a tool. Check both the MCP response and the engineering status and warnings in the returned payload.
 
@@ -27,6 +33,10 @@ Open the selected workflow and its required skills. Use local pinned checkouts, 
 
 Report the actual engine version, model, input basis, units and numerical results. Preserve model warnings and distinguish component-balance checks from validation against measured data.
 
+## Engineering history (opt-in)
+
+For an engineering study where the user wants persistent history, first agree on an approved project storage path and classification. Read `references/engineering-history.md`. Use `scripts/engineering_history.py --db PATH` to create a study, record candidate, actual simulation, validation, decision and gap events, search earlier studies and export a versioned manifest. Record actual engine provenance, units, failed runs and warnings. Never claim a completed event is independently validated. Do not automatically publish history, execute stored code or transfer private records across projects. If storage is ephemeral, tell the user and offer an export to approved persistent storage. For full reports and core task workflows, continue using the existing pinned upstream skills.
+
 ## Adapt the same calculation to the audience
 
 For teaching, search for the subject and separately for `notebook` if a lab is useful. State a learning objective, invite a prediction, explain the governing balance and show one reproducible parameter change. Explain why the result changes. Keep exercises separate from worked answers.
@@ -40,5 +50,23 @@ resolved path and a new output directory. Share the generated files as requested
 Use `python scripts/catalog.py "characterization composition" --kind agent --details`
 in the extracted package to search workflow descriptions as well as IDs.
 Read the JSON lines for pinned paths, required skills and optional context.
+Skip agents with `missing_required_skills`. If `missing_context_skills` is
+present, omit only the affected optional steps and state the limitation.
 Resolve every required skill before execution. A match is a candidate, not
 evidence of execution or permission.
+
+## Coordinate a field study
+
+Run `python scripts/orchestrate.py --plan "reservoir to export optimization report"`
+to compose the requested roles from the local catalog. Read the selected agent
+instructions and required skills at their recorded revisions when applying a
+plan. The plan is an ordered handoff, not evidence of separate model invocations.
+Use the host's authorized specialist execution mechanism when available.
+If that mechanism is absent, perform the steps in this session and state that.
+
+For the **synthetic reference case only**, run
+`python scripts/orchestrate.py --field OUTPUT_DIRECTORY`. Start with the
+in-session MCP feed flash. Continue locally with JPype for the coupled equipment
+model. Give the user the HTML report, SVG, CSV and replay JSON. The study
+requires both local runtimes. Do not substitute this fixture for a user's
+specific field. Empty feasible sets require reporting the failed constraints.
