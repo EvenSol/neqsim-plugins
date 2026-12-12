@@ -63,6 +63,7 @@ python tests/check_session.py
 ```
 
 Update the revisions in `plugins/neqsim-session/skills/neqsim-session/references/sources.json` and regenerate the tracked index with `python tools/build.py --workspace PATH --refresh-index` when releasing a new catalog. Keep the tested wheel version and the local MCP runner version aligned. The private enterprise marketplace has its own release process.
+Also update the matching public revisions in `examples/enterprise/extension.json` and run both enterprise tests. The sample deliberately rejects stale pins.
 
 ## Directory status
 
