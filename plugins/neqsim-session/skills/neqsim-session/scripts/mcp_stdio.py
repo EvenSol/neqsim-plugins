@@ -1,6 +1,6 @@
 """Dependency-free CLI for the pinned NeqSim MCP stdio server (Python 3.10+)."""
+
 import argparse
-import hashlib
 import json
 import os
 import queue
@@ -10,55 +10,25 @@ import sys
 import threading
 import time
 from pathlib import Path
-from tempfile import NamedTemporaryFile
-from urllib.request import urlopen
-
-RELEASE = "3.31.0"
-JAR_NAME = f"neqsim-mcp-server-{RELEASE}-runner.jar"
-JAR_URL = f"https://github.com/equinor/neqsim/releases/download/v{RELEASE}/{JAR_NAME}"
-SHA256 = "937959d051ab3689289839fc59e5f1d0595b6515d9966d9588220efc4141f20e"
-
-
-def candidates():
-    if os.environ.get("NEQSIM_MCP_JAR"):
-        yield Path(os.environ["NEQSIM_MCP_JAR"]).expanduser(), True
-        return
-    yield Path(os.environ.get("NEQSIM_MCP_CACHE", str(Path.home() / ".cache/neqsim-session"))) / JAR_NAME, False
-    yield Path(__file__).resolve().parent.parent / "runtime" / JAR_NAME, False
+from mcp_session import (
+    RELEASE,
+    JAR_NAME,
+    java_environment,
+    payloads_failed,
+    resolve_jar,
+    verified,
+)
 
 
-def valid(path, trusted=False):
-    if not path.is_file():
-        return False
-    if trusted:
-        return True  # Explicit, user-provided trusted runtime, as in the SDK helper.
-    with path.open("rb") as stream:
-        digest = hashlib.sha256()
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest() == SHA256
-
-
-def resolve_jar():
-    paths = list(candidates())
-    for path, trusted in paths:
-        if valid(path, trusted):
-            return path.resolve()
-    target, trusted = paths[0]
-    if trusted:
-        raise FileNotFoundError(f"NEQSIM_MCP_JAR not found: {target}")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(dir=target.parent, delete=False) as temp:
-        partial = Path(temp.name)
-    try:
-        with urlopen(JAR_URL, timeout=30) as src, partial.open("wb") as dest:
-            shutil.copyfileobj(src, dest)
-        if not valid(partial):
-            raise ValueError("NeqSim release JAR checksum mismatch")
-        partial.replace(target)
-    finally:
-        partial.unlink(missing_ok=True)
-    return target.resolve()
+def runtime_path():
+    override = os.environ.get("NEQSIM_MCP_JAR")
+    if override:
+        return Path(override).expanduser(), True
+    return (
+        Path(os.environ.get("NEQSIM_MCP_CACHE", Path.home() / ".cache/neqsim-session"))
+        / JAR_NAME,
+        False,
+    )
 
 
 class StdioSession:
@@ -69,9 +39,17 @@ class StdioSession:
         self.protocol = None
 
     def __enter__(self):
-        self.proc = subprocess.Popen(self.command, env=self.env, stdin=subprocess.PIPE,
-                                     stdout=subprocess.PIPE, stderr=None, text=True,
-                                     encoding="utf-8", bufsize=1)
+        self.proc = subprocess.Popen(
+            self.command,
+            env=self.env,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=None,
+            text=True,
+            encoding="utf-8",
+            bufsize=1,
+        )
+
         def read():
             try:
                 for line in self.proc.stdout:
@@ -81,12 +59,31 @@ class StdioSession:
                         print("Ignoring non-JSON server stdout", file=sys.stderr)
             finally:
                 self.messages.put(None)
+
         threading.Thread(target=read, daemon=True).start()
         try:
-            result = self.request("initialize", {"protocolVersion": "2025-03-26", "capabilities": {},
-                                                 "clientInfo": {"name": "neqsim-session", "version": "0.1.3"}})
+            result = self.request(
+                "initialize",
+                {
+                    "protocolVersion": "2025-03-26",
+                    "capabilities": {},
+                    "clientInfo": {
+                        "name": "neqsim-session",
+                        "version": json.loads(
+                            (
+                                Path(__file__).resolve().parents[3] / "plugin.json"
+                            ).read_text()
+                        )["version"],
+                    },
+                },
+            )
             self.protocol = result.get("protocolVersion")
-            if self.protocol not in {"2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"}:
+            if self.protocol not in {
+                "2024-11-05",
+                "2025-03-26",
+                "2025-06-18",
+                "2025-11-25",
+            }:
                 raise RuntimeError(f"Unsupported MCP protocol: {self.protocol}")
             self.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
             return self
@@ -116,7 +113,9 @@ class StdioSession:
     def request(self, method, params=None):
         self.seq += 1
         ident = self.seq
-        self.send({"jsonrpc": "2.0", "id": ident, "method": method, "params": params or {}})
+        self.send(
+            {"jsonrpc": "2.0", "id": ident, "method": method, "params": params or {}}
+        )
         deadline = time.monotonic() + self.timeout
         while True:
             try:
@@ -132,7 +131,10 @@ class StdioSession:
                 if msg["method"] == "ping":
                     reply["result"] = {}
                 else:
-                    reply["error"] = {"code": -32601, "message": "Client method not supported"}
+                    reply["error"] = {
+                        "code": -32601,
+                        "message": "Client method not supported",
+                    }
                 self.send(reply)
                 continue
             if msg.get("id") != ident:
@@ -164,9 +166,45 @@ def engineering_failed(response):
                 payloads.append(json.loads(item["text"]))
             except (ValueError, KeyError):
                 pass
-    return any(isinstance(p, dict) and (p.get("status") in {"error", "blocked", "approval_required", "failed"}
-                                        or p.get("converged") is False or p.get("success") is False)
-               for p in payloads)
+    return payloads_failed(payloads)
+
+
+def start(java):
+    jar = resolve_jar()
+    env = java_environment()
+    for key in ("PATH", "SYSTEMROOT", "TEMP", "TMP", "HOME"):
+        if key in os.environ:
+            env[key] = os.environ[key]
+    command = [
+        java,
+        "-Dfile.encoding=UTF-8",
+        "-Dstdout.encoding=UTF-8",
+        "-Dquarkus.profile=stdio",
+        "-Dquarkus.http.host=127.0.0.1",
+        "-Dquarkus.http.port=0",
+        "-jar",
+        str(jar),
+    ]
+    return StdioSession(command, env)
+
+
+def call(name, arguments):
+    java = shutil.which("java")
+    if not java:
+        raise FileNotFoundError("Java 21+ not found on PATH")
+    with start(java) as session:
+        if name not in session.tools():
+            raise RuntimeError("Tool unavailable or restricted")
+        return invoke(session, name, arguments)
+
+
+def invoke(session, name, arguments):
+    try:
+        return session.request("tools/call", {"name": name, "arguments": arguments})
+    except (OSError, ImportError) as exc:
+        raise RuntimeError(
+            "MCP invocation failed. Do not retry automatically."
+        ) from exc
 
 
 def main():
@@ -179,18 +217,23 @@ def main():
     args = parser.parse_args()
     java = shutil.which("java")
     if args.doctor:
-        print(json.dumps({"release": RELEASE, "java": java, "python": sys.version.split()[0],
-                          "runtime_candidates": [{"path": str(p), "usable": valid(p, t)} for p,t in candidates()],
-                          "python_mcp_sdk_required": False}, indent=2))
-        return 0 if java and any(valid(p,t) for p,t in candidates()) else 2
+        path, trusted = runtime_path()
+        usable = path.is_file() and (trusted or verified(path))
+        print(
+            json.dumps(
+                {
+                    "release": RELEASE,
+                    "java": java,
+                    "runner": str(path),
+                    "usable": usable,
+                    "python_mcp_sdk_required": False,
+                }
+            )
+        )
+        return 0 if java and usable else 2
     if not java:
         raise RuntimeError("Java 21+ not found on PATH")
-    jar = resolve_jar()
-    env = {k: v for k, v in os.environ.items() if k.startswith(("NEQSIM_", "QUARKUS_")) or k in ("JAVA_HOME", "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "LANG", "LC_ALL", "PATH", "SYSTEMROOT", "TEMP", "TMP", "HOME")}
-    env.setdefault("JAVA_TOOL_OPTIONS", "-Xms32m -Xmx384m -XX:ActiveProcessorCount=2")
-    command = [java, "-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "-Dquarkus.profile=stdio",
-               "-Dquarkus.http.host=127.0.0.1", "-Dquarkus.http.port=0", "-jar", str(jar)]
-    with StdioSession(command, env) as session:
+    with start(java) as session:
         tools = session.tools()
         if args.list:
             print(json.dumps(sorted(tools), indent=2))
@@ -201,7 +244,7 @@ def main():
         if args.describe:
             print(json.dumps(tools[name]["inputSchema"], indent=2))
             return 0
-        response = session.request("tools/call", {"name": name, "arguments": json.load(sys.stdin)})
+        response = invoke(session, name, json.load(sys.stdin))
         print(json.dumps(response, ensure_ascii=False, allow_nan=False))
         return int(engineering_failed(response))
 
@@ -210,5 +253,10 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except Exception as exc:
-        print(json.dumps({"status": "error", "stage": "mcp_start_or_call", "message": str(exc)}), file=sys.stderr)
+        print(
+            json.dumps(
+                {"status": "error", "stage": "mcp_start_or_call", "message": str(exc)}
+            ),
+            file=sys.stderr,
+        )
         sys.exit(1)

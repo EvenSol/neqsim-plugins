@@ -7,8 +7,8 @@ from importlib.metadata import version
 from neqsim import jneqsim
 
 
-def methane_water_flash():
-    temperature_k, pressure_bara = 293.15, 40.0
+def methane_water_flash(temperature_k=293.15):
+    pressure_bara = 40.0
     feed = {"methane": 0.9, "water": 0.1}
     mixture = jneqsim.thermo.system.SystemSrkCPAstatoil(temperature_k, pressure_bara)
     for component, amount in feed.items():

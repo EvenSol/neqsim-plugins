@@ -13,9 +13,6 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.request import urlopen
 
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
-
 RELEASE = "3.31.0"
 JAR_NAME = f"neqsim-mcp-server-{RELEASE}-runner.jar"
 JAR_URL = f"https://github.com/equinor/neqsim/releases/download/v{RELEASE}/{JAR_NAME}"
@@ -24,7 +21,10 @@ SHA256 = "937959d051ab3689289839fc59e5f1d0595b6515d9966d9588220efc4141f20e"
 
 def verified(path):
     with path.open("rb") as file:
-        return hashlib.file_digest(file, "sha256").hexdigest() == SHA256
+        digest = hashlib.sha256()
+        for chunk in iter(lambda: file.read(1024 * 1024), b""):
+            digest.update(chunk)
+        return digest.hexdigest() == SHA256
 
 
 def resolve_jar():
@@ -41,6 +41,10 @@ def resolve_jar():
     target = cache / JAR_NAME
     if target.exists() and verified(target):
         return target.resolve()
+    if os.environ.get("NEQSIM_OFFLINE") == "1":
+        raise FileNotFoundError(
+            "Offline mode requires a cached verified runner or NEQSIM_MCP_JAR"
+        )
     with NamedTemporaryFile(dir=cache, delete=False) as temp:
         partial = Path(temp.name)
     try:
@@ -54,18 +58,29 @@ def resolve_jar():
     return target.resolve()
 
 
-@asynccontextmanager
-async def open_session():
-    """Reuse a single Java process across tool discovery and a complete study."""
+def java_environment():
     # Carry the configured NeqSim deployment policy into the SDK's minimal child environment.
     env = {
         key: value
         for key, value in os.environ.items()
-        if key.startswith(("NEQSIM_", "QUARKUS_"))
+        if (
+            key.startswith(("NEQSIM_", "QUARKUS_"))
+            and not key.startswith("NEQSIM_HOSTED_")
+        )
         or key
         in ("JAVA_HOME", "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "LANG", "LC_ALL")
     }
     env.setdefault("JAVA_TOOL_OPTIONS", "-Xms32m -Xmx384m -XX:ActiveProcessorCount=2")
+    return env
+
+
+@asynccontextmanager
+async def open_session():
+    """Reuse a single Java process across tool discovery and a complete study."""
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    env = java_environment()
     server = StdioServerParameters(
         env=env,
         command="java",
@@ -119,21 +134,49 @@ async def main():
             return 0
         response = await session.call_tool(name, json.load(sys.stdin))
         print(response.model_dump_json(by_alias=True, exclude_none=True))
-        if response.isError:
-            return 1
-        for item in response.content:
-            if item.type == "text":
-                try:
-                    payload = json.loads(item.text)
-                except ValueError:
-                    continue
-                if isinstance(payload, dict) and payload.get("status") in (
-                    "error",
-                    "blocked",
-                    "approval_required",
-                ):
-                    return 1
-        return 0
+        return int(response_failed(response))
+
+
+def response_failed(response):
+    """Preserve the envelope but signal explicit engineering failures to callers."""
+    if response.isError:
+        return True
+    payloads = [getattr(response, "structuredContent", None)]
+    for item in response.content:
+        if item.type == "text":
+            try:
+                payloads.append(json.loads(item.text))
+            except ValueError:
+                continue
+    return payloads_failed(payloads)
+
+
+def payloads_failed(payloads):
+    for payload in payloads:
+        if not isinstance(payload, dict):
+            continue
+        if payload.get("success") is False or payload.get("converged") is False:
+            return True
+        if str(payload.get("status")).lower() in {
+            "error",
+            "failed",
+            "failure",
+            "blocked",
+            "approval_required",
+            "invalid",
+        }:
+            return True
+        provenance = payload.get("provenance")
+        if isinstance(provenance, dict) and provenance.get("converged") is False:
+            return True
+        gate = payload.get("qualityGate")
+        if isinstance(gate, dict) and str(gate.get("verdict")).lower() in {
+            "failed",
+            "blocked",
+            "fail",
+        }:
+            return True
+    return False
 
 
 if __name__ == "__main__":
