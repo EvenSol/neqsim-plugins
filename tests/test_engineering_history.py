@@ -23,6 +23,11 @@ class HistoryTest(unittest.TestCase):
                 "classification": "private", "design_basis": {}, "constraints": {},
             })
 
+    def test_plugin_directory_rejected_before_creation(self):
+        with self.assertRaisesRegex(ValueError, "outside the plugin"):
+            with history.connect(MODULE.parents[3] / "nested" / "study", initialize=True):
+                self.fail("opened a history database in the plugin")
+
     def test_reopen_search_and_export(self):
         with history.connect(self.path) as db:
             candidate = history.append_event(db, self.study, {

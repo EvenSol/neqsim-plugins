@@ -4,7 +4,7 @@ Inspired by [Mazda and OpenAI](https://openai.com/index/mazda-openai-automotive-
 
 ## Usage
 
-Choose a project-controlled persistent directory explicitly. Do not use shared or public storage for private engineering data. Session files may be ephemeral; download/export to approved storage when necessary. Classification is metadata, not an access-control mechanism. No automatic telemetry, uploading, training or cross-project retrieval is provided.
+Choose a project-controlled persistent directory outside the plugin directory. Keep database files, exports and JSON inputs outside the source checkout. Do not use shared or public storage for private engineering data. Session files may be ephemeral; download/export to approved storage when necessary. Classification is metadata, not an access-control mechanism. No automatic telemetry, uploading, training or cross-project retrieval is provided.
 
 From the session skill directory:
 

@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "namespace": "fictional-north",
+  "agent": "wet-gas-study",
+  "private_skill": "feed-mapper",
+  "route": "local",
+  "engine": "3.31.0",
+  "public": [
+    ["neqsim-community-agents", "agent", "pvt-agent", "0b6ece3fb63ae0781247765b142e74314499c59f"],
+    ["neqsim-community-skills", "skill", "neqsim-fluid-quality-check", "d8d62f66fec7d68da3506a5ccd7768b3764d3b2b"]
+  ]
+}

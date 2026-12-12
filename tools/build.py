@@ -21,6 +21,11 @@ RUNTIME_VERSION = "3.31.0"
 
 def source_repos(workspace, fetch):
     revisions = json.loads((REFERENCES / "sources.json").read_text())
+    public_sources = {"neqsim", "neqsim-community-agents", "neqsim-community-skills"}
+    if set(revisions) != public_sources:
+        raise SystemExit(
+            "Expected only the three public NeqSim repositories in sources.json"
+        )
     repos = {}
     for name, revision in revisions.items():
         repo = workspace / name
@@ -130,6 +135,40 @@ def main():
     )
     args = parser.parse_args()
     repos = source_repos(args.workspace.resolve(), args.fetch)
+    # The upstream builder enumerates sibling skill roots, even with --only.
+    # Use fresh pinned trees so private siblings and local overlays are invisible.
+    with TemporaryDirectory() as workspace:
+        build(
+            args,
+            isolate_sources(
+                repos,
+                Path(workspace),
+                json.loads((REFERENCES / "sources.json").read_text()),
+            ),
+        )
+
+
+def isolate_sources(repos, workspace, revisions):
+    isolated = {}
+    for name, repo in repos.items():
+        dest = workspace / name
+        revision = revisions[name]
+        subprocess.run(
+            ["git", "init", "--quiet", dest],
+            check=True,
+        )
+        subprocess.run(
+            ["git", "-C", dest, "fetch", "--quiet", "--depth=1", repo, revision],
+            check=True,
+        )
+        subprocess.run(
+            ["git", "-C", dest, "checkout", "--quiet", "--detach", revision], check=True
+        )
+        isolated[name] = dest
+    return isolated
+
+
+def build(args, repos):
     devtools = repos["neqsim"] / "devtools"
     sys.path.insert(0, str(devtools))
     import build_agent_plugin as builder
@@ -142,12 +181,38 @@ def main():
         raise SystemExit(
             "Catalog differs from pinned sources. Run with --refresh-index."
         )
+    # Keep descriptions separate so the existing TSV remains compatible.
+    metadata = {}
+    for row in csv.DictReader(io.StringIO(catalog), delimiter="\t"):
+        path = repos[row["repo"]] / row["path"]
+        fields = builder.af.parse_frontmatter(path.read_text(encoding="utf-8"))
+        metadata[row["repo"] + "/" + row["path"]] = {
+            key: fields[key]
+            for key in ("description", "required_skills", "context_skills")
+            if fields.get(key)
+        }
+    descriptions = REFERENCES / "workflows.json"
+    encoded = json.dumps(metadata, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
+    if args.refresh_index:
+        descriptions.write_text(encoded, encoding="utf-8")
+    if (
+        not descriptions.is_file()
+        or descriptions.read_text(encoding="utf-8") != encoded
+    ):
+        raise SystemExit(
+            "Workflow details differ from pinned sources. Run with --refresh-index."
+        )
     args.out.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory() as tmp:
         stage = Path(tmp)
         session = stage / "neqsim-session"
         shutil.copytree(
-            SESSION, session, ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
+            SESSION,
+            session,
+            ignore=shutil.ignore_patterns(
+                "__pycache__", "*.pyc", "*.sqlite", "*.sqlite3", "*.db",
+                "*.sqlite-*", "*.sqlite3-*", "*.db-*",
+            ),
         )
         # Older ZIP importers read presentation metadata from the Codex manifest.
         manifest = json.loads((session / "plugin.json").read_text())

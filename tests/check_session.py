@@ -19,6 +19,41 @@ def run(*args):
     return subprocess.check_output(args, text=True)
 
 
+def check_catalog(scripts):
+    """Check workflow discovery from the extracted package without starting Java."""
+
+    def search(*args):
+        return run(sys.executable, scripts / "catalog.py", *args).splitlines()
+
+    assert any(
+        line.startswith("agent\tnotebook-example\t")
+        for line in search("Notebook", "--kind", "agent", "--source", "core")
+    )
+    query = "TRAIN separator"
+    revisions = json.loads((scripts.parent / "references/sources.json").read_text())
+    matches = search(query, "--kind", "skill")
+    for source, repo in (("core", "neqsim"), ("community", "neqsim-community-skills")):
+        prefix = f"skill\tneqsim-forward-separator-train\thttps://github.com/equinor/{repo}/blob/{revisions[repo]}/"
+        selected = search(query, "--kind", "skill", "--source", source)
+        assert any(line.startswith(prefix) for line in selected)
+        assert all(line in matches and f"/{repo}/blob/" in line for line in selected)
+    assert not search("separator nonexistent-workflow")
+    details = [
+        json.loads(line)
+        for line in search(
+            "characterization composition",
+            "--kind",
+            "agent",
+            "--source",
+            "community",
+            "--details",
+        )
+    ]
+    agent = next(item for item in details if item["id"] == "pvt-agent")
+    assert "neqsim-fluid-quality-check" in agent["required_skills"]
+    assert "neqsim-benchmark-reference-data" in agent["context_skills"]
+
+
 def main():
     with (
         TemporaryDirectory() as tmp,
@@ -42,6 +77,13 @@ def main():
             assert width == height and 48 <= width <= 4096
         archive.extractall(tmp)
         scripts = Path(tmp) / "skills/neqsim-session/scripts"
+        check_catalog(scripts)
+        assert (scripts.parent / "references/engineering-history.md").is_file()
+        with TemporaryDirectory() as project:
+            history = [sys.executable, scripts / "engineering_history.py",
+                       "--db", Path(project) / "history.sqlite"]
+            assert json.loads(run(*history, "init")) == {"schema_version": 1}
+            assert json.loads(run(*history, "search", "separation")) == []
         result = json.loads(run(sys.executable, scripts / "flash.py"))
         assert result["neqsim_python_version"] == "3.31.0"
         example = scripts.parent / "references/methane-water.json"
@@ -61,16 +103,22 @@ def main():
             and payload["qualityGate"]["verdict"] == "passed"
         )
         for name in (
-            "pvt-agent", "neqsim-fluid-quality-check", "anp-regulatory-agent",
-            "neqsim-reservoir-surface-coupling", "neqsim-plugin-status",
-            "neqsim-anp-natural-gas-specification", "neqsim-anp-regulatory-framework",
+            "pvt-agent",
+            "neqsim-fluid-quality-check",
+            "anp-regulatory-agent",
+            "neqsim-reservoir-surface-coupling",
+            "neqsim-plugin-status",
+            "neqsim-anp-natural-gas-specification",
+            "neqsim-anp-regulatory-framework",
         ):
             assert name in run(sys.executable, scripts / "catalog.py", name)
     with ZipFile(ROOT / "dist/neqsim-public-packs.zip") as archive:
         for package in ("neqsim", "neqsim-community"):
             full_manifest = json.loads(archive.read(f"{package}/plugin.json"))
             assert full_manifest["version"] == manifest["version"]
-        properties = archive.read("neqsim/servers/neqsim-mcp-server.properties").decode()
+        properties = archive.read(
+            "neqsim/servers/neqsim-mcp-server.properties"
+        ).decode()
         assert "version=3.31.0\n" in properties
         assert "jar=neqsim-mcp-server-3.31.0-runner.jar\n" in properties
     checker = FluidQualityChecker(required_components=("methane", "water"))
@@ -126,6 +174,17 @@ def main():
         assert activities[0] > 0 and math.isclose(*activities, abs_tol=0, rel_tol=1e-5)
     assert java["gas"][1] > 0.99 and java["aqueous"][2] > 0.99
     print(json.dumps(result, indent=2))
+    for study in ("flow.py", "transient.py", "separation.py", "co2.py"):
+        subprocess.run([sys.executable, ROOT / "benchmarks" / study], check=True)
+    for test in (
+        "test_public_sources.py",
+        "test_mcp_status.py",
+        "benchmark_session.py",
+        "enterprise_example.py",
+        "enterprise_upgrade.py",
+        "test_local_workflows.py",
+    ):
+        subprocess.run([sys.executable, ROOT / "tests" / test], check=True)
 
 
 if __name__ == "__main__":

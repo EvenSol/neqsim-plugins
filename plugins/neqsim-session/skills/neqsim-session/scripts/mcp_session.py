@@ -41,6 +41,10 @@ def resolve_jar():
     target = cache / JAR_NAME
     if target.exists() and verified(target):
         return target.resolve()
+    if os.environ.get("NEQSIM_OFFLINE") == "1":
+        raise FileNotFoundError(
+            "Offline mode requires a cached verified runner or NEQSIM_MCP_JAR"
+        )
     with NamedTemporaryFile(dir=cache, delete=False) as temp:
         partial = Path(temp.name)
     try:
@@ -61,7 +65,10 @@ async def open_session():
     env = {
         key: value
         for key, value in os.environ.items()
-        if key.startswith(("NEQSIM_", "QUARKUS_"))
+        if (
+            key.startswith(("NEQSIM_", "QUARKUS_"))
+            and not key.startswith("NEQSIM_HOSTED_")
+        )
         or key
         in ("JAVA_HOME", "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "LANG", "LC_ALL")
     }
@@ -119,21 +126,43 @@ async def main():
             return 0
         response = await session.call_tool(name, json.load(sys.stdin))
         print(response.model_dump_json(by_alias=True, exclude_none=True))
-        if response.isError:
-            return 1
-        for item in response.content:
-            if item.type == "text":
-                try:
-                    payload = json.loads(item.text)
-                except ValueError:
-                    continue
-                if isinstance(payload, dict) and payload.get("status") in (
-                    "error",
-                    "blocked",
-                    "approval_required",
-                ):
-                    return 1
-        return 0
+        return int(response_failed(response))
+
+
+def response_failed(response):
+    """Preserve the envelope but signal explicit engineering failures to callers."""
+    if response.isError:
+        return True
+    payloads = [getattr(response, "structuredContent", None)]
+    for item in response.content:
+        if item.type == "text":
+            try:
+                payloads.append(json.loads(item.text))
+            except ValueError:
+                continue
+    for payload in payloads:
+        if not isinstance(payload, dict):
+            continue
+        if str(payload.get("status")).lower() in {
+            "error",
+            "failed",
+            "failure",
+            "blocked",
+            "approval_required",
+            "invalid",
+        }:
+            return True
+        provenance = payload.get("provenance")
+        if isinstance(provenance, dict) and provenance.get("converged") is False:
+            return True
+        gate = payload.get("qualityGate")
+        if isinstance(gate, dict) and str(gate.get("verdict")).lower() in {
+            "failed",
+            "blocked",
+            "fail",
+        }:
+            return True
+    return False
 
 
 if __name__ == "__main__":
