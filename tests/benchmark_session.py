@@ -1,6 +1,7 @@
 """Replay 01 and 16 from the session archive. Keep transport timings separate from solver time."""
 
 import asyncio
+import hashlib
 import json
 import math
 import os
@@ -35,8 +36,21 @@ async def benchmark(folder):
     with TemporaryDirectory() as retrieval:
         saved = Path(retrieval) / "retrieved.json"
         original = output / "capture.json"
-        subprocess.run([*command, "--capture", original], check=True)
+
+        def receipt(*args):
+            result = json.loads(subprocess.check_output([*command, *args]))
+            if sys.platform == "linux":
+                assert result["runner_peak_rss_bytes"] > 0
+            print(json.dumps(result))
+            return result
+
+        issued = receipt("--capture", original)
         saved.write_bytes(original.read_bytes())
+        digest = hashlib.sha256(saved.read_bytes()).hexdigest()
+        assert issued["artifact_sha256"] == digest and not issued["transfer_checked"]
+        verified_file = receipt("--verify", saved, "--sha256", digest.upper())
+        assert verified_file["artifact_sha256"] == digest
+        assert verified_file["transfer_checked"]
         capture = json.loads(saved.read_text())
         assert capture["case"]["workflow"][0]["id"] == "pvt-agent"
         assert (
@@ -67,15 +81,27 @@ async def benchmark(folder):
         saved.write_text(json.dumps(capture))
         subprocess.run([*command, "--verify", saved], check=True)
 
-        def rejected(message, **env):
+        def rejected(message, *args, **env):
             process = subprocess.run(
-                [*command, "--verify", saved],
+                [*command, "--verify", saved, *args],
                 capture_output=True,
                 text=True,
                 env={**os.environ, **env},
             )
             assert process.returncode != 0 and message in process.stderr, process.stderr
 
+        # The reordered phases are equivalent, but this is a different file.
+        invalid = {"NEQSIM_MCP_JAR": str(saved)}
+        rejected("SHA-256 mismatch", "--sha256", digest, **invalid)
+        saved.write_bytes(b" " * 65537)
+        rejected("exceeds 64 KiB", **invalid)
+        saved.write_text(
+            original.read_text().replace(
+                '"status": "success"', '"status": "failed", "status": "success"', 1
+            )
+        )
+        rejected("Duplicate JSON field", **invalid)
+        saved.write_text(json.dumps(capture))
         # Reject a non-runner override even though ordinary local sessions
         # allow an explicit operator-provided JAR.
         rejected("pinned release runner", NEQSIM_MCP_JAR=str(saved))

@@ -1,6 +1,7 @@
 """Capture or independently rerun the fixed public methane/water case via local MCP."""
 
 import argparse
+import hashlib
 import json
 import math
 import shutil
@@ -11,7 +12,7 @@ from time import perf_counter
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mcp_stdio
-from mcp_session import RELEASE, SHA256, resolve_jar, verified
+from mcp_session import RELEASE, SHA256, load_record, resolve_jar, verified
 from orchestrate import REFS, plan
 from water_lab import material_balance
 
@@ -45,7 +46,7 @@ def quantity(entry, unit):
 def extract(response, request):
     if mcp_stdio.engineering_failed(response):
         raise ValueError("MCP rejected or failed the flash")
-    payload = json.loads(response["content"][0]["text"])
+    payload = load_record(response["content"][0]["text"])
     origin = payload["provenance"]
     flash = payload["data"]["flash"]
     fluid = payload["data"]["fluid"]
@@ -128,12 +129,30 @@ def compare(actual, saved, path="results"):
         raise ValueError(f"Mismatch at {path}")
 
 
-def run(output, replay):
+def runner_peak_rss_bytes():
+    """In this Linux CLI the one waited-for child is the local Java runner."""
+    if sys.platform != "linux":
+        return None
+    import resource
+
+    peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+    return peak * 1024 if peak else None
+
+
+def run(output, replay, expected_sha256=None):
     case = contract()
     if output and output.exists():
         raise FileExistsError(output)
     if replay:
-        saved = json.loads(replay.read_text(encoding="utf-8"))
+        # Hash and parse the same bytes, before any runner resolution or download.
+        with replay.open("rb") as stream:
+            raw = stream.read(65537)
+        if len(raw) > 65536:
+            raise ValueError("Public case exceeds 64 KiB")
+        digest = hashlib.sha256(raw).hexdigest()
+        if expected_sha256 is not None and digest != expected_sha256.lower():
+            raise ValueError("Retrieved file SHA-256 mismatch")
+        saved = load_record(raw.decode("utf-8"))
         if set(saved) != {"case", "results"} or saved["case"] != case:
             raise ValueError("Incompatible public case, version or source pins")
         if len(saved["results"]) != len(case["requests"]):
@@ -161,13 +180,18 @@ def run(output, replay):
         encoded = json.dumps(
             {"case": case, "results": results}, indent=2, allow_nan=False
         )
-        with output.open("x", encoding="utf-8") as stream:
-            stream.write(encoded + "\n")
+        raw = (encoded + "\n").encode("utf-8")
+        with output.open("xb") as stream:
+            stream.write(raw)
+        digest = hashlib.sha256(raw).hexdigest()
     print(
         json.dumps(
             {
                 "operation": "verified" if replay else "captured",
                 "route": case["route"],
+                "artifact_sha256": digest,
+                "transfer_checked": expected_sha256 is not None,
+                "runner_peak_rss_bytes": runner_peak_rss_bytes(),
                 "tools": len(tools),
                 "elapsed_s": perf_counter() - started,
                 "wet_gas_water_ppm_mol": [
@@ -183,8 +207,21 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--capture", type=Path, help="new public JSON result file")
     mode.add_argument("--verify", type=Path, help="rerun and compare a retrieved file")
+    parser.add_argument(
+        "--sha256", help="expected file digest from the capture receipt"
+    )
     args = parser.parse_args()
+    if args.sha256 is not None and not args.verify:
+        parser.error("--sha256 requires --verify")
     try:
-        run(args.capture, args.verify)
-    except (ValueError, OSError, RuntimeError, KeyError, TypeError, IndexError) as exc:
+        run(args.capture, args.verify, args.sha256)
+    except (
+        ValueError,
+        OSError,
+        RuntimeError,
+        KeyError,
+        TypeError,
+        IndexError,
+        OverflowError,
+    ) as exc:
         parser.exit(1, f"Qualification failed: {exc}\n")

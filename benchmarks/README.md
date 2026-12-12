@@ -14,6 +14,31 @@ python benchmarks/co2.py co2.json
 Choose new output names. CI runs these cases without writing report files.
 Check these prompts against the generated records when testing a client.
 
+## 01 and 16 — Retrieve and reproduce a wet-gas study
+
+“Flash 90 mol% methane and 10 mol% water with SRK-CPA at 40 bara and
+20, 25 and 30 °C. Check both phase compositions and component balances.
+Return the replay file and give its SHA-256 separately.”
+
+Download [the 0.1.9 study](wet-gas-0.1.9.json) as raw bytes. Use the
+matching session ZIP from the same commit. From its extracted skill
+directory, with the pinned runner cached, run
+
+```sh
+NEQSIM_OFFLINE=1 python -I -S scripts/replay_water.py --verify wet-gas-0.1.9.json --sha256 45c2a7aecd9f451a7c71395bab475c84bcb68f0501b89722b6a7ad08f3d93d11
+```
+
+This fixed example came from a local Java MCP run through the Codex CLI
+installation on 12 December 2026. The predicted water content in the gas
+rises from 686.814 to 919.538 to 1218.708 molar ppm on a wet basis. The
+aqueous phase persists at all three temperatures. As the temperature
+rises, more water enters the gas at equilibrium. The phase fractions in
+the JSON let you check that the total water inventory remains 0.1 mol
+per mole of feed. This is a regression example with no experimental
+reference. Retain its original pins when testing a later version. See
+[the client checks](../docs/client-checks.md#public-case-01-across-installations)
+for a fresh capture.
+
 ## 02, 03, 09 — Interface checks
 
 “Show the SRK phase envelope for 85/8/4/2/1 mol% methane, ethane, propane,

@@ -76,8 +76,18 @@ with the retrieved file path.
 
 ```sh
 python -I -S scripts/replay_water.py --capture wet-gas.json
-python -I -S scripts/replay_water.py --verify wet-gas.json
+python -I -S scripts/replay_water.py --verify wet-gas.json --sha256 DIGEST
 ```
+
+Replace `DIGEST` with `artifact_sha256` from the capture output, obtained
+separately from the attachment. This detects changes in transit, including
+line endings or reformatting. It does not authenticate the sender. Without
+`--sha256`, numerical replay is still possible but `transfer_checked` is
+false. Require both a successful rerun and `transfer_checked: true` for
+file delivery evidence. The verifier reads at most 64 KiB plus one byte,
+rejects ambiguous duplicate JSON fields and checks the digest before
+resolving Java. The [sample study](../benchmarks/wet-gas-0.1.9.json)
+is for practicing the procedure. Never use it as proof of a client run.
 
 The commands use one local Java MCP process per sweep. They require the
 pinned runner checksum even with an explicit JAR override. Cache it first
@@ -100,3 +110,24 @@ Gas water was 686.814, 919.538 and 1218.708 ppm mol on a wet basis at
 scripts. For conversational acceptance, record the client version, prompt,
 selected workflow, returned attachment digest, and result of rerunning the
 downloaded file in a second session. Leave that row pending until observed.
+
+### Local file transfer trial on 12 December 2026
+
+Separate temporary profiles used the same cached engine offline. The
+Codex script wrote 4,783 bytes and the other scripts received file copies.
+All three copies matched the original SHA-256 and reran successfully.
+
+| Installed script or archive | Operation | Elapsed seconds | Peak Java RSS in bytes |
+| --- | --- | ---: | ---: |
+| Codex CLI | Capture | 3.139 | 212250624 |
+| Claude Code | Verify copy | 2.631 | 203087872 |
+| Copilot CLI | Verify copy | 2.534 | 210919424 |
+| Extracted session ZIP | Verify copy | 2.834 | 212553728 |
+
+Each row is one Linux observation. Timing begins after runner resolution
+and includes startup, discovery, three calls and shutdown. The fresh CLI
+uses one Java child. Linux reports its peak resident memory via
+`getrusage(RUSAGE_CHILDREN)`. Other platforms report null. These samples
+do not rank client performance. ChatGPT, Claude web, Claude Desktop and
+VS Code still lack an observed in-client transfer. The three CLI profiles
+also need conversational testing.

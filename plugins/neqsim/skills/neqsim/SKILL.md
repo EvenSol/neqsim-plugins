@@ -32,9 +32,13 @@ For the direct route, install `neqsim==3.31.0` in the session environment. The P
 
 For the fixed 90/10 mol% methane/water SRK-CPA lab at 40 bara and 20, 25
 and 30 °C, use `python scripts/replay_water.py --capture wet-gas.json`
-with a new, writable output path. Offer the saved JSON for retrieval.
-In a fresh session with the same package and source pins, use
-`python scripts/replay_water.py --verify wet-gas.json`. This checks the
+with a new, writable output path. Offer the saved JSON for retrieval
+and give the user the printed `artifact_sha256` separately. In a fresh
+session with the same package and source pins, use
+`python scripts/replay_water.py --verify wet-gas.json --sha256 DIGEST`
+with the original digest. Never derive the expected digest from the
+download. Report transfer as unchecked if no original digest is available.
+This verifies the bytes before starting Java, checks the
 pinned local Java runner and repeats all three calculations. Report
 warnings, phase fractions, compositions and component residuals. Treat
 a failed verification as a discrepancy. Never substitute this exercise

@@ -18,6 +18,7 @@ from mcp_session import (
     RELEASE,
     JAR_NAME,
     java_environment,
+    load_record,
     payloads_failed,
     resolve_jar,
     sdk_supported,
@@ -69,9 +70,12 @@ class StdioSession:
             try:
                 for line in self.proc.stdout:
                     try:
-                        self.messages.put(json.loads(line))
-                    except ValueError:
+                        self.messages.put(load_record(line))
+                    except json.JSONDecodeError:
                         print("Ignoring non-JSON server stdout", file=sys.stderr)
+                    except ValueError as exc:
+                        self.messages.put(exc)
+                        return
             finally:
                 self.messages.put(None)
 
@@ -133,6 +137,8 @@ class StdioSession:
                 msg = self.messages.get(timeout=max(0, deadline - time.monotonic()))
             except queue.Empty:
                 raise TimeoutError(f"MCP request timed out: {method}") from None
+            if isinstance(msg, ValueError):
+                raise RuntimeError("Invalid MCP JSON response") from msg
             if msg is None:
                 raise RuntimeError(f"MCP server closed stdout during {method}")
             if not isinstance(msg, dict):
@@ -174,9 +180,11 @@ def engineering_failed(response):
     for item in response.get("content", []):
         if item.get("type") == "text":
             try:
-                payloads.append(json.loads(item["text"]))
-            except (ValueError, KeyError):
-                pass
+                payloads.append(load_record(item["text"]))
+            except (json.JSONDecodeError, KeyError):
+                continue
+            except ValueError:
+                return True
     return payloads_failed(payloads)
 
 
