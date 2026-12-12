@@ -87,3 +87,7 @@ failure tests and [synthetic enterprise example](examples/enterprise/README.md).
 The build checks out the pinned sources in a temporary directory to keep
 neighboring private repositories and uncommitted source edits out of the upstream builder.
 Development checkouts of the plugin itself must contain only public files.
+
+[Run the engineering benchmarks](benchmarks/README.md) for a phase envelope,
+hydrate margin, steady and transient pipelines, three-stage separation with
+recompression, constrained pressure screening and a CO₂ compression study.
