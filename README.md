@@ -15,7 +15,7 @@ See the [local execution guide](docs/local-session.md) for Claude and ChatGPT, w
 | GitHub Copilot CLI | Run `copilot plugin marketplace add equinor/neqsim-plugins`, then `copilot plugin install neqsim-session@neqsim-plugins`. The repository can also be added as a plugin marketplace in VS Code. |
 | ChatGPT | Open **Plugins → Add**, choose the built `neqsim-session.zip`, then select **Add plugin**. The package appears as **NeqSim** with the subtitle *Process simulation and PVT*. |
 
-Try “Use NeqSim to flash a feed of 90 mol% methane and 10 mol% water at 20 °C and 40 bara using SRK-CPA. Report both phase compositions and check the component balances.” An executor with compatible Python and Java can run it in the conversation. Browser access to an executor, a JVM and package downloads depends on the environment. The session plugin has no external calculation endpoint.
+Try “Use NeqSim to flash a feed of 90 mol% methane and 10 mol% water at 20 °C and 40 bara using SRK-CPA. Report both phase compositions and check the component balances.” An executor with compatible Python and Java can run it in the conversation. Browser access to an executor, a JVM and package downloads depends on the environment. The session plugin has no external calculation endpoint. The dependency-free stdio client requires only Python 3.10+, Java 21+ and the verified runner JAR. See [hosted MCP deployment](docs/hosted-mcp.md).
 
 To reproduce from this checkout with Java 21 and Python 3.12, use a virtual environment:
 
@@ -23,8 +23,8 @@ To reproduce from this checkout with Java 21 and Python 3.12, use a virtual envi
 python -m venv .venv
 . .venv/bin/activate
 python -m pip install mcp==1.29.0 neqsim==3.31.0
-python plugins/neqsim-session/skills/neqsim-session/scripts/mcp_session.py --list
-python plugins/neqsim-session/skills/neqsim-session/scripts/mcp_session.py --call runFlash < plugins/neqsim-session/skills/neqsim-session/references/methane-water.json
+python plugins/neqsim-session/skills/neqsim-session/scripts/mcp_stdio.py --list
+python plugins/neqsim-session/skills/neqsim-session/scripts/mcp_stdio.py --call runFlash < plugins/neqsim-session/skills/neqsim-session/references/methane-water.json
 python plugins/neqsim-session/skills/neqsim-session/scripts/flash.py
 python plugins/neqsim-session/skills/neqsim-session/scripts/catalog.py pvt --kind agent
 ```

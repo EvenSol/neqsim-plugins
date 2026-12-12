@@ -210,8 +210,14 @@ def build(args, repos):
             SESSION,
             session,
             ignore=shutil.ignore_patterns(
-                "__pycache__", "*.pyc", "*.sqlite", "*.sqlite3", "*.db",
-                "*.sqlite-*", "*.sqlite3-*", "*.db-*",
+                "__pycache__",
+                "*.pyc",
+                "*.sqlite",
+                "*.sqlite3",
+                "*.db",
+                "*.sqlite-*",
+                "*.sqlite3-*",
+                "*.db-*",
             ),
         )
         # Older ZIP importers read presentation metadata from the Codex manifest.
@@ -225,6 +231,25 @@ def build(args, repos):
         codex.mkdir()
         (codex / "plugin.json").write_text(
             json.dumps(compatibility, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        # Derive Claude identity from the same canonical manifest as Codex.
+        # A stale tracked compatibility manifest must not leak into a release ZIP.
+        claude = session / ".claude-plugin"
+        metadata = json.loads((claude / "plugin.json").read_text())
+        (claude / "plugin.json").write_text(
+            json.dumps(
+                {
+                    **metadata,
+                    **{
+                        key: manifest[key]
+                        for key in ("name", "version", "description", "license")
+                    },
+                },
+                indent=2,
+                ensure_ascii=False,
+            )
+            + "\n",
             encoding="utf-8",
         )
         shutil.copy2(ROOT / "LICENSE", session / "LICENSE")

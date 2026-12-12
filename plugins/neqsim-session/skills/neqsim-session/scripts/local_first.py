@@ -38,6 +38,18 @@ async def execute(name, arguments, *, allow_lab=True):
     invoked = False
     try:
         from mcp_session import available_tools, open_session, response_failed
+        from importlib.util import find_spec
+
+        if find_spec("mcp") is None:
+            from mcp_stdio import call, engineering_failed
+
+            invoked = True
+            response = await asyncio.to_thread(call, name, arguments)
+            return {
+                "route": "local-stdio",
+                "failed": engineering_failed(response),
+                "response": response,
+            }
 
         async with open_session() as session:
             tools = await available_tools(session)

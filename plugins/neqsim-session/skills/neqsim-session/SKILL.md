@@ -5,18 +5,18 @@ description: Run NeqSim thermodynamic and process calculations in the current se
 
 # Run NeqSim in the session
 
-Start the official Java MCP server **inside the current Claude, ChatGPT, Codex or Copilot execution environment first**, even when a hosted connector is visible. Reuse the session-local stdio server. If the requested operation needs the full API or startup is unavailable, prefer local Python/JPype or Java with the exact same case, respecting host policy. Never forward inputs automatically. Only use a hosted connector when explicitly authorized for the data and endpoint. If no route is available, return unexecuted instructions. Do not bypass policy denials, retry failed calculations as successes or disclose credentials. With Java 21 and Python 3.12 available, install `mcp==1.29.0` in a session virtual environment. From the skill directory:
+Start the official Java MCP server **inside the current Claude, ChatGPT, Codex or Copilot execution environment first**, even when a hosted connector is visible. Reuse the session-local stdio server. If the requested operation needs the full API or startup is unavailable, prefer local Python/JPype or Java with the exact same case, respecting host policy. Never forward inputs automatically. Only use a hosted connector when explicitly authorized for the data and endpoint. If no route is available, return unexecuted instructions. Do not bypass policy denials, retry failed calculations as successes or disclose credentials. With Java 21 and Python 3.12 available, use the following commands from the skill directory. When the Python MCP SDK is absent, the local router uses the bundled standard-library client. Install `mcp==1.29.0` in a session virtual environment for the asynchronous SDK and multi-call studies.
 
 ```sh
-python scripts/mcp_session.py --list
-python scripts/mcp_session.py --describe runFlash
+python scripts/mcp_stdio.py --list
+python scripts/mcp_stdio.py --describe runFlash
 python scripts/local_first.py runFlash < references/methane-water.json
 ```
 
 The local router returns the execution route and preserves the MCP envelope.
 It can fall back automatically only for the exact public CPA exercise at 20–30 °C
 before invocation. Set NEQSIM_REQUIRE_MCP=1 to prevent this. Set NEQSIM_OFFLINE=1
-to prohibit runner downloads. Use the plain mcp_session.py --call command for
+to prohibit runner downloads. Use the plain mcp_stdio.py --call command for
 the unwrapped MCP envelope. Use absolute script paths in a read-only installation.
 
 The helper downloads the pinned NeqSim 3.31.0 release JAR, verifies its SHA-256 and caches it. Set `NEQSIM_MCP_JAR` to use an existing trusted runner JAR. Each command starts the Java server over stdio and closes it on exit. For a study, import `open_session` from the script and reuse one `async with open_session() as session` block for all discovery and calls. Inspect the advertised input schema before selecting a tool. Check both the MCP response and the engineering status and warnings in the returned payload.

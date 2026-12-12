@@ -13,9 +13,6 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.request import urlopen
 
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
-
 RELEASE = "3.31.0"
 JAR_NAME = f"neqsim-mcp-server-{RELEASE}-runner.jar"
 JAR_URL = f"https://github.com/equinor/neqsim/releases/download/v{RELEASE}/{JAR_NAME}"
@@ -24,7 +21,10 @@ SHA256 = "937959d051ab3689289839fc59e5f1d0595b6515d9966d9588220efc4141f20e"
 
 def verified(path):
     with path.open("rb") as file:
-        return hashlib.file_digest(file, "sha256").hexdigest() == SHA256
+        digest = hashlib.sha256()
+        for chunk in iter(lambda: file.read(1024 * 1024), b""):
+            digest.update(chunk)
+        return digest.hexdigest() == SHA256
 
 
 def resolve_jar():
@@ -58,9 +58,7 @@ def resolve_jar():
     return target.resolve()
 
 
-@asynccontextmanager
-async def open_session():
-    """Reuse a single Java process across tool discovery and a complete study."""
+def java_environment():
     # Carry the configured NeqSim deployment policy into the SDK's minimal child environment.
     env = {
         key: value
@@ -73,6 +71,16 @@ async def open_session():
         in ("JAVA_HOME", "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "LANG", "LC_ALL")
     }
     env.setdefault("JAVA_TOOL_OPTIONS", "-Xms32m -Xmx384m -XX:ActiveProcessorCount=2")
+    return env
+
+
+@asynccontextmanager
+async def open_session():
+    """Reuse a single Java process across tool discovery and a complete study."""
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    env = java_environment()
     server = StdioServerParameters(
         env=env,
         command="java",
@@ -140,9 +148,15 @@ def response_failed(response):
                 payloads.append(json.loads(item.text))
             except ValueError:
                 continue
+    return payloads_failed(payloads)
+
+
+def payloads_failed(payloads):
     for payload in payloads:
         if not isinstance(payload, dict):
             continue
+        if payload.get("success") is False or payload.get("converged") is False:
+            return True
         if str(payload.get("status")).lower() in {
             "error",
             "failed",

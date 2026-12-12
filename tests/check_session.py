@@ -60,10 +60,23 @@ def main():
         ZipFile(ROOT / "dist/neqsim-session.zip") as archive,
     ):
         manifest = json.loads(archive.read("plugin.json"))
+        assert "local_first.py" in archive.read("README.md").decode("utf-8")
         codex = json.loads(archive.read(".codex-plugin/plugin.json"))
         claude = json.loads(archive.read(".claude-plugin/plugin.json"))
-        for field in ("name", "version", "description"):
-            assert manifest[field] == codex[field] == claude[field]
+        for field in ("name", "version", "description", "license"):
+            assert manifest[field] == codex[field] == claude[field], (
+                f"Manifest mismatch for {field}: root={manifest[field]!r}, "
+                f"Codex={codex[field]!r}, Claude={claude[field]!r}"
+            )
+        # Direct marketplace installs use the tracked Claude manifest, not the ZIP.
+        tracked_claude = json.loads(
+            (ROOT / "plugins/neqsim-session/.claude-plugin/plugin.json").read_text()
+        )
+        for field in ("name", "version", "description", "license"):
+            assert (
+                tracked_claude[field] == manifest[field]
+            ), f"Tracked Claude manifest mismatch for {field}"
+        assert claude == tracked_claude
         listing = manifest["extensions"]["com.openai"]["interface"]
         assert listing == codex["interface"] and listing["displayName"] == "NeqSim"
         assert 0 < len(listing["shortDescription"]) <= 30
@@ -80,8 +93,12 @@ def main():
         check_catalog(scripts)
         assert (scripts.parent / "references/engineering-history.md").is_file()
         with TemporaryDirectory() as project:
-            history = [sys.executable, scripts / "engineering_history.py",
-                       "--db", Path(project) / "history.sqlite"]
+            history = [
+                sys.executable,
+                scripts / "engineering_history.py",
+                "--db",
+                Path(project) / "history.sqlite",
+            ]
             assert json.loads(run(*history, "init")) == {"schema_version": 1}
             assert json.loads(run(*history, "search", "separation")) == []
         result = json.loads(run(sys.executable, scripts / "flash.py"))
@@ -95,6 +112,81 @@ def main():
                     text=True,
                 )
             )
+        # Disable site-packages so an installed SDK cannot mask a dependency.
+        with example.open() as args:
+            routed = json.loads(
+                subprocess.check_output(
+                    [
+                        sys.executable,
+                        "-S",
+                        scripts / "local_first.py",
+                        "runFlash",
+                        "--require-mcp",
+                    ],
+                    stdin=args,
+                    text=True,
+                )
+            )
+        assert routed["route"] == "local-stdio" and not routed["failed"]
+        # Verify the SDK-free transport against the real pinned Java runner.
+        with example.open() as args:
+            stdio_response = json.loads(
+                subprocess.check_output(
+                    [
+                        sys.executable,
+                        "-S",
+                        scripts / "mcp_stdio.py",
+                        "--call",
+                        "runFlash",
+                    ],
+                    stdin=args,
+                    text=True,
+                )
+            )
+        assert not stdio_response.get("isError")
+        stdio_payload = json.loads(stdio_response["content"][0]["text"])
+        assert stdio_payload["status"] == "success"
+        assert stdio_payload["provenance"]["converged"]
+        advertised = json.loads(
+            run(sys.executable, "-S", scripts / "mcp_stdio.py", "--list")
+        )
+        assert {"runFlash", "runProcess", "sizeEquipment", "generateReport"} <= set(
+            advertised
+        )
+        process = {
+            "fluid": {
+                "model": "SRK",
+                "temperature": 298.15,
+                "pressure": 50.0,
+                "mixingRule": "classic",
+                "components": {"methane": 0.85, "ethane": 0.10, "propane": 0.05},
+            },
+            "process": [
+                {
+                    "type": "Stream",
+                    "name": "feed",
+                    "properties": {"flowRate": [10000.0, "kg/hr"]},
+                },
+                {"type": "Separator", "name": "HP Sep", "inlet": "feed"},
+            ],
+        }
+        process_response = json.loads(
+            subprocess.check_output(
+                [
+                    sys.executable,
+                    "-S",
+                    scripts / "mcp_stdio.py",
+                    "--call",
+                    "runProcess",
+                ],
+                input=json.dumps({"processJson": process}),
+                text=True,
+            )
+        )
+        assert not process_response.get("isError")
+        process_payload = json.loads(process_response["content"][0]["text"])
+        assert process_payload["status"] == "success", process_payload
+        assert process_payload["provenance"]["converged"], process_payload
         assert not response.get("isError")
         payload = json.loads(response["content"][0]["text"])
         assert payload["status"] == "success" and payload["provenance"]["converged"]
