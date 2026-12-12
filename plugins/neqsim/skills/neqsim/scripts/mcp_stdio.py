@@ -180,8 +180,8 @@ def engineering_failed(response):
     return payloads_failed(payloads)
 
 
-def start(java):
-    jar = resolve_jar()
+def start(java, *, jar=None):
+    jar = jar if jar is not None else resolve_jar()
     env = java_environment()
     for key in ("PATH", "SYSTEMROOT", "TEMP", "TMP", "HOME"):
         if key in os.environ:

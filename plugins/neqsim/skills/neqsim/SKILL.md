@@ -28,6 +28,18 @@ Use a tool when it covers the requested calculation **and** the required model, 
 
 For the direct route, install `neqsim==3.31.0` in the session environment. The Python wheel supplies the Java library. A fresh Python process starts the JVM on importing `from neqsim import jneqsim`. Use `scripts/flash.py` as an executable example. It uses the same feed and conditions as the MCP example and also checks component balances. For example, to obtain component fugacity coefficients beyond the fields returned by the pinned MCP flash tool, use the direct script’s per-phase `fugacity_coefficients`. Construct the user's actual fluid and model separately and reuse one JVM within a study or sweep. When no execution route is available, label any generated example as unexecuted.
 
+## Reproduce the public wet-gas exercise
+
+For the fixed 90/10 mol% methane/water SRK-CPA lab at 40 bara and 20, 25
+and 30 °C, use `python scripts/replay_water.py --capture wet-gas.json`
+with a new, writable output path. Offer the saved JSON for retrieval.
+In a fresh session with the same package and source pins, use
+`python scripts/replay_water.py --verify wet-gas.json`. This checks the
+pinned local Java runner and repeats all three calculations. Report
+warnings, phase fractions, compositions and component residuals. Treat
+a failed verification as a discrepancy. Never substitute this exercise
+for different inputs. The workflow links describe discovery only.
+
 ## Use the public NeqSim workflows
 
 Search `references/catalog.tsv` for the relevant agent or skill. It contains both core and community entries. With Python, run `python scripts/catalog.py pvt` from this skill directory to print immutable source links. The `--kind agent` and `--kind skill` filters narrow the search. Use quoted terms in any order, e.g. `python scripts/catalog.py "separator train" --kind skill`. The same ID can occur in multiple repositories. Compare their inputs and dependencies and select by pinned path. Use `--source core` or `--source community` to narrow the results. Without Python, use the relative path from the index and the corresponding repository revision in `references/sources.json` to read the file on GitHub.

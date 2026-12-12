@@ -3,6 +3,7 @@
 import asyncio
 import json
 import math
+import os
 import statistics
 import subprocess
 import sys
@@ -28,6 +29,76 @@ async def benchmark(folder):
     assert [c["temperature_C"] for c in cases] == [20, 25, 30]
     assert "Water balance" in (output / "solution.md").read_text(encoding="utf-8")
     ElementTree.parse(output / "water.svg")
+    # Capture through the dependency-free session client and verify in a
+    # separate process after moving the artifact outside the plugin tree.
+    command = [sys.executable, "-I", "-S", scripts / "replay_water.py"]
+    with TemporaryDirectory() as retrieval:
+        saved = Path(retrieval) / "retrieved.json"
+        original = output / "capture.json"
+        subprocess.run([*command, "--capture", original], check=True)
+        saved.write_bytes(original.read_bytes())
+        capture = json.loads(saved.read_text())
+        assert capture["case"]["workflow"][0]["id"] == "pvt-agent"
+        assert (
+            capture["case"]["workflow"][0]["skills"][0]["id"]
+            == "neqsim-fluid-quality-check"
+        )
+        for row, direct in zip(capture["results"], cases, strict=True):
+            assert row["temperature_K"] == direct["temperature_K"]
+            phases = {p["phase"]: p for p in row["phases"]}
+            for expected in direct["phases"]:
+                phase = phases[expected["phase"]]
+                assert abs(phase["mole_fraction"] - expected["mole_fraction"]) <= 1e-8
+                for name, value in expected["composition"].items():
+                    assert abs(phase["composition"][name] - value) <= 1e-8
+        # Physical identity, not list order, defines each phase.
+        capture["results"][0]["phases"].reverse()
+        saved.write_text(json.dumps(capture))
+        subprocess.run([*command, "--verify", saved], check=True)
+
+        def rejected(message, **env):
+            process = subprocess.run(
+                [*command, "--verify", saved],
+                capture_output=True,
+                text=True,
+                env={**os.environ, **env},
+            )
+            assert process.returncode != 0 and message in process.stderr, process.stderr
+
+        # Reject a non-runner override even though ordinary local sessions
+        # allow an explicit operator-provided JAR.
+        rejected("pinned release runner", NEQSIM_MCP_JAR=str(saved))
+        capture["results"][0]["temperature_K"] += 1
+        saved.write_text(json.dumps(capture))
+        rejected("Numerical mismatch")
+        capture["results"][0]["temperature_K"] -= 1
+        pins = capture["case"]["source_revisions"]
+        previous = pins["neqsim"]
+        pins["neqsim"] = "0" * 40
+        saved.write_text(json.dumps(capture))
+        rejected("Incompatible public case")
+        pins["neqsim"] = previous
+        capture["case"]["requests"][0]["pressureUnit"] = "barg"
+        saved.write_text(json.dumps(capture))
+        failed = subprocess.run(
+            [*command, "--verify", saved], capture_output=True, text=True
+        )
+        assert failed.returncode != 0 and "Incompatible public case" in failed.stderr
+        assert subprocess.run(
+            [*command, "--capture", saved], capture_output=True
+        ).returncode
+        assert json.loads(saved.read_text()) == capture
+    broken = json.loads(json.dumps(cases[0]))
+    for phase in broken["phases"]:
+        phase["mole_fraction"] *= 2
+        for component in phase["composition"]:
+            phase["composition"][component] /= 2
+    try:
+        check(broken)
+    except ValueError as error:
+        assert "phase fractions" in str(error)
+    else:
+        raise AssertionError("Unnormalized phases concealed by exact component balance")
     args = json.loads((scripts.parent / "references/methane-water.json").read_text())
     start = perf_counter()
     times = []

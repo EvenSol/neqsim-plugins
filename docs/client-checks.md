@@ -66,3 +66,37 @@ the manifest.
 
 `tests/test_listings.py` checks these fields offline. Rendering inside each
 authenticated client remains a manual check.
+
+## Public case 01 across installations
+
+From the installed skill directory, use a new writable path for the first
+command. Retrieve the JSON file, then run the second command in a fresh
+process on another installation of the same build. Replace the sample path
+with the retrieved file path.
+
+```sh
+python -I -S scripts/replay_water.py --capture wet-gas.json
+python -I -S scripts/replay_water.py --verify wet-gas.json
+```
+
+The commands use one local Java MCP process per sweep. They require the
+pinned runner checksum even with an explicit JAR override. Cache it first
+for offline use. The verifier takes inputs exclusively from the installed
+public fixture. It rejects mismatched source pins, model, units and request
+values. It compares phase amounts and compositions by physical identity.
+Absolute tolerances of 1e-8 on fractions and normalized component residuals
+match the existing MCP versus Java regression threshold and allow for
+serialization roundoff. They do not quantify experimental uncertainty.
+Timing is printed separately and never used to accept a result.
+
+On 12 December 2026, clean Linux profiles installed the 0.1.9 candidate
+under the renamed `neqsim` ID. Using Python 3.12, Java 21 and a cached
+3.31.0 runner with downloads disabled, the Codex CLI 0.172.0-alpha.2
+installation produced the JSON. The Claude Code 2.1.346 installation and
+Copilot CLI 1.0.125 live plugin directory independently verified that file.
+Each resolved the community PVT workflow and discovered 71 MCP tools.
+Gas water was 686.814, 919.538 and 1218.708 ppm mol on a wet basis at
+20, 25 and 30 °C respectively. These were direct invocations of installed
+scripts. For conversational acceptance, record the client version, prompt,
+selected workflow, returned attachment digest, and result of rerunning the
+downloaded file in a second session. Leave that row pending until observed.
