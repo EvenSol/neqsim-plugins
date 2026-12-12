@@ -10,20 +10,50 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 
-def check(result):
-    """Check this specific two-phase case before interpreting water content."""
+def material_balance(result, *, pressure_bara=40.0):
+    """Check normalized phase amounts and compositions on the wet-gas basis."""
+
+    def normalized(values):
+        return (
+            all(
+                isinstance(x, (int, float)) and not isinstance(x, bool) and 0 <= x <= 1
+                for x in values
+            )
+            and abs(math.fsum(values) - 1) <= 1e-8
+        )
+
     phases = {p["phase"]: p for p in result["phases"]}
     if len(result["phases"]) != 2 or set(phases) != {"gas", "aqueous"}:
         raise ValueError("Expected gas and aqueous phases for the lab")
     feed = result["feed_mole_fraction"]
-    if feed != {"methane": 0.9, "water": 0.1} or result["pressure_bara"] != 40:
+    if (
+        feed != {"methane": 0.9, "water": 0.1}
+        or result["pressure_bara"] != pressure_bara
+    ):
         raise ValueError("Unexpected input basis")
-    errors, deviations = {}, {}
+    if not normalized([p["mole_fraction"] for p in phases.values()]):
+        raise ValueError("Invalid phase fractions")
+    for phase in phases.values():
+        composition = phase["composition"]
+        if set(composition) != set(feed) or not normalized(composition.values()):
+            raise ValueError("Invalid phase composition")
+    errors = {}
     for component, z in feed.items():
         recovered = math.fsum(
             p["mole_fraction"] * p["composition"][component] for p in phases.values()
         )
         errors[component] = recovered - z
+        if abs(errors[component]) > 1e-8:
+            raise ValueError(f"Component balance failed for {component}")
+    return errors
+
+
+def check(result):
+    """Check this specific two-phase case before interpreting water content."""
+    errors = material_balance(result)
+    phases = {p["phase"]: p for p in result["phases"]}
+    deviations = {}
+    for component in errors:
         # At common pressure the pressure factor cancels in f_g / f_aq.
         activities = [
             p["composition"][component] * p["fugacity_coefficients"][component]
@@ -32,7 +62,7 @@ def check(result):
         if not all(math.isfinite(a) and a > 0 for a in activities):
             raise ValueError("Non-positive or non-finite fugacity")
         deviations[component] = abs(activities[0] - activities[1]) / max(activities)
-        if not abs(errors[component]) <= 1e-8 or deviations[component] > 1e-5:
+        if deviations[component] > 1e-5:
             raise ValueError(f"Closure or fugacity mismatch for {component}")
     return {
         "component_residual_mol_per_mol_feed": errors,

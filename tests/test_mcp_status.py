@@ -118,6 +118,30 @@ class StatusTest(unittest.TestCase):
             sent = [c.args[1]["arguments"] for c in session.request.call_args_list]
             self.assertEqual(sent, cases)
 
+    def test_ambiguous_tool_text_fails_in_both_clients(self):
+        for text, failed in (
+            ('{"status":"failed","status":"success"}', True),
+            ('{"provenance":{"converged":false,"converged":true}}', True),
+            ('{"status":"success","value":NaN}', True),
+            ("Ordinary text", False),
+        ):
+            with self.subTest(text=text):
+                item = dict(type="text", text=text)
+                sdk = SimpleNamespace(isError=False, content=[SimpleNamespace(**item)])
+                self.assertEqual(response_failed(sdk), failed)
+                self.assertEqual(engineering_failed({"content": [item]}), failed)
+
+    def test_duplicate_envelope_is_not_retried_or_ignored(self):
+        from mcp_stdio import StdioSession
+
+        server = (
+            "import sys; sys.stdin.readline(); "
+            """print('{"id":1,"result":{},"result":{}}', flush=True)"""
+        )
+        with self.assertRaisesRegex(RuntimeError, "Invalid MCP JSON"):
+            with StdioSession([sys.executable, "-c", server], timeout=5):
+                self.fail("Accepted duplicate result")
+
     def test_envelopes(self):
         for payload in (
             {"status": "blocked"},

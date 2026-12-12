@@ -163,6 +163,23 @@ async def main():
         return int(response_failed(response))
 
 
+def load_record(text):
+    """Do not let a later JSON key erase a failed status or a unit."""
+
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("Duplicate JSON field")
+            result[key] = value
+        return result
+
+    def invalid(_):
+        raise ValueError("Nonfinite JSON constant")
+
+    return json.loads(text, object_pairs_hook=unique, parse_constant=invalid)
+
+
 def response_failed(response):
     """Preserve the envelope but signal explicit engineering failures to callers."""
     if response.isError:
@@ -171,9 +188,12 @@ def response_failed(response):
     for item in response.content:
         if item.type == "text":
             try:
-                payloads.append(json.loads(item.text))
-            except ValueError:
+                payloads.append(load_record(item.text))
+            except json.JSONDecodeError:
+                # MCP permits ordinary prose alongside structured results.
                 continue
+            except ValueError:
+                return True
     return payloads_failed(payloads)
 
 

@@ -25,6 +25,8 @@ python -m venv .venv
 python -m pip install mcp==1.29.0 neqsim==3.31.0
 python plugins/neqsim/skills/neqsim/scripts/mcp_stdio.py --list
 python plugins/neqsim/skills/neqsim/scripts/mcp_stdio.py --call runFlash < plugins/neqsim/skills/neqsim/references/methane-water.json
+python plugins/neqsim/skills/neqsim/scripts/replay_water.py --capture wet-gas.json
+python plugins/neqsim/skills/neqsim/scripts/replay_water.py --verify wet-gas.json
 python plugins/neqsim/skills/neqsim/scripts/flash.py
 python plugins/neqsim/skills/neqsim/scripts/catalog.py pvt --kind agent
 ```
