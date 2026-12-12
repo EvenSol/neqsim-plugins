@@ -67,3 +67,7 @@ Update the revisions in `plugins/neqsim-session/skills/neqsim-session/references
 This repository prepares installable packages. Public ChatGPT and Claude directory approval and publication are separate publisher steps. The local session package targets environments that already provide code execution. A hosted MCP deployment is an option for clients without a suitable executor.
 
 [OpenAI plugin submission](https://developers.openai.com/plugins/deploy/submission) · [Claude directory](https://claude.com/docs/build/overview) · [GitHub Copilot marketplaces](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/create-and-share-plugin-marketplaces)
+
+## Enterprise extensions
+
+Companies can build private plugins, agents and skills around pinned public releases. Keep company catalogs, data adapters and standards in separately governed packages. The public builder accepts only the three public source repositories. See the [proposed extension model and qualification exercise](docs/development-prompt.md#design-for-companies-building-their-own-plugins). Run `python tests/test_public_sources.py` to check the public source boundary.

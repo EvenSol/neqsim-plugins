@@ -23,6 +23,20 @@ If no task is supplied, run the methane–water case below through the installed
 
 Keep equations and solver fixes in the engine. Reuse upstream agents and skills by repository, revision and path. For example, inspect both results for `catalog.py "separator train" --kind skill` before selecting one. Document required and optional dependencies. For coupled tools such as OPM Flow or OpenFOAM, define exchanged variables, units, sign conventions, time alignment and conservation checks. Start with a small public fixture. Keep private data and company-specific rules outside public artifacts.
 
+## Design for companies building their own plugins
+
+Treat the public distribution as a versioned dependency. A company should be able to upgrade NeqSim without maintaining a fork of the engine or copying the public catalog. Keep the public session fully useful without a company account.
+
+Design and test the following extension model before claiming enterprise support.
+
+* A private enterprise plugin selects approved public versions, configures allowed execution routes, authenticates users and distributes private agents and skills through the company's own channels. Keep its catalog, artifacts, issue tracker and release credentials separate.
+* Private agents compose public methods with company workflows, review gates and deliverables. Private skills own site data mapping, engineering standards, proprietary correlations and connectors. Keep generic fixes upstream with synthetic reproductions.
+* Define a versioned dependency manifest with publisher, namespace, workflow ID, revision, compatible engine and schema versions, required capabilities, permissions and data classification. Resolve explicit dependencies deterministically. Reject ambiguous names, incompatible versions and unauthorized overrides. Record the resolved versions in a private audit record.
+* Enforce access in the service and runtime. Use least privilege, read-only connectors by default, controlled egress and separate caches by tenant. Keep secrets outside prompts. Restrict sensitive inputs, outputs, logs and traces to approved environments. If a required private dependency is unavailable, stop the affected workflow and explain the missing capability without exposing private metadata. Never reroute restricted data to a public service.
+* Qualify upgrades in company CI against private reference cases. Pin a known-good release, test migration and rollback, and publish a compatibility table covering the engine, MCP schemas, public packs, enterprise extensions and supported clients.
+
+**Acceptance exercise** — Build a synthetic company plugin for a separator study. Reuse a public separator skill, add a fictional private inlet mapper and an approval step for a company report. Verify that the public study runs independently, the authorized private study reproduces the same physics for identical inputs, and a second tenant cannot discover or invoke the private mapper. Test missing permissions, conflicting IDs, blocked remote fallback, upgrade and rollback. Inspect both public archives, indexes and public CI logs for synthetic private markers. Keep the private fixture outside the public build inputs.
+
 ## Make execution portable and observable
 
 1. Maintain a capability matrix for ChatGPT, Claude web/desktop, Claude Code, Copilot CLI and Copilot in VS Code. Record installation, discovery, execution, artifact delivery and limitations separately. Mark each entry tested, documented only, unavailable or untested with evidence. Distinguish packaged support from directory publication.

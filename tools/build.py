@@ -21,6 +21,9 @@ RUNTIME_VERSION = "3.31.0"
 
 def source_repos(workspace, fetch):
     revisions = json.loads((REFERENCES / "sources.json").read_text())
+    public_sources = {"neqsim", "neqsim-community-agents", "neqsim-community-skills"}
+    if set(revisions) != public_sources:
+        raise SystemExit("Expected only the three public NeqSim repositories in sources.json")
     repos = {}
     for name, revision in revisions.items():
         repo = workspace / name
