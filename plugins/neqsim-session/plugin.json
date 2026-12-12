@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "neqsim-session",
-  "version": "0.1.2",
+  "version": "0.1.4",
   "description": "Calculate fluid properties, phase equilibria and process flowsheets with NeqSim's open-source Java engine.",
   "license": "Apache-2.0",
   "extensions": {
