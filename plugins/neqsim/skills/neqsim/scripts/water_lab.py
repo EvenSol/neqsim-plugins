@@ -10,7 +10,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 
-def material_balance(result):
+def material_balance(result, *, pressure_bara=40.0):
     """Check normalized phase amounts and compositions on the wet-gas basis."""
 
     def normalized(values):
@@ -26,7 +26,10 @@ def material_balance(result):
     if len(result["phases"]) != 2 or set(phases) != {"gas", "aqueous"}:
         raise ValueError("Expected gas and aqueous phases for the lab")
     feed = result["feed_mole_fraction"]
-    if feed != {"methane": 0.9, "water": 0.1} or result["pressure_bara"] != 40:
+    if (
+        feed != {"methane": 0.9, "water": 0.1}
+        or result["pressure_bara"] != pressure_bara
+    ):
         raise ValueError("Unexpected input basis")
     if not normalized([p["mole_fraction"] for p in phases.values()]):
         raise ValueError("Invalid phase fractions")

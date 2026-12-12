@@ -104,7 +104,9 @@ def extract(response, request):
         warnings=payload.get("warnings", []),
         applicability_warnings=origin.get("applicabilityWarnings", []),
     )
-    result["component_residual_mol_per_mol_feed"] = material_balance(result)
+    result["component_residual_mol_per_mol_feed"] = material_balance(
+        result, pressure_bara=request["pressure"]
+    )
     return result
 
 
