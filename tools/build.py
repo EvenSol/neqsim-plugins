@@ -181,25 +181,33 @@ def build(args, repos):
         raise SystemExit(
             "Catalog differs from pinned sources. Run with --refresh-index."
         )
+    # Keep descriptions separate so the existing TSV remains compatible.
+    metadata = {}
+    for row in csv.DictReader(io.StringIO(catalog), delimiter="\t"):
+        path = repos[row["repo"]] / row["path"]
+        fields = builder.af.parse_frontmatter(path.read_text(encoding="utf-8"))
+        metadata[row["repo"] + "/" + row["path"]] = {
+            key: fields[key]
+            for key in ("description", "required_skills", "context_skills")
+            if fields.get(key)
+        }
+    descriptions = REFERENCES / "workflows.json"
+    encoded = json.dumps(metadata, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
+    if args.refresh_index:
+        descriptions.write_text(encoded, encoding="utf-8")
+    if (
+        not descriptions.is_file()
+        or descriptions.read_text(encoding="utf-8") != encoded
+    ):
+        raise SystemExit(
+            "Workflow details differ from pinned sources. Run with --refresh-index."
+        )
     args.out.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory() as tmp:
         stage = Path(tmp)
         session = stage / "neqsim-session"
         shutil.copytree(
             SESSION, session, ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
-        )
-        # Keep descriptions separate so the existing TSV remains compatible.
-        metadata = {}
-        for row in csv.DictReader(io.StringIO(catalog), delimiter="\t"):
-            path = repos[row["repo"]] / row["path"]
-            fields = builder.af.parse_frontmatter(path.read_text(encoding="utf-8"))
-            metadata[row["repo"] + "/" + row["path"]] = {
-                key: fields[key]
-                for key in ("description", "required_skills", "context_skills")
-                if fields.get(key)
-            }
-        (session / "skills/neqsim-session/references/workflows.json").write_text(
-            json.dumps(metadata, ensure_ascii=False, sort_keys=True), encoding="utf-8"
         )
         # Older ZIP importers read presentation metadata from the Codex manifest.
         manifest = json.loads((session / "plugin.json").read_text())

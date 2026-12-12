@@ -20,14 +20,14 @@ def main():
     parser.add_argument(
         "--details",
         action="store_true",
-        help="search descriptions too and return JSON lines from the installed ZIP",
+        help="search descriptions too and return pinned JSON lines",
     )
     args = parser.parse_args()
     metadata = {}
     if args.details:
         index = REFERENCES / "workflows.json"
         if not index.is_file():
-            parser.error("--details requires the built session archive")
+            parser.error("missing workflow index, reinstall the session plugin")
         metadata = json.loads(index.read_text(encoding="utf-8"))
     terms = args.query.casefold().split()
     revisions = json.loads((REFERENCES / "sources.json").read_text())
