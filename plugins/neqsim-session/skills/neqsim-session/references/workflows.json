@@ -71,9 +71,6 @@
       "neqsim-engineering-3d-illustration"
     ],
     "description": "Runs single-phase and multiphase CFD from governed engineering inputs, qualifies existing CFD, and assesses aeroacoustic readiness. Tonal-noise cases fail closed unless source topology, internal geometry, synchronized spectra, event conditions, acoustic terminations, and required structural boundaries exist; steady RANS is never used as tonal-source diagnosis.",
-    "missing_context_skills": [
-      "neqsim-engineering-3d-illustration"
-    ],
     "required_skills": [
       "neqsim-cfd-coupling"
     ]
@@ -108,9 +105,6 @@
       "neqsim-subsea-3d-illustration"
     ],
     "description": "Coordinates early-stage concept-selection screening for a field-development opportunity, chaining resource classification, CAPEX/OPEX, asset-value (NPV), energy/emissions, and step-out screening into a comparable concept summary before a validated study.",
-    "missing_context_skills": [
-      "neqsim-subsea-3d-illustration"
-    ],
     "required_skills": [
       "neqsim-resource-classification-screening",
       "neqsim-capex-opex-screening",
@@ -213,9 +207,6 @@
       "neqsim-engineering-design-package"
     ],
     "description": "Creates traceable 3D illustrations from NeqSim results, process models, DEXPI, plant layouts and solved OpenFOAM fields. Selects a rendering or CAD backend, marks tie-in scope and records assumed geometry, units, sources and scale changes.",
-    "missing_required_skills": [
-      "neqsim-engineering-3d-illustration"
-    ],
     "required_skills": [
       "neqsim-engineering-3d-illustration"
     ]
@@ -242,9 +233,6 @@
       "neqsim-engineering-3d-illustration"
     ],
     "description": "Runs finite-element models of the solid - layered heat conduction, transient cooldown, porous diffusion and thermal stress - from a traceable design basis (P&ID, tag register, datasheets, insulation spec, inspection report) and a NeqSim flash, with closed-form checks, Gmsh plus scikit-fem/FEniCSx cases in 2-D or 3-D, PyVista renders and mesh/energy/boundary gates, returning U-value, hot-spot factor, no-touch time and wall stress. Also qualifies existing FEM reports.",
-    "missing_context_skills": [
-      "neqsim-engineering-3d-illustration"
-    ],
     "required_skills": [
       "neqsim-fem-coupling"
     ]
@@ -529,9 +517,6 @@
       "neqsim-subsea-3d-illustration"
     ],
     "description": "Coordinates early-stage pipe-route screening that builds a route elevation profile and checks arrival pressure drop, line velocity, and hydrate margin against public guidelines.",
-    "missing_context_skills": [
-      "neqsim-subsea-3d-illustration"
-    ],
     "required_skills": [
       "neqsim-pipe-route-profile",
       "neqsim-pressure-drop-screening",
@@ -778,9 +763,6 @@
       "neqsim-subsea-3d-illustration"
     ],
     "description": "Screens reservoir-to-facility profiles and evaluates stable well/template/route candidates with placement-dependent NeqSim network constraints and candidate-specific reservoir-surface coupling on one evidence-bound basis.",
-    "missing_context_skills": [
-      "neqsim-subsea-3d-illustration"
-    ],
     "required_skills": [
       "neqsim-reservoir-depletion-screening",
       "neqsim-production-network-routing",
@@ -853,9 +835,6 @@
       "neqsim-subsea-layout-geometry"
     ],
     "description": "Produces deterministic, labelled 3D illustrations of a subsea development (field overview, true-scale drill-centre views, annotated equipment close-ups, interactive viewer) from a supplied layout or a NeqSim equipment design, with a quality verdict for every picture.",
-    "missing_required_skills": [
-      "neqsim-subsea-3d-illustration"
-    ],
     "required_skills": [
       "neqsim-subsea-3d-illustration"
     ]
@@ -879,9 +858,6 @@
   },
   "neqsim-community-agents/agents/subsea-layout-screening-agent/AGENT.md": {
     "description": "Coordinates early-stage subsea layout screening that turns a supplied subsea map into a well and tie-back inventory with step-out distances, route profiles, and seabed slope flags.",
-    "missing_required_skills": [
-      "neqsim-subsea-3d-illustration"
-    ],
     "required_skills": [
       "neqsim-field-layout-import",
       "neqsim-subsea-layout-geometry",
@@ -954,9 +930,6 @@
       "neqsim-subsea-3d-illustration"
     ],
     "description": "Provides early-stage screening of tie-in opportunities with fluid, flow assurance, and process checks.",
-    "missing_context_skills": [
-      "neqsim-subsea-3d-illustration"
-    ],
     "required_skills": [
       "neqsim-fluid-quality-check",
       "neqsim-hydrate-screening",
@@ -1432,6 +1405,9 @@
   "neqsim-community-skills/skills/subsea/neqsim-step-out-screening/SKILL.md": {
     "description": "Educational subsea tie-back step-out and arrival-pressure screening with optional hydrate-margin input. USE WHEN: a task needs a public, screening-level check of whether a tie-back step-out distance and arrival pressure stay within simple guidelines before detailed flow-assurance and hydraulic design."
   },
+  "neqsim-community-skills/skills/subsea/neqsim-subsea-3d-illustration/SKILL.md": {
+    "description": "Create labelled field views, drill-centre views, equipment close-ups and offline HTML or GLB models with quality reports. USE WHEN: illustrating a subsea layout, a four-well NeqSim design or a tie-back study with traceable dimensions, units and scale."
+  },
   "neqsim-community-skills/skills/subsea/neqsim-subsea-equipment-placement/SKILL.md": {
     "description": "Constraint-based siting of subsea equipment and routes (drill centres, templates, manifolds, PLETs, tie-ins): screens and ranks sites against clearances, existing lines and crossings, exclusion zones, seabed slope, fishing exposure and well reach, and checks the route. USE WHEN: a tie-back or SURF study must decide where equipment goes, or defend a placement against map data, standards and installation constraints."
   },
@@ -1520,6 +1496,9 @@
   },
   "neqsim-community-skills/skills/subsurface/neqsim-well-trajectory-anticollision/SKILL.md": {
     "description": "Educational 3D well path and anti-collision screening: minimum curvature, curve-hold from kick-off or sidetrack tie-in, reduced MWD uncertainty, ISCWSA separation factor against offsets, parent exit, slot check and target pull-back. USE WHEN: a task needs a concept well path, whether it clears existing wellbores, the governing offset, how far to move a target, or if a slot is free before an official anti-collision run."
+  },
+  "neqsim-community-skills/skills/visualization/neqsim-engineering-3d-illustration/SKILL.md": {
+    "description": "Build 3D scenes from NeqSim equipment, process models, DEXPI, layouts or solved OpenFOAM fields. USE WHEN: illustrating vessels, routes, process areas, tie-in changes or simulation results with traceable data, scale notes, PyVista, CAD or Blender."
   },
   "neqsim/.github/agents/capability-scout.agent.md": {
     "description": "Analyzes engineering tasks to identify required capabilities (physics, chemistry, process, economics), checks NeqSim's existing coverage, identifies gaps, plans implementations, and recommends skills to load. Use before starting any complex engineering task to ensure all needed tools and models are available.",

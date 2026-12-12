@@ -221,6 +221,7 @@ skill	neqsim-electrolyte-systems	neqsim	.github/skills/neqsim-electrolyte-system
 skill	neqsim-emulsion-separation	neqsim	.github/skills/neqsim-emulsion-separation/SKILL.md
 skill	neqsim-energy-emissions-screening	neqsim-community-skills	skills/environment/neqsim-energy-emissions-screening/SKILL.md
 skill	neqsim-energy-systems-and-electrification	neqsim	.github/skills/neqsim-energy-systems-and-electrification/SKILL.md
+skill	neqsim-engineering-3d-illustration	neqsim-community-skills	skills/visualization/neqsim-engineering-3d-illustration/SKILL.md
 skill	neqsim-engineering-design-package	neqsim	.github/skills/neqsim-engineering-design-package/SKILL.md
 skill	neqsim-eos-regression	neqsim	.github/skills/neqsim-eos-regression/SKILL.md
 skill	neqsim-equipment-cost-estimation	neqsim	.github/skills/neqsim-equipment-cost-estimation/SKILL.md
@@ -387,6 +388,7 @@ skill	neqsim-standard-equipment-sizes	neqsim-community-skills	skills/engineering
 skill	neqsim-standard-requirement-extraction	neqsim	.github/skills/neqsim-standard-requirement-extraction/SKILL.md
 skill	neqsim-standards-lookup	neqsim	.github/skills/neqsim-standards-lookup/SKILL.md
 skill	neqsim-step-out-screening	neqsim-community-skills	skills/subsea/neqsim-step-out-screening/SKILL.md
+skill	neqsim-subsea-3d-illustration	neqsim-community-skills	skills/subsea/neqsim-subsea-3d-illustration/SKILL.md
 skill	neqsim-subsea-and-wells	neqsim	.github/skills/neqsim-subsea-and-wells/SKILL.md
 skill	neqsim-subsea-equipment-placement	neqsim	.github/skills/neqsim-subsea-equipment-placement/SKILL.md
 skill	neqsim-subsea-equipment-placement	neqsim-community-skills	skills/subsea/neqsim-subsea-equipment-placement/SKILL.md

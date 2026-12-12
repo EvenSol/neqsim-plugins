@@ -199,6 +199,11 @@ def main():
             "pvt-agent",
             "neqsim-fluid-quality-check",
             "anp-regulatory-agent",
+            "engineering-3d-illustration-agent",
+            "subsea-illustration-agent",
+            "subsea-layout-screening-agent",
+            "neqsim-engineering-3d-illustration",
+            "neqsim-subsea-3d-illustration",
             "neqsim-reservoir-surface-coupling",
             "neqsim-plugin-status",
             "neqsim-anp-natural-gas-specification",
@@ -235,6 +240,10 @@ def main():
             name: missing for name, missing in agents.items() if missing
         }
         members = set(archive.namelist())
+        assert (
+            "neqsim-community/skills/neqsim-subsea-3d-illustration/"
+            "src/subsea_3d_illustration/viewer_template.html" in members
+        )
         for name, missing in agents.items():
             for path in (
                 f"agents/{name}.md",
