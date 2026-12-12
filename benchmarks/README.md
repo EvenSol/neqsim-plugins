@@ -68,3 +68,37 @@ the 1e-3 kg/h train tolerance is 1e-8 of the feed, and the transient mass
 threshold is below 1e-8 of each inlet increment. They are not measurement
 uncertainties. Keep independent validation and comparison with live client
 outputs separate from these tests.
+
+## Optional release check against upstream scientific contracts
+
+Use Java 21 with the compiler module and the installed 3.31.0 wheel. Obtain
+[JUnit Platform Console Standalone 1.11.4](https://repo.maven.apache.org/maven2/org/junit/platform/junit-platform-console-standalone/1.11.4/junit-platform-console-standalone-1.11.4.jar).
+The script checks the JUnit SHA-256 before execution. Supply the NeqSim core
+checkout from the public build and the local JUnit JAR as positional arguments.
+
+```sh
+python benchmarks/core_contracts.py ../neqsim-public-sources/neqsim junit-platform-console-standalone-1.11.4.jar
+```
+
+The runner reads test classes and fixtures from the locked Git commit, compiles
+only those tests and uses the installed wheel JAR as the implementation. It
+leaves the core checkout untouched. JUnit XML stays in a temporary directory.
+The summary records the engine digest, core revision and count per class.
+Run separately from the fast plugin build. Treat a changed test inventory or
+tolerance as a review point before updating pins.
+
+| Roadmap case | Additional evidence from the engine | Remaining integration work |
+| --- | --- | --- |
+| 03 | Published methane and ternary hydrate fixtures, ice branch and inhibited cases | Measured margin for project-specific feeds |
+| 05 | TEG equilibrium contact, stripping recycle and regeneration balances | One fully coupled absorber/regenerator loop exposed through a client |
+| 06 | Recycle calculator and dynamic surge controller tests | Qualified compressor maps and physical plant response |
+| 07 | LNG cycle builders, SMR and C3MR runs and propane-stage energy balances | Client-driven refrigeration study |
+| 11 | Field well network integration and subsea route selection | Unified reservoir-to-topsides case with one material balance |
+| 13 | Reactive carbonate pH and closure versus frozen IPhreeqc states | Wider salinity and composition validation |
+| 14 | Sizing, cost correlations and equipment list exports | Study-specific vendor calibration |
+| 17 | OPM-compatible VFP fixtures, axis order and unit conversions | Live external solver round trip |
+
+Passing these engine contracts establishes no live AI client coverage. A
+reference correlation, a synthetic control benchmark and an experimental
+measurement answer different questions. Inspect the pinned test sources for
+provenance and scope before drawing conclusions.
