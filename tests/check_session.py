@@ -175,6 +175,8 @@ def main():
         "test_mcp_status.py",
         "benchmark_session.py",
         "enterprise_example.py",
+        "enterprise_upgrade.py",
+        "test_local_workflows.py",
     ):
         subprocess.run([sys.executable, ROOT / "tests" / test], check=True)
 

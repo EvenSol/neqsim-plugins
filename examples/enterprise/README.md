@@ -18,3 +18,23 @@ authenticate before discovery, enforce permissions and egress outside the model,
 bind approval to a specific result and reviewer, and isolate caches and records.
 For upgrades, rebuild in a private staging area, change pins together, rerun
 company reference cases, and retain the previous artifacts and manifest for rollback.
+
+## Exercise version changes
+
+Generate separate local marketplaces outside this repository.
+
+```sh
+python examples/enterprise/package.py ../north-v1 --version 1.0.0
+python examples/enterprise/package.py ../north-v2 --version 1.1.0
+python tests/enterprise_upgrade.py
+```
+
+Use a disposable client profile. Add a copy of north-v1 as a local marketplace
+and install north-study@north-lab alongside neqsim-session. Stage north-v2
+at the same marketplace path, reload and verify version 1.1.0. Restore the
+first directory and confirm version 1.0.0. Use a fresh session after changes.
+The fixture adds absolute bar inputs to the original kPa-only mapper.
+The test verifies both representations against the same local public flash,
+rejects an incompatible engine and verifies the legacy input rules after
+rollback. This is synthetic compatibility testing. The company host must
+supply real access controls and verified release approvals.

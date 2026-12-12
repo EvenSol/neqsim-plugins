@@ -1,6 +1,10 @@
 {
   "name": "neqsim-session",
-  "version": "0.1.4",
-  "description": "Calculate fluid properties, phase equilibria and process flowsheets with NeqSim's open-source Java engine.",
-  "license": "Apache-2.0"
+  "version": "0.1.5",
+  "description": "Run NeqSim thermodynamics and process studies locally in a session with Java and Python. Search engineering workflows and generate checked field reports.",
+  "license": "Apache-2.0",
+  "author": {
+    "name": "Equinor / NeqSim"
+  },
+  "icon": "./assets/neqsim-logo.png"
 }
