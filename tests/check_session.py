@@ -60,6 +60,7 @@ def main():
         ZipFile(ROOT / "dist/neqsim-session.zip") as archive,
     ):
         manifest = json.loads(archive.read("plugin.json"))
+        assert "local_first.py" in archive.read("README.md").decode("utf-8")
         codex = json.loads(archive.read(".codex-plugin/plugin.json"))
         claude = json.loads(archive.read(".claude-plugin/plugin.json"))
         for field in ("name", "version", "description", "license"):
