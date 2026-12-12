@@ -41,6 +41,15 @@ def run(manifest, references: Path, tenant, permissions, record, calculate):
 
     if version("neqsim") != manifest["engine"]:
         raise ValueError("Engine version mismatch")
+    release = manifest.get("release", "1.0.0")
+    if release not in ("1.0.0", "1.1.0"):
+        raise ValueError("Unsupported mapper release")
+    if release == "1.1.0" and set(record) == {"CH4_pct", "H2O_pct", "bara", "degC"}:
+        record = dict(record)
+        absolute = record.pop("bara")
+        if type(absolute) not in (int, float):
+            raise ValueError("Invalid absolute pressure")
+        record["kPa_abs"] = absolute * 100
     if set(record) != {"CH4_pct", "H2O_pct", "kPa_abs", "degC"}:
         raise ValueError("Expected the exact site schema")
     if not all(type(v) in (int, float) and math.isfinite(v) for v in record.values()):

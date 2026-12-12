@@ -41,6 +41,10 @@ def resolve_jar():
     target = cache / JAR_NAME
     if target.exists() and verified(target):
         return target.resolve()
+    if os.environ.get("NEQSIM_OFFLINE") == "1":
+        raise FileNotFoundError(
+            "Offline mode requires a cached verified runner or NEQSIM_MCP_JAR"
+        )
     with NamedTemporaryFile(dir=cache, delete=False) as temp:
         partial = Path(temp.name)
     try:
@@ -61,7 +65,10 @@ async def open_session():
     env = {
         key: value
         for key, value in os.environ.items()
-        if key.startswith(("NEQSIM_", "QUARKUS_"))
+        if (
+            key.startswith(("NEQSIM_", "QUARKUS_"))
+            and not key.startswith("NEQSIM_HOSTED_")
+        )
         or key
         in ("JAVA_HOME", "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "LANG", "LC_ALL")
     }

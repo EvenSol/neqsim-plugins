@@ -168,11 +168,15 @@ def main():
         assert activities[0] > 0 and math.isclose(*activities, abs_tol=0, rel_tol=1e-5)
     assert java["gas"][1] > 0.99 and java["aqueous"][2] > 0.99
     print(json.dumps(result, indent=2))
+    for study in ("flow.py", "transient.py", "separation.py", "co2.py"):
+        subprocess.run([sys.executable, ROOT / "benchmarks" / study], check=True)
     for test in (
         "test_public_sources.py",
         "test_mcp_status.py",
         "benchmark_session.py",
         "enterprise_example.py",
+        "enterprise_upgrade.py",
+        "test_local_workflows.py",
     ):
         subprocess.run([sys.executable, ROOT / "tests" / test], check=True)
 

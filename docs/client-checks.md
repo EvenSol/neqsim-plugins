@@ -11,8 +11,8 @@ approval or successful host execution.
 | [ChatGPT](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt) | Session ZIP with a compatible executor | Pending |
 | [Codex](https://developers.openai.com/codex/plugins/) | Local marketplace and session skill | 0.172.0-alpha.2 local install and enablement passed. Conversational execution pending |
 | [Claude Code](https://code.claude.com/docs/en/discover-plugins) | Marketplace, skills and agents | 2.1.346 local install and enablement passed. Conversational execution pending |
-| [Claude web](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | Approved hosted MCP service required for this test | Pending |
-| [Claude Desktop](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | Approved connector | Pending |
+| [Claude web](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | Try local stdio in the executor first, then the local API. Hosted MCP requires opt-in | Pending |
+| [Claude Desktop](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | Local session first, hosted connector only with approval | Pending |
 | [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/plugins-finding-installing) | Plugin marketplace | 1.0.125 local install and enablement passed. Conversational execution pending |
 | [VS Code](https://code.visualstudio.com/docs/agent-customization/agent-plugins) | Copilot agent plugin marketplace | Pending |
 
@@ -31,3 +31,13 @@ ran the description search and flash scripts directly. All three resolved
 pvt-agent and returned wet gas water mole fraction 0.000686814379 at 20 °C.
 This checks packaging and local scripts. Model selection, prompts and file
 retrieval inside authenticated conversations remain pending.
+
+## Session 0.1.5 and the private extension fixture
+
+On 12 December 2026 local installations with the same three CLI versions
+enabled the public session alongside the synthetic north-study marketplace.
+Claude Code updated 1.0.0 to 1.1.0 and reverted to 1.0.0. Copilot CLI read
+the live directory at each revision. Codex refreshed via removal and
+reinstallation in a disposable profile. The separate adapter test checks
+calculation parity. Claude plugin and marketplace validation passed.
+The distribution has not been submitted to any public directory.
