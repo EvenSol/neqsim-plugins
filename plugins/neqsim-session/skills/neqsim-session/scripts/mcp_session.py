@@ -105,12 +105,16 @@ async def open_session():
 async def available_tools(session):
     tools = {}
     cursor = None
+    seen = set()
     while True:
         page = await session.list_tools(cursor=cursor)
         tools.update((tool.name, tool) for tool in page.tools)
         cursor = page.nextCursor
         if not cursor:
             return tools
+        if cursor in seen:
+            raise RuntimeError("Repeated MCP pagination cursor")
+        seen.add(cursor)
 
 
 async def main():

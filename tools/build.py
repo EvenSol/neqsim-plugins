@@ -191,6 +191,25 @@ def build(args, repos):
             for key in ("description", "required_skills", "context_skills")
             if fields.get(key)
         }
+    # Discover every pinned source, but never install a native agent whose
+    # mandatory skills are absent. Only the temporary source trees are staged.
+    rows = list(csv.DictReader(io.StringIO(catalog), delimiter="\t"))
+    available = {row["id"] for row in rows if row["kind"] == "skill"}
+    excluded = {}
+    for row in rows:
+        if row["repo"] != "neqsim-community-agents":
+            continue
+        key = row["repo"] + "/" + row["path"]
+        info = metadata[key]
+        for field in ("required_skills", "context_skills"):
+            missing = sorted(set(info.get(field, [])) - available)
+            if missing:
+                info["missing_" + field] = missing
+        if "missing_required_skills" in info:
+            excluded[row["id"]] = info["missing_required_skills"]
+            print("Withholding", row["id"], "missing", excluded[row["id"]])
+            source = repos[row["repo"]] / row["path"]
+            source.rename(source.with_suffix(".unavailable"))
     descriptions = REFERENCES / "workflows.json"
     encoded = json.dumps(metadata, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
     if args.refresh_index:
@@ -271,6 +290,9 @@ def build(args, repos):
                 "neqsim-community",
             ],
             check=True,
+        )
+        (full / "unavailable-agents.json").write_text(
+            json.dumps(excluded, indent=2, sort_keys=True) + "\n", encoding="utf-8"
         )
         packages = {p.parent.name for p in full.glob("*/plugin.json")}
         if packages != {"neqsim", "neqsim-community"}:

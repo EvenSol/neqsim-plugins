@@ -46,6 +46,17 @@ def main():
                 result["route"] == "local-jpype"
                 and result["result"]["pressure_bara"] == 40
             )
+            # Exercise the same cold-cache path without the Python SDK.
+            with patch("importlib.util.find_spec", return_value=None):
+                direct = asyncio.run(local_first.execute("runFlash", flash))
+                assert direct["route"] == "local-jpype"
+                assert direct["checks"] == result["checks"]
+                try:
+                    asyncio.run(local_first.execute("runFlash", flash, allow_lab=False))
+                except RuntimeError as exc:
+                    assert "No remote retry" in str(exc)
+                else:
+                    raise AssertionError("MCP-only execution fell back")
             download.assert_not_called()
             for tool, args in [
                 ("runProcess", {}),

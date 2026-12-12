@@ -50,6 +50,8 @@ resolved path and a new output directory. Share the generated files as requested
 Use `python scripts/catalog.py "characterization composition" --kind agent --details`
 in the extracted package to search workflow descriptions as well as IDs.
 Read the JSON lines for pinned paths, required skills and optional context.
+Skip agents with `missing_required_skills`. If `missing_context_skills` is
+present, omit only the affected optional steps and state the limitation.
 Resolve every required skill before execution. A match is a candidate, not
 evidence of execution or permission.
 

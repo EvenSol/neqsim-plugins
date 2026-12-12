@@ -20,6 +20,16 @@ from mcp_session import (
 )
 
 
+def client_version():
+    # A host may install only the skill directory without plugin metadata.
+    root = Path(__file__).resolve().parent.parent
+    if root.parent.name == "skills":
+        manifest = root.parent.parent / "plugin.json"
+        if manifest.is_file():
+            return json.loads(manifest.read_text(encoding="utf-8"))["version"]
+    return "standalone"
+
+
 def runtime_path():
     override = os.environ.get("NEQSIM_MCP_JAR")
     if override:
@@ -69,11 +79,7 @@ class StdioSession:
                     "capabilities": {},
                     "clientInfo": {
                         "name": "neqsim-session",
-                        "version": json.loads(
-                            (
-                                Path(__file__).resolve().parents[3] / "plugin.json"
-                            ).read_text()
-                        )["version"],
+                        "version": client_version(),
                     },
                 },
             )
@@ -188,13 +194,15 @@ def start(java):
     return StdioSession(command, env)
 
 
-def call(name, arguments):
+def call(name, arguments, *, before_invoke=None):
     java = shutil.which("java")
     if not java:
         raise FileNotFoundError("Java 21+ not found on PATH")
     with start(java) as session:
         if name not in session.tools():
             raise RuntimeError("Tool unavailable or restricted")
+        if before_invoke is not None:
+            before_invoke()
         return invoke(session, name, arguments)
 
 

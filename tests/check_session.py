@@ -1,5 +1,6 @@
 """Verify the installable ZIP, upstream PVT composition check and Python/Java parity."""
 
+import csv
 import json
 import math
 import struct
@@ -204,7 +205,45 @@ def main():
             "neqsim-anp-regulatory-framework",
         ):
             assert name in run(sys.executable, scripts / "catalog.py", name)
+        refs = scripts.parent / "references"
+        with (refs / "catalog.tsv").open(encoding="utf-8") as stream:
+            rows = list(csv.DictReader(stream, delimiter="\t"))
+        meta = json.loads((refs / "workflows.json").read_text(encoding="utf-8"))
+        skills = {row["id"] for row in rows if row["kind"] == "skill"}
+        agents = {}
+        for row in rows:
+            if row["repo"] != "neqsim-community-agents":
+                continue
+            info = meta[row["repo"] + "/" + row["path"]]
+            for field in ("required_skills", "context_skills"):
+                expected = sorted(set(info.get(field, [])) - skills)
+                assert info.get("missing_" + field, []) == expected
+            agents[row["id"]] = info.get("missing_required_skills", [])
+        visible = run(
+            sys.executable,
+            scripts / "catalog.py",
+            "--kind",
+            "agent",
+            "--source",
+            "community",
+        )
+        assert {line.split("\t")[1] for line in visible.splitlines()} == {
+            name for name, missing in agents.items() if not missing
+        }
     with ZipFile(ROOT / "dist/neqsim-public-packs.zip") as archive:
+        assert json.loads(archive.read("unavailable-agents.json")) == {
+            name: missing for name, missing in agents.items() if missing
+        }
+        members = set(archive.namelist())
+        for name, missing in agents.items():
+            for path in (
+                f"agents/{name}.md",
+                f"com.github.copilot/agents/{name}.agent.md",
+            ):
+                assert (f"neqsim-community/{path}" in members) == (not missing), name
+        for row in rows:
+            if row["repo"] == "neqsim-community-skills":
+                assert f"neqsim-community/skills/{row['id']}/SKILL.md" in members
         for package in ("neqsim", "neqsim-community"):
             full_manifest = json.loads(archive.read(f"{package}/plugin.json"))
             assert full_manifest["version"] == manifest["version"]

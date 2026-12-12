@@ -43,8 +43,15 @@ async def execute(name, arguments, *, allow_lab=True):
         if find_spec("mcp") is None:
             from mcp_stdio import call, engineering_failed
 
-            invoked = True
-            response = await asyncio.to_thread(call, name, arguments)
+            def mark_invoked():
+                nonlocal invoked
+                invoked = True
+
+            # Discovery may fail before Java receives a calculation. Once a call
+            # starts, even a timeout or a cleanup error must never replay it.
+            response = await asyncio.to_thread(
+                call, name, arguments, before_invoke=mark_invoked
+            )
             return {
                 "route": "local-stdio",
                 "failed": engineering_failed(response),

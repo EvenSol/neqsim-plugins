@@ -23,12 +23,10 @@ def main():
         help="search descriptions too and return pinned JSON lines",
     )
     args = parser.parse_args()
-    metadata = {}
-    if args.details:
-        index = REFERENCES / "workflows.json"
-        if not index.is_file():
-            parser.error("missing workflow index, reinstall the session plugin")
-        metadata = json.loads(index.read_text(encoding="utf-8"))
+    index = REFERENCES / "workflows.json"
+    if not index.is_file():
+        parser.error("missing workflow index, reinstall the session plugin")
+    metadata = json.loads(index.read_text(encoding="utf-8"))
     terms = args.query.casefold().split()
     revisions = json.loads((REFERENCES / "sources.json").read_text())
     with (REFERENCES / "catalog.tsv").open(encoding="utf-8", newline="") as stream:
@@ -39,7 +37,10 @@ def main():
             origin = "core" if repo == "neqsim" else "community"
             if args.source and args.source != origin:
                 continue
-            info = metadata[repo + "/" + row["path"]] if args.details else {}
+            entry = metadata[repo + "/" + row["path"]]
+            if entry.get("missing_required_skills") and not args.details:
+                continue
+            info = entry if args.details else {}
             haystack = row["id"] + " " + str(info.get("description", ""))
             if all(term in haystack.casefold() for term in terms):
                 url = f"https://github.com/equinor/{repo}/blob/{revisions[repo]}/{row['path']}"

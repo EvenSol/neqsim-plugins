@@ -74,6 +74,16 @@ This repository prepares installable packages. Public ChatGPT and Claude directo
 
 The session plugin includes an opt-in, local SQLite engineering history adapter. See the [engineering history guide](plugins/neqsim-session/skills/neqsim-session/references/engineering-history.md) for project-scoped study records, failed simulations, provenance, search, export and the engineering harness roadmap. It does not automatically collect or publish project information.
 
+## Community workflow availability
+
+The public build uses merged revisions in `sources.json`. Run
+`python scripts/catalog.py illustration --details` from the session skill
+directory to inspect missing required or optional skills. The default search
+and native packs omit community agents with missing required skills. The full
+archive lists omissions in `unavailable-agents.json`. Optional context gaps
+do not disable unrelated calculations. After a dependency merges, refresh
+the skills pin and rebuild with `--refresh-index` to restore affected agents.
+
 ## Enterprise extensions
 
 Companies can build private plugins, agents and skills around pinned public releases. Keep company catalogs, data adapters and standards in separately governed packages. The public builder accepts only the three public source repositories. See the [proposed extension model and qualification exercise](docs/development-prompt.md#design-for-companies-building-their-own-plugins). Run `python tests/test_public_sources.py` to check the public source boundary.

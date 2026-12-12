@@ -67,7 +67,13 @@
     ]
   },
   "neqsim-community-agents/agents/cfd-coupling-agent/AGENT.md": {
+    "context_skills": [
+      "neqsim-engineering-3d-illustration"
+    ],
     "description": "Runs single-phase and multiphase CFD from governed engineering inputs, qualifies existing CFD, and assesses aeroacoustic readiness. Tonal-noise cases fail closed unless source topology, internal geometry, synchronized spectra, event conditions, acoustic terminations, and required structural boundaries exist; steady RANS is never used as tonal-source diagnosis.",
+    "missing_context_skills": [
+      "neqsim-engineering-3d-illustration"
+    ],
     "required_skills": [
       "neqsim-cfd-coupling"
     ]
@@ -98,7 +104,13 @@
     ]
   },
   "neqsim-community-agents/agents/concept-selection-agent/AGENT.md": {
+    "context_skills": [
+      "neqsim-subsea-3d-illustration"
+    ],
     "description": "Coordinates early-stage concept-selection screening for a field-development opportunity, chaining resource classification, CAPEX/OPEX, asset-value (NPV), energy/emissions, and step-out screening into a comparable concept summary before a validated study.",
+    "missing_context_skills": [
+      "neqsim-subsea-3d-illustration"
+    ],
     "required_skills": [
       "neqsim-resource-classification-screening",
       "neqsim-capex-opex-screening",
@@ -186,6 +198,28 @@
       "neqsim-energy-emissions-screening"
     ]
   },
+  "neqsim-community-agents/agents/engineering-3d-illustration-agent/AGENT.md": {
+    "context_skills": [
+      "neqsim-cfd-coupling",
+      "neqsim-fem-coupling",
+      "neqsim-separator-modelling",
+      "neqsim-pipe-route-profile",
+      "neqsim-subsea-layout-geometry",
+      "neqsim-pid-process-operations",
+      "neqsim-dexpi-conformance-validation",
+      "neqsim-plant-layout-study",
+      "neqsim-plant-layout-geometry",
+      "neqsim-capacity-and-utilization-analysis",
+      "neqsim-engineering-design-package"
+    ],
+    "description": "Creates traceable 3D illustrations from NeqSim results, process models, DEXPI, plant layouts and solved OpenFOAM fields. Selects a rendering or CAD backend, marks tie-in scope and records assumed geometry, units, sources and scale changes.",
+    "missing_required_skills": [
+      "neqsim-engineering-3d-illustration"
+    ],
+    "required_skills": [
+      "neqsim-engineering-3d-illustration"
+    ]
+  },
   "neqsim-community-agents/agents/export-tie-in-concept-agent/AGENT.md": {
     "context_skills": [
       "neqsim-pipe-route-profile",
@@ -204,9 +238,13 @@
   },
   "neqsim-community-agents/agents/fem-coupling-agent/AGENT.md": {
     "context_skills": [
-      "neqsim-cfd-coupling"
+      "neqsim-cfd-coupling",
+      "neqsim-engineering-3d-illustration"
     ],
     "description": "Runs finite-element models of the solid - layered heat conduction, transient cooldown, porous diffusion and thermal stress - from a traceable design basis (P&ID, tag register, datasheets, insulation spec, inspection report) and a NeqSim flash, with closed-form checks, Gmsh plus scikit-fem/FEniCSx cases in 2-D or 3-D, PyVista renders and mesh/energy/boundary gates, returning U-value, hot-spot factor, no-touch time and wall stress. Also qualifies existing FEM reports.",
+    "missing_context_skills": [
+      "neqsim-engineering-3d-illustration"
+    ],
     "required_skills": [
       "neqsim-fem-coupling"
     ]
@@ -327,6 +365,9 @@
     ]
   },
   "neqsim-community-agents/agents/gas-export-pipeline-agent/AGENT.md": {
+    "context_skills": [
+      "neqsim-norwegian-continental-shelf-data"
+    ],
     "description": "Performs preliminary gas-export pipeline screening by chaining line velocity, pressure drop, and export compression power checks.",
     "required_skills": [
       "neqsim-line-velocity-check",
@@ -420,7 +461,7 @@
       "neqsim-ncs-infrastructure-network",
       "neqsim-ncs-value-chain-optimization"
     ],
-    "description": "Coordinates public Norwegian Continental Shelf (NCS) production analysis by combining a source-attributed NCS reference-facts database with reservoir-depletion, asset-value, and energy-emissions screening to frame production, resource-accounting, and field-inventory studies before a validated NeqSim reservoir/economics workflow.",
+    "description": "Screens Norwegian Continental Shelf production, resources, host trends, nearby discoveries and export availability using attributed Sodir data and user-supplied Gassco notices. Coordinates depletion, value and emissions screening before detailed modelling.",
     "required_skills": [
       "neqsim-norwegian-continental-shelf-data",
       "neqsim-sodir-open-data",
@@ -484,9 +525,13 @@
   },
   "neqsim-community-agents/agents/pipe-route-screening-agent/AGENT.md": {
     "context_skills": [
-      "neqsim-crs-geodetic-checks"
+      "neqsim-crs-geodetic-checks",
+      "neqsim-subsea-3d-illustration"
     ],
     "description": "Coordinates early-stage pipe-route screening that builds a route elevation profile and checks arrival pressure drop, line velocity, and hydrate margin against public guidelines.",
+    "missing_context_skills": [
+      "neqsim-subsea-3d-illustration"
+    ],
     "required_skills": [
       "neqsim-pipe-route-profile",
       "neqsim-pressure-drop-screening",
@@ -729,9 +774,13 @@
   },
   "neqsim-community-agents/agents/reservoir-to-facility-screening-agent/AGENT.md": {
     "context_skills": [
-      "neqsim-reservoir-surface-coupling"
+      "neqsim-reservoir-surface-coupling",
+      "neqsim-subsea-3d-illustration"
     ],
     "description": "Screens reservoir-to-facility profiles and evaluates stable well/template/route candidates with placement-dependent NeqSim network constraints and candidate-specific reservoir-surface coupling on one evidence-bound basis.",
+    "missing_context_skills": [
+      "neqsim-subsea-3d-illustration"
+    ],
     "required_skills": [
       "neqsim-reservoir-depletion-screening",
       "neqsim-production-network-routing",
@@ -798,6 +847,19 @@
       "neqsim-bathymetry-profile-screening"
     ]
   },
+  "neqsim-community-agents/agents/subsea-illustration-agent/AGENT.md": {
+    "context_skills": [
+      "neqsim-field-layout-import",
+      "neqsim-subsea-layout-geometry"
+    ],
+    "description": "Produces deterministic, labelled 3D illustrations of a subsea development (field overview, true-scale drill-centre views, annotated equipment close-ups, interactive viewer) from a supplied layout or a NeqSim equipment design, with a quality verdict for every picture.",
+    "missing_required_skills": [
+      "neqsim-subsea-3d-illustration"
+    ],
+    "required_skills": [
+      "neqsim-subsea-3d-illustration"
+    ]
+  },
   "neqsim-community-agents/agents/subsea-infrastructure-capacity-agent/AGENT.md": {
     "context_skills": [
       "neqsim-tie-in-pipeline-concept",
@@ -817,11 +879,15 @@
   },
   "neqsim-community-agents/agents/subsea-layout-screening-agent/AGENT.md": {
     "description": "Coordinates early-stage subsea layout screening that turns a supplied subsea map into a well and tie-back inventory with step-out distances, route profiles, and seabed slope flags.",
+    "missing_required_skills": [
+      "neqsim-subsea-3d-illustration"
+    ],
     "required_skills": [
       "neqsim-field-layout-import",
       "neqsim-subsea-layout-geometry",
       "neqsim-bathymetry-profile-screening",
-      "neqsim-pipe-route-profile"
+      "neqsim-pipe-route-profile",
+      "neqsim-subsea-3d-illustration"
     ]
   },
   "neqsim-community-agents/agents/surf-layout-design-agent/AGENT.md": {
@@ -883,9 +949,14 @@
     "context_skills": [
       "neqsim-co2-corrosion-profile",
       "neqsim-meg-loop",
-      "neqsim-tie-in-pid-sketch"
+      "neqsim-tie-in-pid-sketch",
+      "neqsim-norwegian-continental-shelf-data",
+      "neqsim-subsea-3d-illustration"
     ],
     "description": "Provides early-stage screening of tie-in opportunities with fluid, flow assurance, and process checks.",
+    "missing_context_skills": [
+      "neqsim-subsea-3d-illustration"
+    ],
     "required_skills": [
       "neqsim-fluid-quality-check",
       "neqsim-hydrate-screening",
