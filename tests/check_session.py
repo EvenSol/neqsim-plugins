@@ -21,11 +21,14 @@ def run(*args):
 
 def check_catalog(scripts):
     """Check workflow discovery from the extracted package without starting Java."""
+
     def search(*args):
         return run(sys.executable, scripts / "catalog.py", *args).splitlines()
 
-    assert any(line.startswith("agent\tnotebook-example\t")
-               for line in search("Notebook", "--kind", "agent", "--source", "core"))
+    assert any(
+        line.startswith("agent\tnotebook-example\t")
+        for line in search("Notebook", "--kind", "agent", "--source", "core")
+    )
     query = "TRAIN separator"
     revisions = json.loads((scripts.parent / "references/sources.json").read_text())
     matches = search(query, "--kind", "skill")
@@ -35,6 +38,20 @@ def check_catalog(scripts):
         assert any(line.startswith(prefix) for line in selected)
         assert all(line in matches and f"/{repo}/blob/" in line for line in selected)
     assert not search("separator nonexistent-workflow")
+    details = [
+        json.loads(line)
+        for line in search(
+            "characterization composition",
+            "--kind",
+            "agent",
+            "--source",
+            "community",
+            "--details",
+        )
+    ]
+    agent = next(item for item in details if item["id"] == "pvt-agent")
+    assert "neqsim-fluid-quality-check" in agent["required_skills"]
+    assert "neqsim-benchmark-reference-data" in agent["context_skills"]
 
 
 def main():
@@ -80,16 +97,22 @@ def main():
             and payload["qualityGate"]["verdict"] == "passed"
         )
         for name in (
-            "pvt-agent", "neqsim-fluid-quality-check", "anp-regulatory-agent",
-            "neqsim-reservoir-surface-coupling", "neqsim-plugin-status",
-            "neqsim-anp-natural-gas-specification", "neqsim-anp-regulatory-framework",
+            "pvt-agent",
+            "neqsim-fluid-quality-check",
+            "anp-regulatory-agent",
+            "neqsim-reservoir-surface-coupling",
+            "neqsim-plugin-status",
+            "neqsim-anp-natural-gas-specification",
+            "neqsim-anp-regulatory-framework",
         ):
             assert name in run(sys.executable, scripts / "catalog.py", name)
     with ZipFile(ROOT / "dist/neqsim-public-packs.zip") as archive:
         for package in ("neqsim", "neqsim-community"):
             full_manifest = json.loads(archive.read(f"{package}/plugin.json"))
             assert full_manifest["version"] == manifest["version"]
-        properties = archive.read("neqsim/servers/neqsim-mcp-server.properties").decode()
+        properties = archive.read(
+            "neqsim/servers/neqsim-mcp-server.properties"
+        ).decode()
         assert "version=3.31.0\n" in properties
         assert "jar=neqsim-mcp-server-3.31.0-runner.jar\n" in properties
     checker = FluidQualityChecker(required_components=("methane", "water"))
@@ -145,6 +168,13 @@ def main():
         assert activities[0] > 0 and math.isclose(*activities, abs_tol=0, rel_tol=1e-5)
     assert java["gas"][1] > 0.99 and java["aqueous"][2] > 0.99
     print(json.dumps(result, indent=2))
+    for test in (
+        "test_public_sources.py",
+        "test_mcp_status.py",
+        "benchmark_session.py",
+        "enterprise_example.py",
+    ):
+        subprocess.run([sys.executable, ROOT / "tests" / test], check=True)
 
 
 if __name__ == "__main__":

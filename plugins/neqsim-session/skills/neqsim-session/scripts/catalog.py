@@ -10,10 +10,25 @@ REFERENCES = Path(__file__).resolve().parent.parent / "references"
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("query", nargs="?", default="", help="ID substring or space-separated terms")
+    parser.add_argument(
+        "query", nargs="?", default="", help="ID substring or space-separated terms"
+    )
     parser.add_argument("--kind", choices=["agent", "skill"])
-    parser.add_argument("--source", choices=["core", "community"], help="workflow origin")
+    parser.add_argument(
+        "--source", choices=["core", "community"], help="workflow origin"
+    )
+    parser.add_argument(
+        "--details",
+        action="store_true",
+        help="search descriptions too and return JSON lines from the installed ZIP",
+    )
     args = parser.parse_args()
+    metadata = {}
+    if args.details:
+        index = REFERENCES / "workflows.json"
+        if not index.is_file():
+            parser.error("--details requires the built session archive")
+        metadata = json.loads(index.read_text(encoding="utf-8"))
     terms = args.query.casefold().split()
     revisions = json.loads((REFERENCES / "sources.json").read_text())
     with (REFERENCES / "catalog.tsv").open(encoding="utf-8", newline="") as stream:
@@ -24,9 +39,14 @@ def main():
             origin = "core" if repo == "neqsim" else "community"
             if args.source and args.source != origin:
                 continue
-            if all(term in row["id"].casefold() for term in terms):
+            info = metadata[repo + "/" + row["path"]] if args.details else {}
+            haystack = row["id"] + " " + str(info.get("description", ""))
+            if all(term in haystack.casefold() for term in terms):
                 url = f"https://github.com/equinor/{repo}/blob/{revisions[repo]}/{row['path']}"
-                print(row["kind"], row["id"], url, sep="\t")
+                if args.details:
+                    print(json.dumps({**row, **info, "url": url}))
+                else:
+                    print(row["kind"], row["id"], url, sep="\t")
 
 
 if __name__ == "__main__":

@@ -32,3 +32,13 @@ Report the actual engine version, model, input basis, units and numerical result
 For teaching, search for the subject and separately for `notebook` if a lab is useful. State a learning objective, invite a prediction, explain the governing balance and show one reproducible parameter change. Explain why the result changes. Keep exercises separate from worked answers.
 
 For engineering, state the decision, input basis and assumptions. Check convergence and relevant material and energy balances, including recycles. Show residuals with units or normalization and the acceptance criteria. Mark unavailable checks explicitly. Include a sensitivity to a decision-driving input and identify what requires independent validation before design use. Provide the rerun inputs and pinned workflow links.
+
+For the public wet-gas exercise, read `references/water-lab.md` first. Run
+`python scripts/water_lab.py worked` in a writable directory using the script's
+resolved path and a new output directory. Share the generated files as requested.
+
+Use `python scripts/catalog.py "characterization composition" --kind agent --details`
+in the extracted package to search workflow descriptions as well as IDs.
+Read the JSON lines for pinned paths, required skills and optional context.
+Resolve every required skill before execution. A match is a candidate, not
+evidence of execution or permission.

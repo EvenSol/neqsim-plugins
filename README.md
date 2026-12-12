@@ -71,3 +71,19 @@ This repository prepares installable packages. Public ChatGPT and Claude directo
 ## Enterprise extensions
 
 Companies can build private plugins, agents and skills around pinned public releases. Keep company catalogs, data adapters and standards in separately governed packages. The public builder accepts only the three public source repositories. See the [proposed extension model and qualification exercise](docs/development-prompt.md#design-for-companies-building-their-own-plugins). Run `python tests/test_public_sources.py` to check the public source boundary.
+
+## Qualification and teaching
+
+Follow [the engineering roadmap](https://github.com/equinor/neqsim/issues/5823)
+and [client checks](docs/client-checks.md). In the extracted session skill,
+run `python scripts/catalog.py "characterization composition" --kind agent --details`
+to search descriptions and inspect declared dependencies as JSON lines.
+Try the [wet-gas lab](plugins/neqsim-session/skills/neqsim-session/references/water-lab.md)
+with `python scripts/water_lab.py worked`. Use a new output directory.
+
+After building both packages and installing the CI dependencies, run
+`python tests/check_session.py`. It also runs the three-temperature replay,
+failure tests and [synthetic enterprise example](examples/enterprise/README.md).
+The build checks out the pinned sources in a temporary directory to keep
+neighboring private repositories and uncommitted source edits out of the upstream builder.
+Development checkouts of the plugin itself must contain only public files.
