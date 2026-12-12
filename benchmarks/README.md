@@ -14,6 +14,74 @@ python benchmarks/co2.py co2.json
 Choose new output names. CI runs these cases without writing report files.
 Check these prompts against the generated records when testing a client.
 
+## 01 and 16 — Retrieve and reproduce a wet-gas study
+
+“Flash 90 mol% methane and 10 mol% water with SRK-CPA at 40 bara and
+20, 25 and 30 °C. Check both phase compositions and component balances.
+Return the replay file and give its SHA-256 separately.”
+
+Download [the 0.1.9 study](wet-gas-0.1.9.json) as raw bytes. Use the
+matching session ZIP from the same commit. From its extracted skill
+directory, with the pinned runner cached, run
+
+```sh
+NEQSIM_OFFLINE=1 python -I -S scripts/replay_water.py --verify wet-gas-0.1.9.json --sha256 45c2a7aecd9f451a7c71395bab475c84bcb68f0501b89722b6a7ad08f3d93d11
+```
+
+This fixed example came from a local Java MCP run through the Codex CLI
+installation on 12 December 2026. The predicted water content in the gas
+rises from 686.814 to 919.538 to 1218.708 molar ppm on a wet basis. The
+aqueous phase persists at all three temperatures. As the temperature
+rises, more water enters the gas at equilibrium. The phase fractions in
+the JSON let you check that the total water inventory remains 0.1 mol
+per mole of feed. This is a regression example with no experimental
+reference. Retain its original pins when testing a later version. See
+[the client checks](../docs/client-checks.md#public-case-01-across-installations)
+for a fresh capture.
+
+### Independent check of the aqueous phase
+
+“How much methane dissolves per kilogram of water at 25 °C? Does the
+SRK-CPA prediction fall within the reported uncertainty at every measured
+pressure?” Run `python tests/benchmark_session.py` after building both ZIPs.
+The full-pack launcher uses the same synthetic feed, model and two-phase
+checks. Only pressure changes from the 25 °C replay point. No measurement
+is interpolated to 40 bara.
+
+The six measurements are the entire 298.15 K isotherm from Böttger,
+Kamps and Maurer, *Fluid Phase Equilibria* 407 (2016), 209–216,
+[DOI 10.1016/j.fluid.2015.03.041](https://doi.org/10.1016/j.fluid.2015.03.041).
+The [NIST/TRC ThermoML record](https://trc.nist.gov/ThermoML/10.1016/j.fluid.2015.03.041.json)
+was accessed on 12 December 2026. Dataset 1, rows 9–14 report methane
+(component 2) in liquid water (solvent 1) by the synthetic gas solubility
+method. The archive lists compiler-evaluated expanded uncertainty of
+±0.0043 mol/kg at 95% confidence for each point. The colder isotherm is
+outside this lab's range.
+
+| Pressure (bara) | Measured (mol/kg water) | NeqSim 3.31.0 (mol/kg water) |
+| ---: | ---: | ---: |
+| 32.00 | 0.0424 | 0.042503 |
+| 41.11 | 0.0527 | 0.053152 |
+| 49.89 | 0.0638 | 0.062854 |
+| 65.39 | 0.0812 | 0.078720 |
+| 86.75 | 0.0993 | 0.098193 |
+| 103.60 | 0.1141 | 0.111831 |
+
+The packaged ThermoML skill converts integer kPa to absolute bar and
+scores the predictions. Preserve two decimal places in bara to avoid
+binary conversion noise. Divide the aqueous methane mole fraction by
+the aqueous water mole fraction times 0.018015 kg/mol, the water molar
+mass in the [pinned component table](https://github.com/equinor/neqsim/blob/d9957c3fe5cad6a209326be03cb62c761425e4e7/src/main/resources/data/COMP.csv).
+
+Require six converged, warning-free results with zero skips and every
+absolute residual within its reported expanded uncertainty. This gate uses
+the individual measurements. The scorer's default 2% aggregate label is
+informational. The observed mean absolute percentage deviation was 1.46%
+and the largest absolute residual was 0.00248 mol/kg at 65.39 bara.
+This screens dissolved methane only. The data cannot qualify gas-phase
+water, other temperatures, saline fluids or hydrate equilibrium. No
+independence from historical parameter fitting is assumed.
+
 ## 02, 03, 09 — Interface checks
 
 “Show the SRK phase envelope for 85/8/4/2/1 mol% methane, ethane, propane,

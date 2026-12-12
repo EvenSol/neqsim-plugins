@@ -1,8 +1,10 @@
 """Replay 01 and 16 from the session archive. Keep transport timings separate from solver time."""
 
 import asyncio
+import hashlib
 import json
 import math
+import os
 import statistics
 import subprocess
 import sys
@@ -28,6 +30,112 @@ async def benchmark(folder):
     assert [c["temperature_C"] for c in cases] == [20, 25, 30]
     assert "Water balance" in (output / "solution.md").read_text(encoding="utf-8")
     ElementTree.parse(output / "water.svg")
+    # Capture through the dependency-free session client and verify in a
+    # separate process after moving the artifact outside the plugin tree.
+    command = [sys.executable, "-I", "-S", scripts / "replay_water.py"]
+    with TemporaryDirectory() as retrieval:
+        saved = Path(retrieval) / "retrieved.json"
+        original = output / "capture.json"
+
+        def receipt(*args):
+            result = json.loads(subprocess.check_output([*command, *args]))
+            if sys.platform == "linux":
+                assert result["runner_peak_rss_bytes"] > 0
+            print(json.dumps(result))
+            return result
+
+        issued = receipt("--capture", original)
+        saved.write_bytes(original.read_bytes())
+        digest = hashlib.sha256(saved.read_bytes()).hexdigest()
+        assert issued["artifact_sha256"] == digest and not issued["transfer_checked"]
+        verified_file = receipt("--verify", saved, "--sha256", digest.upper())
+        assert verified_file["artifact_sha256"] == digest
+        assert verified_file["transfer_checked"]
+        capture = json.loads(saved.read_text())
+        assert capture["case"]["workflow"][0]["id"] == "pvt-agent"
+        assert (
+            capture["case"]["workflow"][0]["skills"][0]["id"]
+            == "neqsim-fluid-quality-check"
+        )
+        for row, direct in zip(capture["results"], cases, strict=True):
+            assert row["temperature_K"] == direct["temperature_K"]
+            phases = {p["phase"]: p for p in row["phases"]}
+            for expected in direct["phases"]:
+                phase = phases[expected["phase"]]
+                assert abs(phase["mole_fraction"] - expected["mole_fraction"]) <= 1e-8
+                for name, value in expected["composition"].items():
+                    assert abs(phase["composition"][name] - value) <= 1e-8
+        subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-S",
+                ROOT / "tests/full_pack_replay.py",
+                folder,
+                saved,
+            ],
+            check=True,
+        )
+        # Physical identity, not list order, defines each phase.
+        capture["results"][0]["phases"].reverse()
+        saved.write_text(json.dumps(capture))
+        subprocess.run([*command, "--verify", saved], check=True)
+
+        def rejected(message, *args, **env):
+            process = subprocess.run(
+                [*command, "--verify", saved, *args],
+                capture_output=True,
+                text=True,
+                env={**os.environ, **env},
+            )
+            assert process.returncode != 0 and message in process.stderr, process.stderr
+
+        # The reordered phases are equivalent, but this is a different file.
+        invalid = {"NEQSIM_MCP_JAR": str(saved)}
+        rejected("SHA-256 mismatch", "--sha256", digest, **invalid)
+        saved.write_bytes(b" " * 65537)
+        rejected("exceeds 64 KiB", **invalid)
+        saved.write_text(
+            original.read_text().replace(
+                '"status": "success"', '"status": "failed", "status": "success"', 1
+            )
+        )
+        rejected("Duplicate JSON field", **invalid)
+        saved.write_text(json.dumps(capture))
+        # Reject a non-runner override even though ordinary local sessions
+        # allow an explicit operator-provided JAR.
+        rejected("pinned release runner", NEQSIM_MCP_JAR=str(saved))
+        capture["results"][0]["temperature_K"] += 1
+        saved.write_text(json.dumps(capture))
+        rejected("Numerical mismatch")
+        capture["results"][0]["temperature_K"] -= 1
+        pins = capture["case"]["source_revisions"]
+        previous = pins["neqsim"]
+        pins["neqsim"] = "0" * 40
+        saved.write_text(json.dumps(capture))
+        rejected("Incompatible public case")
+        pins["neqsim"] = previous
+        capture["case"]["requests"][0]["pressureUnit"] = "barg"
+        saved.write_text(json.dumps(capture))
+        failed = subprocess.run(
+            [*command, "--verify", saved], capture_output=True, text=True
+        )
+        assert failed.returncode != 0 and "Incompatible public case" in failed.stderr
+        assert subprocess.run(
+            [*command, "--capture", saved], capture_output=True
+        ).returncode
+        assert json.loads(saved.read_text()) == capture
+    broken = json.loads(json.dumps(cases[0]))
+    for phase in broken["phases"]:
+        phase["mole_fraction"] *= 2
+        for component in phase["composition"]:
+            phase["composition"][component] /= 2
+    try:
+        check(broken)
+    except ValueError as error:
+        assert "phase fractions" in str(error)
+    else:
+        raise AssertionError("Unnormalized phases concealed by exact component balance")
     args = json.loads((scripts.parent / "references/methane-water.json").read_text())
     start = perf_counter()
     times = []
