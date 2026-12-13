@@ -1159,6 +1159,10 @@
     "calculation_basis": "hybrid",
     "description": "CO2 corrosion along a flowline with NeqSim: Beggs-Brill or own profile, CPA-flash free water and acid gas, M-506 pH, NORSOK M-506 Rev. 2 rate with glycol correction and inhibitor availability, wall loss vs allowance, top-of-line condensation screen, H2S regime and ISO 15156 region, dense-phase CO2, NeqSim materials review. USE WHEN: screening internal corrosion, allowance or carbon steel vs CRA for a flowline, tie-in or CO2 line."
   },
+  "neqsim-community-skills/skills/flow-assurance/neqsim-flowline-solids-study/SKILL.md": {
+    "calculation_basis": "advisory",
+    "description": "Screen wax and hydrate margins along a measured or simulated flowline. USE WHEN: asked to compare live and flashed oil WAT, hydrate inhibition and cold spots."
+  },
   "neqsim-community-skills/skills/flow-assurance/neqsim-fluid-commingling-compatibility/SKILL.md": {
     "calculation_basis": "hybrid",
     "description": "Blend-sweep screening of two commingled fluids with NeqSim: asphaltene destabilisation (live-oil refractive index, de Boer, blend onset pressure from a solid model calibrated to a measured onset), gas breakout, blend hydrate and wax appearance temperature, calcium naphthenates, separator H2S/CO2. USE WHEN: a tie-in, commingled well or shared flowline mixes a new fluid with a host fluid and the question is whether the mixture behaves worse than either fluid alone, or which blend ratio is worst."
@@ -1194,6 +1198,10 @@
   "neqsim-community-skills/skills/flow-assurance/neqsim-two-phase-flow-regime-screening/SKILL.md": {
     "calculation_basis": "screening",
     "description": "Educational two-phase flow-regime screening that classifies a horizontal gas-liquid flow pattern from superficial velocities using a simplified public Mandhane-style map and flags slug risk. USE WHEN: a task needs a public, screening-level flow-regime flag (stratified, slug, annular, bubble) and slug-risk triage to pair with slug-flow and flow-induced-vibration work."
+  },
+  "neqsim-community-skills/skills/flow-assurance/neqsim-water-mixing-scale-study/SKILL.md": {
+    "calculation_basis": "advisory",
+    "description": "Connect measured water chemistry to scale screening along the process. USE WHEN: asked to screen produced and injection water mixtures for precipitation over pressure and temperature profiles."
   },
   "neqsim-community-skills/skills/flow-assurance/neqsim-wax-margin-check/SKILL.md": {
     "calculation_basis": "screening",
@@ -1251,6 +1259,10 @@
     "calculation_basis": "screening",
     "description": "Educational control-valve sizing screening that estimates the required flow coefficient (Kv/Cv) and flags choked flow per public IEC 60534-2-1 / ISA-75.01 equations for liquid and gas service. USE WHEN: a task needs a public, screening-level required Cv and a choked-flow flag before detailed control-valve selection."
   },
+  "neqsim-community-skills/skills/process/neqsim-debottlenecking-options/SKILL.md": {
+    "calculation_basis": "advisory",
+    "description": "Screen debottlenecking options. USE WHEN: asked to compare replacement and parallel equipment at a production constraint."
+  },
   "neqsim-community-skills/skills/process/neqsim-dry-gas-seal-screening/SKILL.md": {
     "calculation_basis": "screening",
     "description": "Educational dry gas seal supply and condensation screening for centrifugal compressors. USE WHEN: a task needs a public, screening-level estimate of seal-gas and separation-gas supply demand and a seal-gas condensation-margin check (cavity temperature versus hydrocarbon dew point) before detailed dry gas seal system design per API 692."
@@ -1267,6 +1279,10 @@
     "calculation_basis": "neqsim-java",
     "description": "Prepare NeqSim ProcessSystem and ProcessModel flowsheets for dynamic simulation, including equipment holdup, mechanical-design, and volume-readiness checks. USE WHEN: a task needs to convert a steady-state NeqSim process into a dynamic-ready model before runTransient calculations."
   },
+  "neqsim-community-skills/skills/process/neqsim-export-product-check/SKILL.md": {
+    "calculation_basis": "advisory",
+    "description": "Check oil and gas export limits. USE WHEN: asked to check TVP, RVP, cricondentherm, CO2 or gas dew points against a contract."
+  },
   "neqsim-community-skills/skills/process/neqsim-fem-coupling/SKILL.md": {
     "calculation_basis": "screening",
     "description": "Link NeqSim and engineering documents to finite-element models of the solid: layered-wall conduction, transient cooldown, porous diffusion and thermal/pressure stress, with NeqSim film coefficients, closed-form checks, Gmsh 2-D/3-D meshes, scikit-fem/FEniCSx cases, PyVista renders and 1-D outputs (U-value, hot-spot factor, no-touch time). USE WHEN: insulation defects, clamp short-circuits, buried/non-radial soil paths, wall discontinuities, cooldown or thermal shock, or FEM report qualification."
@@ -1279,6 +1295,10 @@
     "calculation_basis": "screening",
     "description": "Educational flow-induced vibration (FIV) screening using a public fluid kinetic-energy (rho v^2) likelihood-of-failure index. USE WHEN: a task needs a public, screening-level check of whether a main-line flow velocity and density produce a kinetic-energy level that warrants a detailed Energy Institute style FIV assessment before piping vibration design."
   },
+  "neqsim-community-skills/skills/process/neqsim-flowsheet-optimization/SKILL.md": {
+    "calculation_basis": "advisory",
+    "description": "Optimize a constrained flowsheet. USE WHEN: asked to select separator pressures, reboiler duty or compressor stages under export limits."
+  },
   "neqsim-community-skills/skills/process/neqsim-gas-scrubber-sizing-screening/SKILL.md": {
     "calculation_basis": "screening",
     "description": "Educational gas-scrubber sizing screening using the public Souders-Brown / K-factor relation for vertical separators with a mist-eliminator gas-load check. USE WHEN: a task needs a public, screening-level estimate of the Souders-Brown velocity, required vessel diameter, velocity utilisation, and mist-eliminator load for a vertical gas scrubber before detailed separator design."
@@ -1286,6 +1306,10 @@
   "neqsim-community-skills/skills/process/neqsim-gas-turbine-performance-screening/SKILL.md": {
     "calculation_basis": "screening",
     "description": "Educational gas-turbine performance screening using open ISO 3977 / GL1029 style derate factors. USE WHEN: a task needs a public, screening-level estimate of site-rated shaft power, site heat rate, thermal efficiency, fuel heat input, exhaust mass flow, and exhaust temperature for a gas-turbine driver before detailed package selection."
+  },
+  "neqsim-community-skills/skills/process/neqsim-gor-rate-sweep/SKILL.md": {
+    "calculation_basis": "advisory",
+    "description": "Map utilization across rate and GOR. USE WHEN: asked to sweep producing gas/oil ratio and throughput to find a capacity boundary."
   },
   "neqsim-community-skills/skills/process/neqsim-heat-exchanger-fouling-assessment/SKILL.md": {
     "calculation_basis": "screening",
@@ -1315,6 +1339,10 @@
     "calculation_basis": "screening",
     "description": "Educational single-phase line pressure-drop screening against a recommended pressure-gradient guideline. USE WHEN: a task needs a public, screening-level Darcy-Weisbach pressure-drop estimate and a check against NORSOK P-002 / GPSA style line pressure-gradient guidelines before detailed hydraulic design."
   },
+  "neqsim-community-skills/skills/process/neqsim-process-model-lifecycle/SKILL.md": {
+    "calculation_basis": "advisory",
+    "description": "Build, save, reload and verify a process model. USE WHEN: asked to extend a flowsheet step by step and prove replay before a utilization sweep."
+  },
   "neqsim-community-skills/skills/process/neqsim-production-loss-accounting/SKILL.md": {
     "calculation_basis": "screening",
     "description": "Screening-level production loss accounting from daily operating history: well potential from rolling P90 on-stream-normalised rates, gas capacity per compression train from data, achievable rate, loss split (well potential, gas capacity, train availability, operational) and power N-1 check. USE WHEN: asked where oil was lost, what limits a gas-constrained host, how much train downtime cost, or whether generators carry N-1 trains."
@@ -1334,6 +1362,10 @@
   "neqsim-community-skills/skills/process/neqsim-sand-erosion-screening/SKILL.md": {
     "calculation_basis": "screening",
     "description": "Educational sand-erosion and remaining-wall-life screening for solids-bearing lines. USE WHEN: a task needs a public, screening-level estimate of sand erosion rate, cumulative wall loss, and remaining wall life from a sand production rate before detailed DNV RP O501 erosion analysis."
+  },
+  "neqsim-community-skills/skills/process/neqsim-screening-plot-plan/SKILL.md": {
+    "calculation_basis": "advisory",
+    "description": "Draw a scaled screening plot plan. USE WHEN: asked to turn equipment dimensions into a to-scale layout with line sizing."
   },
   "neqsim-community-skills/skills/process/neqsim-separator-modelling/SKILL.md": {
     "calculation_basis": "screening",
@@ -1377,15 +1409,19 @@
   },
   "neqsim-community-skills/skills/pvt/neqsim-fluid-quality-check/SKILL.md": {
     "calculation_basis": "screening",
-    "description": "Public checks for fluid composition quality before NeqSim simulation. USE WHEN: a task needs mole fraction sum checks, negative fraction checks, required component checks, or water/CO2/H2S flags."
+    "description": "Public composition checks and contaminated petroleum PVT sample triage. USE WHEN: checking mole fractions, missing components, water/CO2/H2S flags, oil-based mud filtrate or known contaminant subtraction with uncertainty bounds."
   },
   "neqsim-community-skills/skills/pvt/neqsim-forward-separator-train/SKILL.md": {
     "calculation_basis": "neqsim-java",
     "description": "Run one fluid (E300 or composition) through a forward-only, no-recycle separator train (HP, MP, LP, stock tank) like PVTsim/ECL300 and return GOR, Bo, STO API and gas per stage; also fit ONE shared stage P/T set to reservoir-simulation oil and gas rates over many fluids. USE WHEN: 'kjør dette for et gitt fluid', surface GOR/Bo/STO for an E300 fluid, or fitting the pseudo-process P/T per tank/scrubber of a reservoir simulation."
   },
+  "neqsim-community-skills/skills/pvt/neqsim-lab-report-to-e300/SKILL.md": {
+    "calculation_basis": "advisory",
+    "description": "Build and audit a characterized oil from a laboratory report. USE WHEN: tuning Pedersen cuts against a single flash, checking held-out properties and round-tripping E300."
+  },
   "neqsim-community-skills/skills/pvt/neqsim-pseudocomponent-split-characterization/SKILL.md": {
     "calculation_basis": "screening",
-    "description": "Public plus-fraction (C7+) characterization by a controllable split factor: Whitson gamma split, lumping and delumping split factors, and the universal Paraffinic-Aromatic heavy-lump split factor S. USE WHEN: splitting a heavy end with one adjustable factor, computing a delumping factor from a reference fluid, reconstructing a detailed composition from a lumped one, or splitting lumps into P/A copies before rigorous NeqSim characterization."
+    "description": "USE WHEN: Pedersen or Whitson gamma plus-fraction characterization from laboratory PVT studies, heavy-end QC, contamination review and fluid reports via NeqSim. Also screening splits, lumping, delumping and universal paraffinic-aromatic split factors."
   },
   "neqsim-community-skills/skills/pvt/neqsim-pvt-regression-characterization-factor/SKILL.md": {
     "calculation_basis": "screening",
