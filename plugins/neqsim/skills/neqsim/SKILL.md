@@ -117,3 +117,14 @@ in-session MCP feed flash. Continue locally with JPype for the coupled equipment
 model. Give the user the HTML report, SVG, CSV and replay JSON. The study
 requires both local runtimes. Do not substitute this fixture for a user's
 specific field. Empty feasible sets require reporting the failed constraints.
+
+## Present a solved flowsheet
+
+Check the host's preview capabilities before promising interaction. When a
+trusted local HTML preview is available, show the flowsheet and stream table
+from the same solved revision together. Otherwise attach the HTML for offline
+viewing and show an SVG or PNG plus the stream table and CSV. In text-only
+clients give the table and artifact links. Keep tags and units identical.
+Check truncation.omitted before using a report. Never infer missing values
+or publish a case to an external viewer. Label a saved snapshot with its
+run time and regenerate both views after a change.
