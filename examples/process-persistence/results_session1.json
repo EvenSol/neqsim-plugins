@@ -1,0 +1,19 @@
+{
+  "case_name": "two-stage-separation",
+  "case_sha256": "b388e64998702459ae1d6b3351cbfa4bbe29f3da107fa7f1ba38ffc5dcf92d72",
+  "engine": {
+    "neqsim_python": "3.31.0",
+    "python": "3.13.18",
+    "route": "local JPype"
+  },
+  "feed_kg_hr": 99999.99999999999,
+  "gas_out_kg_hr": {
+    "HP separator gas": 50167.03324083193,
+    "LP separator gas": 4649.48538937685
+  },
+  "final_liquid_kg_hr": 45183.48136974613,
+  "final_liquid_temperature_C": 41.13936415677341,
+  "mass_balance_rel_error": 4.5067281462252147e-13,
+  "warnings": [],
+  "native_file": "proc.neqsim"
+}

@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "study": {
+    "id": "29bce0cd-d22a-418f-9267-91beaee459f3",
+    "created": "2026-12-13T10:00:45.213921+00:00",
+    "document": {
+      "classification": "public",
+      "constraints": {
+        "mass_balance_rel_error_max": 1e-06
+      },
+      "design_basis": {
+        "case_file": "case.json"
+      },
+      "objective": "Show a process can be saved and rerun in a later session",
+      "title": "Two-stage separation persistence demo"
+    },
+    "digest": "c48bf6902010de8793cf2c90f2486b83af7480a66a5d046f72b0d0c8bc94fd98"
+  },
+  "events": [
+    {
+      "id": "7f5d9007-88fc-4359-b16a-89501c272e54",
+      "study_id": "29bce0cd-d22a-418f-9267-91beaee459f3",
+      "created": "2026-12-13T10:00:45.286981+00:00",
+      "kind": "simulation",
+      "document": {
+        "inputs": {
+          "case_sha256": "b388e64998702459ae1d6b3351cbfa4bbe29f3da107fa7f1ba38ffc5dcf92d72"
+        },
+        "kind": "simulation",
+        "provenance": {
+          "engine_version": "neqsim 3.31.0",
+          "execution_route": "local JPype",
+          "model": "SRK"
+        },
+        "results": {
+          "final_liquid_kg_hr": 45183.48136974613,
+          "mass_balance_rel_error": 4.5067281462252147e-13
+        },
+        "status": "completed",
+        "summary": "Session 1: built from case.json, solved",
+        "warnings": []
+      },
+      "digest": "cc19b3e169b64216d75bbf79cb933acd0c634ce5b05383761818ac72005a8447"
+    },
+    {
+      "id": "8c1a4cb5-88a2-4af4-9dad-cd76627e567c",
+      "study_id": "29bce0cd-d22a-418f-9267-91beaee459f3",
+      "created": "2026-12-13T10:00:48.518707+00:00",
+      "kind": "validation",
+      "document": {
+        "checks": {
+          "native_load_matches": true,
+          "rebuild_matches_session1": true
+        },
+        "kind": "validation",
+        "status": "completed",
+        "summary": "Session 2: fresh rebuild reproduced session 1 results (rel diff 0); native .neqsim load also reproduced. Reproducibility check only, not validation against measured data."
+      },
+      "digest": "4d3d03f244482c26d42e1f47a6e2cac3aa00b7e76f96dc2808df96c69a2c6cdc"
+    }
+  ]
+}
