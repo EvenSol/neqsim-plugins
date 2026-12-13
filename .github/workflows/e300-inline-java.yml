@@ -62,7 +62,6 @@ jobs:
               "plugin.json",
               ".codex-plugin/plugin.json",
               ".claude-plugin/plugin.json",
-              "mcp.json",
               "skills/neqsim/scripts/e300_case.py",
               "skills/neqsim/references/e300-train.json",
               "skills/neqsim/references/e300-train.xml",
