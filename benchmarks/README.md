@@ -21,7 +21,8 @@ Check these prompts against the generated records when testing a client.
 Return the replay file and give its SHA-256 separately.”
 
 Download [the 0.1.9 study](wet-gas-0.1.9.json) as raw bytes. Use the
-matching session ZIP from the same commit. From its extracted skill
+[matching 0.1.9 session ZIP](https://github.com/equinor/neqsim-plugins/actions/runs/49115115881).
+For other versions capture a fresh study and checksum with that version. From its extracted skill
 directory, with the pinned runner cached, run
 
 ```sh

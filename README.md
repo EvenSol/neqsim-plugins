@@ -37,7 +37,22 @@ The session ZIP includes the NeqSim wordmark for the listing and the circular em
 
 ## Find a workflow
 
-From the session skill directory, try `python scripts/catalog.py notebook --kind agent` for a teaching example or `python scripts/catalog.py "separator train" --kind skill` for an engineering study. Each space-separated term must occur in the ID, in any order. Use `--source core` or `--source community` to distinguish workflows sharing an ID. Search returns source links without executing code.
+From the session skill directory, try `python scripts/catalog.py notebook --kind agent` for a teaching example or `python scripts/catalog.py "separator train" --kind skill` for an engineering study. Each term must occur in the ID, description or declared calculation basis, in any order. Use `--source core` or `--source community` to distinguish workflows sharing an ID. Search returns source links without executing code.
+
+Use `--basis` to require an exact method classification. For example, search
+for a Java method, then resolve a specific skill from the selected source.
+
+```sh
+python scripts/catalog.py "separator train" --kind skill --basis neqsim-java
+python scripts/catalog.py --resolve neqsim-forward-separator-train --kind skill --source community --basis neqsim-java
+```
+
+Add `--revision` with the full root commit from `references/sources.json`
+to check a saved selection. Resolution returns the root and mandatory skills
+in prerequisite order with pinned source links. The basis filter applies to
+the root. Inspect each dependency's own basis before using it. A null basis
+means the publisher provided no classification. These declarations do not
+establish that a calculation ran or was validated.
 
 Contributors can use the [cross-platform development prompt](docs/development-prompt.md) to plan, implement and qualify one improvement at a time.
 

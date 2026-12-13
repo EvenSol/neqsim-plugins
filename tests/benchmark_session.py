@@ -52,11 +52,34 @@ async def benchmark(folder):
         assert verified_file["artifact_sha256"] == digest
         assert verified_file["transfer_checked"]
         capture = json.loads(saved.read_text())
-        assert capture["case"]["workflow"][0]["id"] == "pvt-agent"
-        assert (
-            capture["case"]["workflow"][0]["skills"][0]["id"]
-            == "neqsim-fluid-quality-check"
+        handoff = capture["case"]["workflow"][0]
+        assert handoff["id"] == "pvt-agent"
+        check_skill = handoff["skills"][0]
+        assert check_skill["id"] == "neqsim-fluid-quality-check"
+        assert check_skill["calculation_basis"] == "screening"
+        selection = json.loads(
+            subprocess.check_output(
+                [
+                    sys.executable,
+                    "-I",
+                    "-S",
+                    scripts / "catalog.py",
+                    "--resolve",
+                    "pvt-agent",
+                    "--source",
+                    "community",
+                    "--kind",
+                    "agent",
+                    "--revision",
+                    handoff["revision"],
+                ]
+            )
         )
+        expected = [selection["workflow"], *selection["required_skills"]]
+        for step, entry in zip([handoff, *handoff["skills"]], expected, strict=True):
+            assert step["source"] == entry["repo"] + "/" + entry["path"]
+            for field in ("id", "revision", "calculation_basis"):
+                assert step[field] == entry[field]
         for row, direct in zip(capture["results"], cases, strict=True):
             assert row["temperature_K"] == direct["temperature_K"]
             phases = {p["phase"]: p for p in row["phases"]}
@@ -93,6 +116,11 @@ async def benchmark(folder):
         # The reordered phases are equivalent, but this is a different file.
         invalid = {"NEQSIM_MCP_JAR": str(saved)}
         rejected("SHA-256 mismatch", "--sha256", digest, **invalid)
+        # A feed screen must never be promoted to solver evidence in transit.
+        check_skill["calculation_basis"] = "neqsim-java"
+        saved.write_text(json.dumps(capture))
+        rejected("Incompatible public case", **invalid)
+        check_skill["calculation_basis"] = "screening"
         saved.write_bytes(b" " * 65537)
         rejected("exceeds 64 KiB", **invalid)
         saved.write_text(

@@ -21,6 +21,18 @@ approval or successful host execution.
 3. Repeat without a permitted runtime. Require explicit non-execution and no fabricated results. Test an invalid feed and an unavailable private workflow.
 4. Record client-specific manual steps and any gaps in the roadmap. Never send private fixtures to a public executor.
 
+For candidate 0.1.11, compare the first response and the downloaded case's
+`workflow` with the following command from the installed skill directory.
+
+```sh
+python -I -S scripts/catalog.py --resolve pvt-agent --kind agent --source community
+```
+
+Check both source paths, revisions and calculation bases. The agent has
+no declared basis. Its required `neqsim-fluid-quality-check` screens the
+feed. Only a successful flash supplies the phase results. Keep each host's
+retrieved file and digest separate from local command output.
+
 ## Local marketplace replay, 12 December 2026
 
 Tested with fresh temporary user profiles on Linux, Python 3.12, Java 21 and
@@ -87,7 +99,7 @@ false. Require both a successful rerun and `transfer_checked: true` for
 file delivery evidence. The verifier reads at most 64 KiB plus one byte,
 rejects ambiguous duplicate JSON fields and checks the digest before
 resolving Java. The [sample study](../benchmarks/wet-gas-0.1.9.json)
-is for practicing the procedure. Never use it as proof of a client run.
+requires the [matching session version](../benchmarks/README.md). Never use it as proof of a client run.
 
 The commands use one local Java MCP process per sweep. They require the
 pinned runner checksum even with an explicit JAR override. Cache it first
