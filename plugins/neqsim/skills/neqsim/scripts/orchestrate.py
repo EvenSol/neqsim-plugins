@@ -2,7 +2,6 @@
 
 import argparse
 import asyncio
-import csv
 from importlib.metadata import version
 import json
 import math
@@ -12,6 +11,8 @@ import sys
 
 # Hosts that set PYTHONSAFEPATH=1 (or run python -P) omit the script directory.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from workflow_registry import AGENTS, CORE, Registry
 
 REFS = Path(__file__).resolve().parents[1] / "references"
 ROLES = {
@@ -41,19 +42,14 @@ ROLES = {
 
 
 def plan(request, refs=REFS):
-    metadata = json.loads((refs / "workflows.json").read_text(encoding="utf-8"))
-    pins = json.loads((refs / "sources.json").read_text())
-    with (refs / "catalog.tsv").open(encoding="utf-8") as stream:
-        rows = list(csv.DictReader(stream, delimiter="\t"))
+    registry = Registry(refs)
 
-    def resolve(kind, name, owner=None):
-        matches = [r for r in rows if r["id"] == name and r["kind"] == kind]
-        scoped = [r for r in matches if r["repo"] == owner]
-        if len(scoped or matches) != 1:
-            raise ValueError(f"Missing or ambiguous {kind}: {name}")
-        r = (scoped or matches)[0]
-        key = r["repo"] + "/" + r["path"]
-        return {"id": name, "revision": pins[r["repo"]], "source": key}, metadata[key]
+    def compact(row):
+        return {
+            "id": row["id"],
+            "revision": row["revision"],
+            "source": row["repo"] + "/" + row["path"],
+        }
 
     wanted = {
         name
@@ -80,30 +76,13 @@ def plan(request, refs=REFS):
             dependencies = list(result)
         for dep in dependencies:
             add(dep)
-        item, meta = resolve("agent", name)
-        owner = (
-            "neqsim"
-            if item["source"].startswith("neqsim/")
-            else "neqsim-community-skills"
-        )
-        skills = {}
-
-        def include(key, stack):
-            if key in stack:
-                raise ValueError("Cyclic skill dependency: " + key)
-            if key not in skills:
-                skill, details = resolve("skill", key, owner)
-                for child in details.get("required_skills", []):
-                    include(child, stack + [key])
-                skills[key] = skill
-
-        for key in meta.get("required_skills", []):
-            include(key, [])
+        repo = CORE if name == "process-study-report" else AGENTS
+        selected = registry.resolve(repo, "agent", name)
         result[name] = {
-            **item,
+            **compact(selected["workflow"]),
             "requires": dependencies,
             "handoff": output,
-            "skills": list(skills.values()),
+            "skills": [compact(row) for row in selected["required_skills"]],
         }
 
     for name in ROLES:
