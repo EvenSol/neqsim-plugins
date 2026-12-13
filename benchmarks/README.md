@@ -20,16 +20,19 @@ Check these prompts against the generated records when testing a client.
 20, 25 and 30 °C. Check both phase compositions and component balances.
 Return the replay file and give its SHA-256 separately.”
 
-Download [the 0.1.9 study](wet-gas-0.1.9.json) as raw bytes. Use the
+Download [the 0.1.10 study](wet-gas-0.1.10.json) as raw bytes. Use the
 matching session ZIP from the same commit. From its extracted skill
 directory, with the pinned runner cached, run
 
 ```sh
-NEQSIM_OFFLINE=1 python -I -S scripts/replay_water.py --verify wet-gas-0.1.9.json --sha256 45c2a7aecd9f451a7c71395bab475c84bcb68f0501b89722b6a7ad08f3d93d11
+NEQSIM_OFFLINE=1 python -I -S scripts/replay_water.py --verify wet-gas-0.1.10.json --sha256 02dda9bdb811d2b661831bc823a280607af3eb8152ed7266b344a22c3a3ada31
 ```
 
-This fixed example came from a local Java MCP run through the Codex CLI
-installation on 12 December 2026. The predicted water content in the gas
+The 0.1.10 file came from a local Java MCP run in a Claude Code cloud session
+on 13 December 2026. The earlier [0.1.9 study](wet-gas-0.1.9.json) came from a
+Codex CLI installation on 12 December 2026. Verify it only with the 0.1.9
+package, because the plugin version is one of its pins (digest
+`45c2a7aecd9f451a7c71395bab475c84bcb68f0501b89722b6a7ad08f3d93d11`). The water content is the same in both. The predicted water content in the gas
 rises from 686.814 to 919.538 to 1218.708 molar ppm on a wet basis. The
 aqueous phase persists at all three temperatures. As the temperature
 rises, more water enters the gas at equilibrium. The phase fractions in
