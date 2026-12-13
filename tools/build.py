@@ -205,7 +205,7 @@ def build(args, repos):
         fields = builder.af.parse_frontmatter(path.read_text(encoding="utf-8"))
         metadata[row["repo"] + "/" + row["path"]] = {
             key: fields[key]
-            for key in ("description", "required_skills", "context_skills")
+            for key in ("description", "calculation_basis", "required_skills", "context_skills")
             if fields.get(key)
         }
     # Discover every pinned source, but never install a native agent whose

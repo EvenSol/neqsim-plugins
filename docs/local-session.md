@@ -70,3 +70,10 @@ session package. Never embed a credential in a prompt or the repository.
 The organization supplies TLS, token validation, tenant authorization,
 data policies and resource limits. A successful probe cannot qualify
 these controls by itself.
+
+## Lab intake, long-running JPype studies and export
+
+Follow the [study handoff checklist](../plugins/neqsim/skills/neqsim/references/study-handoff.md)
+for uploaded PDF checks, approved hosts, isolated execution, job completion,
+static figures and a hashed manifest. Treat compositions and E300 decks
+with the same access controls as process JSON. Project storage needs approval.
