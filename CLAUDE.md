@@ -38,3 +38,4 @@ Cover these with guidance in the skill, not with plugin code, until fixed upstre
 - Separator utilization from the gas load factor disagrees with the sizing basis (see `docs/process-models.md`), so state which basis a utilization study uses.
 - `runProcess` replies for flowsheets of about 20 units are truncated and omit `report`. Check `truncation` and use the report toolkit tables.
 - The PFD sheets from `process-report` are A3 only and black and white. Say so when a one-page or coloured drawing is requested, and label any composite as not a controlled drawing.
+- The Pedersen plus-fraction model fails when the plus fraction is named `C10+` or `C7+` (index or number-format error). Name it `C10` (see [NeqSim-Colab #250](https://github.com/EvenSol/NeqSim-Colab/issues/250)). Report which characterization parameters are measured, assumed or tuned, and keep a hold-out check (see `examples/fluid-characterization/`).
