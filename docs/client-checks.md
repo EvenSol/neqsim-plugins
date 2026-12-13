@@ -131,3 +131,22 @@ uses one Java child. Linux reports its peak resident memory via
 do not rank client performance. ChatGPT, Claude web, Claude Desktop and
 VS Code still lack an observed in-client transfer. The three CLI profiles
 also need conversational testing.
+
+### Gas-water benchmark transfer on 13 December 2026
+
+The [26-state procedure](../benchmarks/README.md#independent-check-of-water-in-methane-gas)
+uses both public archives and the benchmark checkout. On Linux with
+Python 3.12 and Java 21, the local executor ran the session MCP runner,
+checked results using the 3.31.0 wheel and saved the JSON report. After
+retrieval through ChatGPT file storage, the original digest matched.
+An isolated Python process with site packages disabled reran all 22
+measurement states and four sensitivity trials, then checked the direct
+Java results using the pinned runner JAR. Both runs reported the same
+missed maximum-error target and strict exit code 2.
+
+For a live client trial, record the client and version, selected plugin,
+request, digest from the original response and the downloaded attachment.
+Require the verifier's explicit transfer and numerical replay confirmation.
+An exit code alone cannot establish file delivery. The local trial covers
+file storage and execution. Conversational plugin discovery, invocation
+and attachment download in each client remain unverified.

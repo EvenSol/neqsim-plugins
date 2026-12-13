@@ -89,13 +89,37 @@ Before running the study, predict the direction of the change in water
 mole fraction when compressing saturated methane at 283 K. Assume liquid
 water remains present. Compare the points at 28.22 and 43.74 bara.
 
-Build both archives and use the dependencies from the integration suite.
-Use a new output path. For offline testing, first cache the pinned Java
-runner and set `NEQSIM_OFFLINE=1`.
+Build both archives or place the matching CI archives in `dist/` in the
+same checkout. The benchmark uses `tests/FlashReference.java` for its
+Java-only reference path. Use a new output path. For offline testing,
+first cache the pinned Java runner and set `NEQSIM_OFFLINE=1`.
 
 ```sh
 python benchmarks/gas_water.py gas-water.json --require-targets
 ```
+
+Retrieve the saved file on another executor. Supply the original
+`artifact_sha256` printed on stderr in place of DIGEST. Use Python 3.12
+and a JDK 21 with source-file execution. This command needs no Python
+site packages.
+
+```sh
+python -I -S benchmarks/gas_water.py --verify gas-water.json --sha256 DIGEST --require-targets
+```
+
+The verifier checks the original bytes and pins before resolving the
+runner. It executes only the installed benchmark inputs and compares
+the entire numerical report, including the worst point and the two
+accuracy decisions. The reference route, elapsed time and peak memory
+can vary across machines. A digest detects changes in transit when
+obtained separately. It does not authenticate a sender.
+
+The direct check uses the matching wheel via JPype when available.
+If the wheel is absent, the JDK executes the reference against the
+checksum-verified runner JAR in one separate process. A mismatched wheel,
+blocked tool or failed MCP calculation stops the study. No direct check
+can replace a failed MCP result.
+
 
 **Expected outcome for NeqSim 3.31.0** The command writes the report and
 exits 2 because the largest error exceeds the comparison target. Without
@@ -114,8 +138,8 @@ pressure and scores these manually transcribed measurements. The script
 uses the paper directly, without a ThermoML archive lookup.
 
 The synthetic 90/10 mol% feed provides both gas and aqueous phases at
-each measured state. The session runs local Java MCP first. A second JVM
-via JPype checks both phase amounts and compositions within 1e-8 and
+each measured state. The session runs local Java MCP first. A separate JVM
+checks both phase amounts and compositions within 1e-8 and
 the relative mismatch of component fugacities within 1e-5, as in the
 teaching lab. These numerical checks are separate from physical accuracy.
 No interpolation to the lab's 40 bara or extrapolation to 303.15 K is
