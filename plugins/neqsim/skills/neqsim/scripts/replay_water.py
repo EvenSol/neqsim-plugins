@@ -143,38 +143,58 @@ def runner_peak_rss_bytes():
     return peak * 1024 if peak else None
 
 
+def validate_trial(trial):
+    if trial is not None and not re.fullmatch("[0-9a-f]{32}", trial):
+        raise ValueError("Expected a public trial ID from --new-trial")
+
+
+def read_replay(replay, case, expected_sha256=None, trial=None):
+    """Validate a retrieved attachment before either launcher resolves Java."""
+    validate_trial(trial)
+    if trial is not None and expected_sha256 is None:
+        raise ValueError("Trial verification requires --sha256")
+    # Hash and parse the same bytes, before any runner resolution or download.
+    with replay.open("rb") as stream:
+        raw = stream.read(65537)
+    if len(raw) > 65536:
+        raise ValueError("Public case exceeds 64 KiB")
+    digest = hashlib.sha256(raw).hexdigest()
+    if expected_sha256 is not None and digest != expected_sha256.lower():
+        raise ValueError("Retrieved file SHA-256 mismatch")
+    saved = load_record(raw.decode("utf-8"))
+    if not isinstance(saved, dict):
+        raise ValueError("Expected a public case object")
+    # Never trust a trial ID supplied only by the downloaded file.
+    if trial is not None or "trial" in saved:
+        if trial is None or saved.pop("trial", None) != trial:
+            raise ValueError("Missing or mismatched trial ID")
+    if set(saved) != {"case", "results"} or saved["case"] != case:
+        raise ValueError("Incompatible public case, version or source pins")
+    if not isinstance(saved["results"], list) or len(saved["results"]) != len(
+        case["requests"]
+    ):
+        raise ValueError("Incomplete temperature sweep")
+    for row in saved["results"]:
+        if (
+            row["status"] != "success"
+            or row["converged"] is not True
+            or row["quality_gate"] != "passed"
+        ):
+            raise ValueError("Rejected failed or unqualified saved flash")
+        material_balance(row)
+        row["phases"].sort(key=lambda phase: phase["phase"] != "gas")
+
+    return saved["results"], digest
+
+
 def run(output, replay, expected_sha256=None, trial=None):
-    if trial is not None:
-        if not re.fullmatch("[0-9a-f]{32}", trial):
-            raise ValueError("Expected a public trial ID from --new-trial")
-        if replay and expected_sha256 is None:
-            raise ValueError("Trial verification requires --sha256")
     case = contract()
-    if output and output.exists():
-        raise FileExistsError(output)
     if replay:
-        # Hash and parse the same bytes, before any runner resolution or download.
-        with replay.open("rb") as stream:
-            raw = stream.read(65537)
-        if len(raw) > 65536:
-            raise ValueError("Public case exceeds 64 KiB")
-        digest = hashlib.sha256(raw).hexdigest()
-        if expected_sha256 is not None and digest != expected_sha256.lower():
-            raise ValueError("Retrieved file SHA-256 mismatch")
-        saved = load_record(raw.decode("utf-8"))
-        if not isinstance(saved, dict):
-            raise ValueError("Expected a public case object")
-        # Never trust a trial ID supplied only by the downloaded file.
-        if trial is not None or "trial" in saved:
-            if trial is None or saved.pop("trial", None) != trial:
-                raise ValueError("Missing or mismatched trial ID")
-        if set(saved) != {"case", "results"} or saved["case"] != case:
-            raise ValueError("Incompatible public case, version or source pins")
-        if len(saved["results"]) != len(case["requests"]):
-            raise ValueError("Incomplete temperature sweep")
-        for row in saved["results"]:
-            material_balance(row)
-            row["phases"].sort(key=lambda phase: phase["phase"] != "gas")
+        saved, digest = read_replay(replay, case, expected_sha256, trial)
+    else:
+        validate_trial(trial)
+        if output.exists():
+            raise FileExistsError(output)
 
     java = shutil.which("java")
     jar = resolve_jar()
@@ -190,7 +210,7 @@ def run(output, replay, expected_sha256=None, trial=None):
             response = mcp_stdio.invoke(session, "runFlash", request)
             results.append(extract(response, request))
     if replay:
-        compare(results, saved["results"])
+        compare(results, saved)
     else:
         record = {"case": case, "results": results}
         if trial is not None:

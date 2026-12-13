@@ -100,30 +100,34 @@ async def benchmark(folder):
                 assert abs(phase["mole_fraction"] - expected["mole_fraction"]) <= 1e-8
                 for name, value in expected["composition"].items():
                     assert abs(phase["composition"][name] - value) <= 1e-8
-        subprocess.run(
-            [
-                sys.executable,
-                "-I",
-                "-S",
-                ROOT / "tests/full_pack_replay.py",
-                folder,
-                saved,
-            ],
-            check=True,
-        )
+        # Use only the extracted portable kit, without the original checkout.
+        kit = Path(retrieval) / "kit"
+        with ZipFile(ROOT / "dist/neqsim-gas-water-study.zip") as archive:
+            archive.extractall(kit)
+        full_command = [
+            sys.executable,
+            "-I",
+            "-S",
+            kit / "tests/full_pack_replay.py",
+            saved,
+        ]
         # Physical identity, not list order, defines each phase.
         capture["results"][0]["phases"].reverse()
         saved.write_text(json.dumps(capture))
         subprocess.run([*command, "--verify", saved], check=True)
 
         def rejected(message, *args, **env):
-            process = subprocess.run(
-                [*command, "--verify", saved, *args],
-                capture_output=True,
-                text=True,
-                env={**os.environ, **env},
-            )
-            assert process.returncode != 0 and message in process.stderr, process.stderr
+            for verifier in ([*command, "--verify", saved], full_command):
+                process = subprocess.run(
+                    [*verifier, *args],
+                    capture_output=True,
+                    text=True,
+                    env={**os.environ, **env},
+                )
+                assert (
+                    process.returncode != 0 and message in process.stderr
+                ), process.stderr
+                assert not process.stdout, process.stdout
 
         # A byte-identical public example can pass ordinary digest verification.
         # An evaluator supplies a separate ID before each live client trial.
@@ -160,7 +164,29 @@ async def benchmark(folder):
             "Expected a public trial ID", "--trial", "untrusted", *proof, **invalid
         )
         rejected("SHA-256 mismatch", "--trial", trial, "--sha256", digest, **invalid)
+        # A matching digest cannot make ambiguous JSON a valid attachment.
+        duplicate = tagged.read_bytes().replace(
+            b'"trial":', b'"trial": "stale", "trial":', 1
+        )
+        saved.write_bytes(duplicate)
+        rejected(
+            "Duplicate JSON field",
+            "--trial",
+            trial,
+            "--sha256",
+            hashlib.sha256(duplicate).hexdigest(),
+            **invalid,
+        )
+        saved.write_bytes(tagged.read_bytes())
         checked = receipt("--verify", saved, "--trial", trial, *proof)
+        full = json.loads(
+            subprocess.check_output([*full_command, "--trial", trial, *proof], cwd=kit)
+        )
+        assert full["route"] == "full-pack-stdio"
+        for field in ("trial", "trial_checked", "transfer_checked", "artifact_sha256"):
+            assert full[field] == checked[field]
+        assert full["aqueous_screen"]["n_points"] == 6
+        print(json.dumps(full, allow_nan=False))
         assert (
             checked["trial"] == trial
             and checked["trial_checked"]
@@ -182,6 +208,15 @@ async def benchmark(folder):
             )
         )
         rejected("Duplicate JSON field", **invalid)
+        for field, bad in (
+            ("status", "failed"),
+            ("converged", False),
+            ("quality_gate", "failed"),
+        ):
+            record = json.loads(original.read_bytes())
+            record["results"][0][field] = bad
+            saved.write_text(json.dumps(record))
+            rejected("Rejected failed or unqualified saved flash", **invalid)
         saved.write_text(json.dumps(capture))
         # Reject a non-runner override even though ordinary local sessions
         # allow an explicit operator-provided JAR.
@@ -198,10 +233,7 @@ async def benchmark(folder):
         pins["neqsim"] = previous
         capture["case"]["requests"][0]["pressureUnit"] = "barg"
         saved.write_text(json.dumps(capture))
-        failed = subprocess.run(
-            [*command, "--verify", saved], capture_output=True, text=True
-        )
-        assert failed.returncode != 0 and "Incompatible public case" in failed.stderr
+        rejected("Incompatible public case", **invalid)
         assert subprocess.run(
             [*command, "--capture", saved], capture_output=True
         ).returncode

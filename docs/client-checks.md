@@ -112,6 +112,19 @@ the sender's response. Never take either expected value from the download.
 python -I -S scripts/replay_water.py --verify wet-gas.json --trial ID --sha256 DIGEST
 ```
 
+For a second check through the full pack, extract the matching
+`neqsim-gas-water-study.zip` from the trusted build. From that directory
+run the following command with the same attachment and independent values.
+
+```sh
+python -I -S tests/full_pack_replay.py ../wet-gas.json --trial ID --sha256 DIGEST
+```
+
+Check that both receipts identify the same digest and trial. The session
+reports `local-stdio` and the full launcher reports `full-pack-stdio`.
+The two routes share the same engine. Their agreement tests packaging
+and replay. The separate aqueous methane screen uses measured data.
+
 Require a successful rerun, `trial_checked: true` and `transfer_checked: true`.
 Keep the client version, prompt, observed tool calls, returned digest and
 attachment with the receiver's receipt. Record any manual intervention.
