@@ -30,6 +30,38 @@ of argument objects. One Java process serves the whole array.
 When the model or output is unsupported, construct the exact case locally
 through the full API. Respect denials and engineering error responses.
 
+## Transfer an E300 process
+
+Use the [paired JSON](../plugins/neqsim/skills/neqsim/references/e300-train.json)
+and [XML](../plugins/neqsim/skills/neqsim/references/e300-train.xml) inputs with the
+[synthetic SRK deck](../plugins/neqsim/skills/neqsim/references/e300-train.e300).
+The component properties come from equinor/neqsim#5532. The methane, propane,
+PS1 and PS2 mole fractions are 0.70, 0.10, 0.15 and 0.05.
+Run from the extracted skill directory in an approved environment.
+
+```sh
+python scripts/e300_case.py save references/e300-train.json references/e300-train.e300 train.case.json
+python scripts/e300_case.py run train.case.json
+```
+
+Transfer only `train.case.json` to a fresh session with the same release. It contains
+the entire fluid definition. Run the second command again or use
+[export and revise](../plugins/neqsim/skills/neqsim/SKILL.md#reuse-a-standalone-e300-fluid-in-another-session)
+to change equipment conditions without the source deck. Use plain UTF-8 XML without
+declarations, nested properties or directives. JSON uses a process array and a type
+field for each element. Unknown fields, ambiguous connections and incompatible units
+fail before launching Java. Existing compact feeds and single separators remain valid.
+A saved connected case requires a plugin with connected equipment support.
+
+At 80 °C and 50 bara with 10,000 kg/h feed, the 3.31.0 reference gives
+259.3764 kg/h of LP gas at 10 bara after heating to 370 K.
+The regression compares material and energy flows across both separators, the
+valve and heater, ending before recompression. Raising isentropic efficiency from
+0.75 to 0.81 should reduce compressor power. These checks test replay consistency
+and conservation. They do not independently validate the fluid properties.
+This interface handles one deck and an ordered tree. It does not save solver
+state, resolve recycles or handle multiple fluids.
+
 ## Study handoff
 
 The planner selects roles from a supported vocabulary, resolves pinned

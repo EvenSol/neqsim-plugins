@@ -73,7 +73,28 @@ Save checks the case shape and embeds the exact deck with its SHA-256. It never 
 The checksum detects accidental deck damage. It does not authenticate the file.
 Run checks the pinned release, materializes a temporary deck and calls the local Java MCP runProcess tool.
 Check the response for convergence, warnings and balance evidence. Saving alone does not validate EOS data.
-This compact input supports only a feed or one separator. Use the standard process tool for other flowsheets.
+For connected equipment start with `references/e300-train.xml` or the equivalent
+`references/e300-train.json`. Both use the synthetic `references/e300-train.e300`.
+The example expands the feed into HP separation, pressure reduction, heating,
+LP separation, recompression and cooling. The temperature and pressure at the
+root apply to the feed. Use one Stream first, then name each inlet in order.
+Use the stream name, `separator.gas`, `separator.liquid` or `unit.out` exactly once
+per consumed outlet. Use absolute bara, kg/hr or kg/h, K or C and a compressor
+isentropic efficiency fraction in (0, 1]. The example shows all six supported
+types and their required fields. Use the native process tool for other topologies.
+
+```sh
+python scripts/e300_case.py save references/e300-train.xml references/e300-train.e300 train.case.json
+python scripts/e300_case.py export train.case.json edit.json
+# Edit edit.json, then create a separate case with the original embedded deck.
+python scripts/e300_case.py revise train.case.json edit.json variant.case.json
+python scripts/e300_case.py run variant.case.json
+python scripts/e300_case.py export variant.case.json variant.xml --format xml
+```
+
+Export writes only the specification. It can still contain sensitive process data.
+Revise takes a complete replacement specification and retains the verified E300 bytes.
+No session ID or original deck path is needed.
 
 The saved JSON contains the **full reservoir fluid**. Keep it in approved project storage.
 Transfer only that file to a compatible session with the same release, then run the second command there.

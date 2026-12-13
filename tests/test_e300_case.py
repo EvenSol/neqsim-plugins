@@ -2,11 +2,11 @@
 
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "plugins/neqsim/skills/neqsim/scripts"
@@ -151,6 +151,158 @@ class PortableCase(unittest.TestCase):
             self.assertAlmostEqual(
                 gas[name] + liquid[name], amount, delta=amount * 1e-7
             )
+
+
+class PortableTrain(unittest.TestCase):
+    def setUp(self):
+        self.scripts = Path(os.environ.get("NEQSIM_CASE_SCRIPTS", SCRIPTS)).resolve()
+        self.example = self.scripts.parent / "references" / "e300-train.xml"
+        self.spec = case.parse(self.example.read_bytes())
+
+    def test_equivalent_formats(self):
+        native = case.definition(self.spec, "deck")
+        self.assertEqual(
+            self.spec, case.parse(self.example.with_suffix(".json").read_bytes())
+        )
+        self.spec["process"][5]["isentropicEfficiency"] = 0.75
+        for item in (self.spec, FEED, case.parse(XML)):
+            for fmt in ("xml", "json"):
+                back = case.parse(case.export_spec(item, fmt))
+                self.assertEqual(
+                    case.definition(item, "deck"), case.definition(back, "deck")
+                )
+        self.assertEqual(native, case.definition(self.spec, "deck"))
+
+    def test_reject_ambiguous_equipment(self):
+        for index, change in (
+            (0, {"flowRate": "1000 Sm3/hr"}),
+            (0, {"e300FilePath": "/tmp/other"}),
+            (1, {"name": "FEED"}),
+            (1, {"name": "a.out"}),
+            (2, {"inlet": "HP"}),
+            (2, {"outletPressure": "10 barg"}),
+            (3, {"inlet": "HP.liquid"}),
+            (3, {"outletTemperature": "-1 K"}),
+            (4, {"type": "Calculator"}),
+            (5, {"isentropicEfficiency": True}),
+            (5, {"isentropicEfficiency": "NaN"}),
+            (5, {"isentropicEfficiency": 1.01}),
+            (6, {"inlet": "absent"}),
+        ):
+            with self.subTest(index=index, change=change):
+                spec = case.parse(self.example.read_bytes())
+                spec["process"][index].update(change)
+                with self.assertRaisesRegex(ValueError, f"process\\[{index}\\]"):
+                    case.definition(spec, "deck")
+        for xml in (
+            b'<simulation><Stream type="Heater"/></simulation>',
+            b"<simulation><Stream/>ignored</simulation>",
+            b"<simulation><Stream><nested/></Stream></simulation>",
+        ):
+            with self.assertRaises(ValueError):
+                case.parse(xml)
+
+    def test_failed_call_cleans_up(self):
+        captured = []
+
+        def fail(tool, args):
+            captured.append(Path(args["processJson"]["fluid"]["e300FilePath"]))
+            raise RuntimeError("engine failed")
+
+        with self.assertRaises(RuntimeError):
+            case.replay(case.pack(self.spec, DECK.read_bytes()), fail)
+        self.assertFalse(captured[0].exists())
+
+    @unittest.skipUnless(os.environ.get("NEQSIM_CASE_SCRIPTS"), "requires Java MCP")
+    def test_reopen_and_revise(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def cli(*args):
+                return subprocess.check_output(
+                    [sys.executable, "-PS", self.scripts / "e300_case.py", *args],
+                    cwd=root,
+                )
+
+            (root / "fluid").write_bytes(self.example.with_suffix(".e300").read_bytes())
+            cli("save", self.example, "fluid", "original")
+            (root / "fluid").unlink()
+            original = (root / "original").read_bytes()
+            cli("export", "original", "editable.json")
+            edit = json.loads((root / "editable.json").read_bytes())
+            self.assertEqual(edit, self.spec)
+            edit["process"][5]["isentropicEfficiency"] = 0.81
+            (root / "edited").write_text(json.dumps(edit))
+            cli("revise", "original", "edited", "variant")
+            self.assertEqual(original, (root / "original").read_bytes())
+            self.assertEqual(
+                json.loads(original)["e300"],
+                json.loads((root / "variant").read_bytes())["e300"],
+            )
+            cli("export", "variant", "edited.xml", "--format", "xml")
+            self.assertEqual(
+                case.definition(case.parse((root / "edited.xml").read_bytes()), "test"),
+                case.definition(edit, "test"),
+            )
+            powers = []
+            for name in ("original", "variant"):
+                result = json.loads(json.loads(cli("run", name))["content"][0]["text"])
+                self.assertEqual(result["status"], "success")
+                self.assertTrue(result["provenance"]["converged"])
+                self.assertFalse(result.get("warnings"))
+                report = result["report"]
+                self.check_train(report)
+                powers.append(report["compressor"]["power"])
+            self.assertAlmostEqual(powers[0], 21.259181258433003, places=5)
+            self.assertLess(powers[1], powers[0])
+
+    def check_train(self, report):
+        evidence = report["massBalanceEvidence"]
+        self.assertEqual(evidence["evaluatedUnitCount"], 7)
+        self.assertEqual(evidence["failedUnitCount"], 0)
+        self.assertAlmostEqual(report["compressor"]["suctionPressure"], 10)
+        self.assertAlmostEqual(report["compressor"]["dischargePressure"], 50)
+        self.assertAlmostEqual(
+            report["compressor"]["massflow"], 259.376385228, places=5
+        )
+        self.assertAlmostEqual(
+            float(report["cooler"]["data"]["outlet temperature"]["value"]), 36.85
+        )
+
+        def condition(stream, key, unit):
+            item = stream["conditions"]["overall"][key]
+            self.assertEqual(item["unit"], unit)
+            return float(item["value"])
+
+        def energy(stream):
+            return (
+                condition(stream, "mass flow", "kg/hr")
+                * condition(stream, "enthalpy", "J/kg")
+                / 3600
+            )
+
+        def component(stream, name):
+            return condition(stream, "molar flow", "mole/hr") * float(
+                stream["composition"]["overall"][name]["value"]
+            )
+
+        hp, lp = report["HP"], report["LP"]
+        products = [hp["gas"], lp["gas"], lp["liquid"]]
+        self.assertAlmostEqual(
+            sum(condition(s, "mass flow", "kg/hr") for s in products), 10000, places=5
+        )
+        for name in ("methane", "propane", "PS1", "PS2"):
+            total = component(hp["feed"], name)
+            self.assertAlmostEqual(
+                sum(component(s, name) for s in products), total, delta=total * 1e-7
+            )
+        duty = report["heater"]["data"]["duty"]
+        self.assertEqual(duty["unit"], "W")
+        self.assertAlmostEqual(
+            sum(map(energy, products)) - energy(hp["feed"]),
+            float(duty["value"]),
+            delta=0.1,
+        )
 
 
 if __name__ == "__main__":

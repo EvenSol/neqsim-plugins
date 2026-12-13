@@ -1,4 +1,4 @@
-"""Portable E300 feed flash or separator for the local NeqSim plugin."""
+"""Portable E300 feed flash, separator or connected train for the local NeqSim plugin."""
 
 import argparse
 import hashlib
@@ -31,13 +31,31 @@ def parse(data):
     if "<!" in text or "<?" in text:
         raise ValueError("Use plain XML without declarations or directives")
     root = ET.fromstring(text)
-    if root.tag != "simulation" or len(root) or (root.text or "").strip():
-        raise ValueError("Expected one empty simulation element with attributes")
-    return root.attrib
+    if (
+        root.tag != "simulation"
+        or (root.text or "").strip()
+        or "process" in root.attrib
+    ):
+        raise ValueError(
+            "Expected simulation attributes and optional equipment elements"
+        )
+    spec = dict(root.attrib)
+    for unit in root:
+        if unit.tag not in FIELDS:
+            raise ValueError(f"Unsupported equipment {unit.tag}")
+        if (
+            len(unit)
+            or (unit.text or "").strip()
+            or (unit.tail or "").strip()
+            or "type" in unit.attrib
+        ):
+            raise ValueError(f"Expected an empty equipment element at {unit.tag}")
+        spec.setdefault("process", []).append({"type": unit.tag, **unit.attrib})
+    return spec
 
 
 def quantity(value, units):
-    if not isinstance(value, str):
+    if not isinstance(value, str) or not value.strip():
         raise ValueError("Expected a number and unit")
     parts = value.split()
     if len(parts) != 2 or parts[1] not in units:
@@ -48,13 +66,98 @@ def quantity(value, units):
     return number
 
 
+# Restrict requests to known, typed process properties. In particular, a saved
+# case must never choose a host file, change EOS, or inject a second fluid.
+FIELDS = {
+    "Stream": {"flowRate"},
+    "Separator": {"inlet"},
+    "ThrottlingValve": {"inlet", "outletPressure"},
+    "Heater": {"inlet", "outletTemperature"},
+    "Cooler": {"inlet", "outletTemperature"},
+    "Compressor": {"inlet", "outletPressure", "isentropicEfficiency"},
+}
+
+
+def process_units(items):
+    """Compile a single-feed tree in order and consume each material port once."""
+    if not isinstance(items, list) or not items:
+        raise ValueError("process must be a nonempty equipment list")
+    names, available = set(), set()
+    units = []
+    for i, item in enumerate(items):
+        label = f"process[{i}]"
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("type"), str)
+            or not item["type"]
+        ):
+            raise ValueError(f"{label} requires a type")
+        kind = item["type"]
+        if kind not in FIELDS:
+            raise ValueError(f"{label} unsupported equipment {kind}")
+        if (i == 0) != (kind == "Stream"):
+            raise ValueError(f"{label} requires one Stream at the start only")
+        expected = FIELDS[kind] | {"type", "name"}
+        if set(item) != expected:
+            raise ValueError(
+                f"{label} missing {sorted(expected - item.keys())}, unexpected {sorted(item.keys() - expected)}"
+            )
+        name = item["name"]
+        if (
+            not isinstance(name, str)
+            or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_ -]*", name)
+            or name.endswith(" ")
+        ):
+            raise ValueError(f"{label} invalid equipment name")
+        if name.casefold() in names or name.casefold() == "massbalanceevidence":
+            raise ValueError(f"{label} duplicate or reserved name {name}")
+        names.add(name.casefold())
+        unit = {"type": kind, "name": name}
+        if i:
+            inlet = item["inlet"]
+            if not isinstance(inlet, str) or inlet not in available:
+                raise ValueError(
+                    f"{label} unavailable or already connected inlet {inlet!r}"
+                )
+            available.remove(inlet)
+            unit["inlet"] = inlet
+        if kind == "Separator":
+            available.update((name + ".gas", name + ".liquid"))
+        else:
+            available.add(name if not i else name + ".out")
+        props = {}
+        for key in sorted(FIELDS[kind] - {"inlet"}):
+            value = item[key]
+            try:
+                if key == "flowRate":
+                    props[key] = [quantity(value, {"kg/h": 0, "kg/hr": 0}), "kg/hr"]
+                elif key == "outletPressure":
+                    props[key] = [quantity(value, {"bara": 0}), "bara"]
+                elif key == "outletTemperature":
+                    props[key] = [
+                        quantity(value, {"C": 273.15, "°C": 273.15, "K": 0}),
+                        "K",
+                    ]
+                elif key == "isentropicEfficiency":
+                    if isinstance(value, bool) or not 0 < float(value) <= 1:
+                        raise ValueError("expected fraction in (0, 1]")
+                    props[key] = float(value)
+            except (ValueError, TypeError, OverflowError) as exc:
+                raise ValueError(f"{label}.{key} invalid {value!r}") from exc
+        if props:
+            unit["properties"] = props
+        units.append(unit)
+    return units
+
+
 def definition(case, path):
     if not isinstance(case, dict) or set(case) not in (
         {"temperature", "pressure"},
+        {"temperature", "pressure", "process"},
         {"temperature", "pressure", "flowRate", "separator"},
     ):
         raise ValueError(
-            "Supply temperature and pressure, plus optional flowRate and a separator name"
+            "Supply temperature and pressure, plus either process or both flowRate and separator"
         )
     fluid = {
         "e300FilePath": str(path),
@@ -63,6 +166,8 @@ def definition(case, path):
         ),
         "pressure": quantity(case["pressure"], {"bara": 0}),
     }
+    if "process" in case:
+        return {"fluid": fluid, "process": process_units(case["process"])}
     feed = {"type": "Stream", "name": "feed"}
     units = [feed]
     if "flowRate" in case:
@@ -82,7 +187,11 @@ def definition(case, path):
 def pack(case, data):
     definition(case, "fluid.e300")
     text = data.decode("ascii")
-    if not text.strip() or "\x00" in text or re.search(r"\bINCLUDE\b", text, re.I):
+    if (
+        not text.strip()
+        or "\x00" in text
+        or re.search(r"\bINCLUDE\b", text, re.IGNORECASE)
+    ):
         raise ValueError("Supply a nonempty standalone ASCII E300 deck without INCLUDE")
     return {
         "format": "neqsim.e300-case/1",
@@ -93,16 +202,48 @@ def pack(case, data):
     }
 
 
-def replay(record, call):
-    if not isinstance(record, dict) or not isinstance(record.get("e300"), str):
+def verified_deck(record):
+    if (
+        not isinstance(record, dict)
+        or not isinstance(record.get("e300"), str)
+        or not record["e300"]
+    ):
         raise ValueError("Missing embedded E300 text")
     data = record["e300"].encode("ascii")
     if pack(record.get("case"), data) != record:
         raise ValueError("Check case format, plugin release, fields and E300 checksum")
+    return data
+
+
+def replay(record, call):
+    data = verified_deck(record)
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp).resolve() / "fluid.e300"
         path.write_bytes(data)
         return call("runProcess", {"processJson": definition(record["case"], path)})
+
+
+def export_spec(spec, kind):
+    """Export editable conditions and equipment without the reservoir data."""
+    if kind == "json":
+        return json.dumps(spec, indent=2).encode() + b"\n"
+    root = ET.Element("simulation", {k: v for k, v in spec.items() if k != "process"})
+    for item in spec.get("process", []):
+        ET.SubElement(
+            root, item["type"], {k: str(v) for k, v in item.items() if k != "type"}
+        )
+    ET.indent(root)
+    encoded = ET.tostring(root, encoding="utf-8") + b"\n"
+    if definition(parse(encoded), "deck") != definition(spec, "deck"):
+        raise ValueError("XML cannot preserve this case")
+    return encoded
+
+
+def write_new(path, encoded):
+    if len(encoded) > LIMIT:
+        raise ValueError("Output exceeds 2 MiB")
+    with path.open("xb") as stream:
+        stream.write(encoded)
 
 
 def main():
@@ -113,19 +254,30 @@ def main():
     save.add_argument("fluid", type=Path)
     save.add_argument("output", type=Path)
     commands.add_parser("run").add_argument("project", type=Path)
+    export = commands.add_parser("export", help="write just the editable specification")
+    export.add_argument("project", type=Path)
+    export.add_argument("output", type=Path)
+    export.add_argument("--format", choices=("json", "xml"), default="json")
+    revise = commands.add_parser("revise", help="reuse the verified deck in a new case")
+    revise.add_argument("project", type=Path)
+    revise.add_argument("spec", type=Path)
+    revise.add_argument("output", type=Path)
     args = cli.parse_args()
-    if args.action == "save":
-        record = pack(parse(read(args.spec)), read(args.fluid))
-        encoded = json.dumps(record, indent=2).encode() + b"\n"
-        if len(encoded) > LIMIT:
-            raise ValueError("Packed case exceeds 2 MiB")
-        with args.output.open("xb") as stream:
-            stream.write(encoded)
+    if args.action != "save":
+        record = load_record(read(args.project).decode("utf-8"))
+    if args.action == "export":
+        verified_deck(record)
+        write_new(args.output, export_spec(record["case"], args.format))
+        return 0
+    if args.action in ("save", "revise"):
+        data = read(args.fluid) if args.action == "save" else verified_deck(record)
+        saved = pack(parse(read(args.spec)), data)
+        write_new(args.output, json.dumps(saved, indent=2).encode() + b"\n")
         return 0
 
     from mcp_stdio import call, engineering_failed
 
-    response = replay(load_record(read(args.project).decode("utf-8")), call)
+    response = replay(record, call)
     print(json.dumps(response))
     return int(engineering_failed(response))
 

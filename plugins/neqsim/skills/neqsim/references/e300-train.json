@@ -1,0 +1,46 @@
+{
+  "temperature": "80 C",
+  "pressure": "50 bara",
+  "process": [
+    {
+      "type": "Stream",
+      "name": "feed",
+      "flowRate": "10000 kg/hr"
+    },
+    {
+      "type": "Separator",
+      "name": "HP",
+      "inlet": "feed"
+    },
+    {
+      "type": "ThrottlingValve",
+      "name": "valve",
+      "inlet": "HP.liquid",
+      "outletPressure": "10 bara"
+    },
+    {
+      "type": "Heater",
+      "name": "heater",
+      "inlet": "valve.out",
+      "outletTemperature": "370 K"
+    },
+    {
+      "type": "Separator",
+      "name": "LP",
+      "inlet": "heater.out"
+    },
+    {
+      "type": "Compressor",
+      "name": "compressor",
+      "inlet": "LP.gas",
+      "outletPressure": "50 bara",
+      "isentropicEfficiency": "0.75"
+    },
+    {
+      "type": "Cooler",
+      "name": "cooler",
+      "inlet": "compressor.out",
+      "outletTemperature": "310 K"
+    }
+  ]
+}
