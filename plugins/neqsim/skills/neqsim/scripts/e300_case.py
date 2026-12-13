@@ -314,8 +314,35 @@ def verified_assets(record):
     return data, bindings
 
 
-def replay(record, call):
+def embedded_definition(case, data, bindings=None):
+    """Compile verified E300 bytes into the core inline process contract."""
+    bindings = bindings or {}
+    placeholders = {alias: alias for alias in bindings}
+    model = definition(case, "embedded.e300", placeholders)
+
+    def embed(fluid, raw):
+        text = deck_text(raw)
+        if text.encode("utf-8") != raw:
+            raise ValueError("Inline E300 text must round-trip as UTF-8")
+        fluid.pop("e300FilePath")
+        fluid["e300"] = {
+            "text": text,
+            "sha256": hashlib.sha256(raw).hexdigest(),
+        }
+
+    embed(model["fluid"], data)
+    for alias, raw in bindings.items():
+        embed(model["fluids"][alias], raw)
+    return model
+
+
+def replay(record, call, inline=False):
     data, bindings = verified_assets(record)
+    if inline:
+        return call(
+            "runProcess",
+            {"processJson": embedded_definition(record["case"], data, bindings)},
+        )
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp).resolve() / "fluid.e300"
         path.write_bytes(data)
@@ -501,7 +528,13 @@ def main():
     save.add_argument("fluid", type=Path)
     save.add_argument("output", type=Path)
     save.add_argument("--bind", action="append", default=[], metavar="ALIAS=DECK")
-    commands.add_parser("run").add_argument("project", type=Path)
+    run = commands.add_parser("run")
+    run.add_argument("project", type=Path)
+    run.add_argument(
+        "--inline-e300",
+        action="store_true",
+        help="send verified deck text and checksum without a temporary host path",
+    )
     export = commands.add_parser("export", help="write just the editable specification")
     export.add_argument("project", type=Path)
     export.add_argument("output", type=Path)
@@ -558,7 +591,7 @@ def main():
 
     from mcp_stdio import call, engineering_failed
 
-    response = replay(record, call)
+    response = replay(record, call, inline=args.inline_e300)
     print(json.dumps(response))
     return int(engineering_failed(response))
 

@@ -44,6 +44,17 @@ python scripts/e300_case.py save references/e300-train.json references/e300-trai
 python scripts/e300_case.py run train.case.json
 ```
 
+The stable 3.31.0 runner uses a private temporary deck during the final command.
+With an explicitly staged MCP runner containing
+[NeqSim merge d2f1fe7e](https://github.com/equinor/neqsim/commit/d2f1fe7e41bef87d8933e5791f0a3e05de3ee775),
+use `run train.case.json --inline-e300`. Inline mode sends each verified deck
+as `{"text": "...", "sha256": "..."}` inside the canonical process JSON. It
+does not create a temporary deck and never retries through the path-based mode
+if the runner rejects the contract. Set `NEQSIM_MCP_JAR` only to an
+operator-trusted runner. The default remains path-based until a stable,
+checksum-pinned runner containing that merge is published, so existing 3.31.0
+installations continue to work unchanged.
+
 Transfer only `train.case.json` to a fresh session with the same release. It contains
 the entire fluid definition. Run the second command again or use
 [export and revise](../plugins/neqsim/skills/neqsim/SKILL.md#reuse-a-standalone-e300-fluid-in-another-session)
