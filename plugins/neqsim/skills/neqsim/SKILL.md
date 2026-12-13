@@ -128,3 +128,25 @@ clients give the table and artifact links. Keep tags and units identical.
 Check truncation.omitted before using a report. Never infer missing values
 or publish a case to an external viewer. Label a saved snapshot with its
 run time and regenerate both views after a change.
+
+## Lab reports and constrained studies
+
+Discover characterizeFluid, checkProductSpecs and runOptimization in the
+active server before calling them. They are experimental and may be absent
+from the pinned release. For a PVT report use neqsim-lab-report-to-e300
+when the catalog provides it. Otherwise follow the local Java route in
+[the lab workflow](references/lab-to-e300.md). For optimization confirm
+the bounds, product methods and utility prices first. Reject a missing
+product result and report optima on bounds explicitly.
+
+## Study handoff
+
+Catalog queries match IDs, descriptions and recorded calculation bases.
+Near matches and code-search suggestions go to stderr. A missing name can
+be a literature reference. Ask for the model, paper or equation before
+substituting a similarly named routine. In particular Ulleberg in an
+electrolyzer context does not identify a PVT method.
+
+For lab intake, long studies and export follow
+[the study checklist](references/study-handoff.md). Agree the classification
+and destination before persisting any fluid, deck, plots, logs or model.
