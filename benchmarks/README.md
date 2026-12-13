@@ -20,6 +20,26 @@ Check these prompts against the generated records when testing a client.
 20, 25 and 30 °C. Check both phase compositions and component balances.
 Return the replay file and give its SHA-256 separately.”
 
+For 0.1.12 with community skills revision `aecd55b6`, download
+[the public replay](wet-gas-0.1.12-aecd55b6.json) as raw bytes.
+With the matching session skill and cached Java runner, run
+
+```sh
+NEQSIM_OFFLINE=1 python -I -S scripts/replay_water.py --verify wet-gas-0.1.12-aecd55b6.json --sha256 6619d1976a5bc621b2a86dcf9a357fb933b28241ddcad37fee60da2ea59a3d69
+```
+
+This fixed example was captured on 13 December 2026 through local Java MCP.
+For a [client transfer trial](../docs/client-checks.md#public-case-01-across-installations),
+request a fresh capture with the evaluator's trial ID. A fixed example cannot
+pass that check.
+
+### Earlier versions
+
+For the earlier 0.1.12 build with community skills revision `e1ea4b6b`,
+use [its original replay](wet-gas-0.1.12.json) and SHA-256
+`880a8f497a60a3897a50ca1e839b42442ec05bd3b2db778f65e0f26619c76818`.
+The verifier checks source revisions even when the plugin version matches.
+
 Download [the 0.1.11 study](wet-gas-0.1.11.json) as raw bytes. From the
 matching extracted session skill directory, with the pinned runner cached,
 run
