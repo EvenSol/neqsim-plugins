@@ -20,12 +20,12 @@ Check these prompts against the generated records when testing a client.
 20, 25 and 30 °C. Check both phase compositions and component balances.
 Return the replay file and give its SHA-256 separately.”
 
-For 0.1.12 with community skills revision `aecd55b6`, download
-[the public replay](wet-gas-0.1.12-aecd55b6.json) as raw bytes.
+For 0.1.13 with community skills revision `aecd55b6`, download
+[the public replay](wet-gas-0.1.13.json) as raw bytes.
 With the matching session skill and cached Java runner, run
 
 ```sh
-NEQSIM_OFFLINE=1 python -I -S scripts/replay_water.py --verify wet-gas-0.1.12-aecd55b6.json --sha256 6619d1976a5bc621b2a86dcf9a357fb933b28241ddcad37fee60da2ea59a3d69
+NEQSIM_OFFLINE=1 python -I -S scripts/replay_water.py --verify wet-gas-0.1.13.json --sha256 5951f53307d2f7e3045a0a63b945868bb150aecde44cd9d6ec130df885e132e1
 ```
 
 This fixed example was captured on 13 December 2026 through local Java MCP.
@@ -34,6 +34,10 @@ request a fresh capture with the evaluator's trial ID. A fixed example cannot
 pass that check.
 
 ### Earlier versions
+
+For 0.1.12 with community skills revision `aecd55b6`, use
+[the matching replay](wet-gas-0.1.12-aecd55b6.json) and SHA-256
+`6619d1976a5bc621b2a86dcf9a357fb933b28241ddcad37fee60da2ea59a3d69`.
 
 For the earlier 0.1.12 build with community skills revision `e1ea4b6b`,
 use [its original replay](wet-gas-0.1.12.json) and SHA-256
