@@ -31,8 +31,22 @@ def flatten(obj, prefix=""):
 
 
 def case_changes(old, new):
-    a, b = flatten(old), flatten(new)
     lines = []
+    ou = {u["name"]: u for u in old.get("units", [])}
+    nu = {u["name"]: u for u in new.get("units", [])}
+    for n in nu:
+        if n not in ou:
+            extra = ", ".join(f"{k}={v}" for k, v in nu[n].items() if k not in ("type", "name"))
+            lines.append(f"unit added: {n} ({nu[n]['type']}{', ' + extra if extra else ''})")
+    for n in ou:
+        if n not in nu:
+            lines.append(f"unit removed: {n} ({ou[n]['type']})")
+    oo = [u["name"] for u in old.get("units", []) if u["name"] in nu]
+    nn = [u["name"] for u in new.get("units", []) if u["name"] in ou]
+    if oo != nn:
+        lines.append("unit order changed: " + " \u2192 ".join(u["name"] for u in new["units"]))
+    a = flatten({k: v for k, v in old.items() if k != "units"})
+    b = flatten({k: v for k, v in new.items() if k != "units"})
     for k in sorted(set(a) | set(b)):
         if a.get(k) != b.get(k):
             if k not in a:
@@ -40,7 +54,13 @@ def case_changes(old, new):
             elif k not in b:
                 lines.append(f"{k}: removed (was {a[k]})")
             else:
-                lines.append(f"{k}: {a[k]} → {b[k]}")
+                lines.append(f"{k}: {a[k]} \u2192 {b[k]}")
+    for n in nu:
+        if n in ou:
+            fa, fb = flatten(ou[n]), flatten(nu[n])
+            for k in sorted(set(fa) | set(fb)):
+                if fa.get(k) != fb.get(k):
+                    lines.append(f"{n}.{k}: {fa.get(k)} \u2192 {fb.get(k)}")
     return lines
 
 
@@ -72,17 +92,11 @@ def equipment_pre(graph, streams, meta_streams):
     return out
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("case")
-    ap.add_argument("outdir")
-    ap.add_argument("--prev")
-    ap.add_argument("--note", default="")
-    ap.add_argument("--source", default="")
-    a = ap.parse_args()
-
-    case = json.load(open(a.case))
-    prev = json.load(open(a.prev)) if a.prev else None
+def generate(case, outdir, prev=None, note="", source=""):
+    """Solve `case` (dict), write outdir/{case.json,report.json,report.html}, return the report."""
+    class a:  # keep the body below unchanged
+        pass
+    a.outdir, a.note, a.source = outdir, note, source
 
     ps, feed, gas, liq, graph = build(case)
     warnings = []
@@ -168,7 +182,25 @@ def main():
     tpl = (Path(__file__).resolve().parent / "report_template.html").read_text()
     data = json.dumps(report).replace("</", "<\\/")
     (out / "report.html").write_text(tpl.replace("/*REPORT_JSON*/", data).replace("__TITLE__", case["name"].replace("-", " ").capitalize() + " report"))
+    json.dump(case, open(out / "case.json", "w"), indent=2)
     print(f"run {run_no}: status={status} mass_err={mass_err:.2e} energy_err={energy_err:.2e} changes={len(changes)}")
+    return report
 
 
-main()
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("case")
+    ap.add_argument("outdir")
+    ap.add_argument("--prev")
+    ap.add_argument("--note", default="")
+    ap.add_argument("--source", default="")
+    a = ap.parse_args()
+    try:
+        generate(json.load(open(a.case)), a.outdir, json.load(open(a.prev)) if a.prev else None, a.note, a.source)
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    main()

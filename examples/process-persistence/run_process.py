@@ -16,6 +16,8 @@ def build(case):
     from neqsim import jneqsim
     eq = jneqsim.process.equipment
     f = case["feed"]
+    if case.get("model") != "SRK":
+        raise ValueError(f"model {case.get('model')!r} is not supported by this case format (SRK only)")
     fluid = jneqsim.thermo.system.SystemSrkEos(273.15 + f["temperature_C"], f["pressure_bara"])
     for comp, z in f["composition_mol"].items():
         fluid.addComponent(comp, z)
