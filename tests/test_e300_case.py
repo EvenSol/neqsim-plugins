@@ -256,6 +256,98 @@ class PortableTrain(unittest.TestCase):
             self.assertAlmostEqual(powers[0], 21.259181258433003, places=5)
             self.assertLess(powers[1], powers[0])
 
+    @unittest.skipUnless(
+        os.environ.get("NEQSIM_CASE_NATIVE"), "requires the NeqSim wheel"
+    )
+    def test_native_process_system(self):
+        """Build the same train via Java objects without the plugin's model compiler."""
+        from importlib.metadata import distribution
+
+        import jpype
+
+        wheel = distribution("neqsim")
+        self.assertEqual(wheel.version, case.RELEASE)
+        jar = wheel.locate_file(f"neqsim/lib/neqsim-{case.RELEASE}.jar")
+        self.assertTrue(jar.is_file())
+        jpype.startJVM(classpath=[str(jar)])
+        sim = jpype.JPackage("neqsim")
+        equipment = sim.process.equipment
+        deck = self.example.with_suffix(".e300")
+        cmd = [sys.executable, "-PS", self.scripts / "e300_case.py"]
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.check_call(cmd + ["save", self.example, deck, "saved"], cwd=tmp)
+            for pressure in (10.0, 12.0):
+                with self.subTest(pressure=pressure):
+                    fluid = sim.thermo.util.readwrite.EclipseFluidReadWrite.read(
+                        str(deck)
+                    )
+                    fluid.setTemperature(353.15, "K")
+                    fluid.setPressure(50.0, "bara")
+                    feed = equipment.stream.Stream("feed", fluid)
+                    feed.setFlowRate(10000.0, "kg/hr")
+                    hp = equipment.separator.Separator("HP", feed)
+                    valve = equipment.valve.ThrottlingValve(
+                        "valve", hp.getLiquidOutStream()
+                    )
+                    valve.setOutletPressure(pressure, "bara")
+                    heater = equipment.heatexchanger.Heater(
+                        "heater", valve.getOutletStream()
+                    )
+                    heater.setOutTemperature(370.0)
+                    lp = equipment.separator.Separator("LP", heater.getOutletStream())
+                    compressor = equipment.compressor.Compressor(
+                        "compressor", lp.getGasOutStream()
+                    )
+                    compressor.setOutletPressure(50.0, "bara")
+                    compressor.setIsentropicEfficiency(0.75)
+                    cooler = equipment.heatexchanger.Cooler(
+                        "cooler", compressor.getOutletStream()
+                    )
+                    cooler.setOutTemperature(310.0)
+                    train = sim.process.processmodel.ProcessSystem()
+                    for unit in (feed, hp, valve, heater, lp, compressor, cooler):
+                        train.add(unit)
+                    train.run()
+
+                    project = "saved"
+                    if pressure == 12.0:
+                        spec = json.loads(
+                            self.example.with_suffix(".json").read_bytes()
+                        )
+                        spec["process"][2]["outletPressure"] = "12 bara"
+                        (Path(tmp) / "near.json").write_text(json.dumps(spec))
+                        project = "near"
+                        subprocess.check_call(
+                            cmd + ["revise", "saved", "near.json", project], cwd=tmp
+                        )
+                    output = subprocess.check_output(cmd + ["run", project], cwd=tmp)
+                    result = json.loads(json.loads(output)["content"][0]["text"])
+                    self.assertEqual(result["status"], "success")
+                    self.assertTrue(result["provenance"]["converged"])
+                    report = result["report"]
+                    self.assertEqual(
+                        report["massBalanceEvidence"]["failedUnitCount"], 0
+                    )
+                    self.assertAlmostEqual(
+                        report["compressor"]["suctionPressure"], pressure
+                    )
+                    self.assertAlmostEqual(
+                        report["compressor"]["massflow"],
+                        lp.getGasOutStream().getFlowRate("kg/hr"),
+                        delta=1e-5,
+                    )
+                    self.assertAlmostEqual(
+                        report["compressor"]["power"],
+                        compressor.getPower("kW"),
+                        delta=1e-5,
+                    )
+                    for key, exchanger in (("heater", heater), ("cooler", cooler)):
+                        duty = report[key]["data"]["duty"]
+                        self.assertEqual(duty["unit"], "W")
+                        self.assertAlmostEqual(
+                            float(duty["value"]), exchanger.getDuty(), delta=0.1
+                        )
+
     def check_train(self, report):
         evidence = report["massBalanceEvidence"]
         self.assertEqual(evidence["evaluatedUnitCount"], 7)

@@ -59,6 +59,13 @@ The regression compares material and energy flows across both separators, the
 valve and heater, ending before recompression. Raising isentropic efficiency from
 0.75 to 0.81 should reduce compressor power. These checks test replay consistency
 and conservation. They do not independently validate the fluid properties.
+The packaged test also constructs the train with Java ProcessSystem via the
+pinned NeqSim wheel at 10 and 12 bara LP pressure. From the checkout, set
+NEQSIM_CASE_NATIVE=1 and NEQSIM_CASE_SCRIPTS to the absolute path of the
+extracted skill scripts, then run `python tests/test_e300_case.py`.
+Gas rate and compressor power use absolute tolerances of 0.00001 kg/h and
+0.00001 kW, respectively. Heater and cooler duties use 0.1 W.
+
 This interface handles one deck and an ordered tree. It does not save solver
 state, resolve recycles or handle multiple fluids.
 

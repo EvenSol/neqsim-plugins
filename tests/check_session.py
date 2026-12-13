@@ -95,7 +95,11 @@ def main():
         check_catalog(scripts)
         subprocess.check_call(
             [sys.executable, ROOT / "tests/test_e300_case.py"],
-            env={**os.environ, "NEQSIM_CASE_SCRIPTS": str(scripts)},
+            env={
+                **os.environ,
+                "NEQSIM_CASE_SCRIPTS": str(scripts),
+                "NEQSIM_CASE_NATIVE": "1",
+            },
         )
         assert (scripts.parent / "references/engineering-history.md").is_file()
         with TemporaryDirectory() as project:
