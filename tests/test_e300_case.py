@@ -1,5 +1,6 @@
 """Exercise compact E300 cases offline or against the extracted distribution."""
 
+import hashlib
 import json
 import os
 import subprocess
@@ -7,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "plugins/neqsim/skills/neqsim/scripts"
@@ -38,6 +40,28 @@ class PortableCase(unittest.TestCase):
 
         self.assertEqual(case.replay(json.loads(json.dumps(record)), capture), "ok")
         self.assertFalse(paths[0].exists())
+
+    def test_inline_replay_has_no_path_or_temp_file(self):
+        data = DECK.read_bytes().replace(b"\n", b"\r\n")
+        record = case.pack(case.parse(XML), data)
+
+        def capture(tool, args):
+            self.assertEqual(tool, "runProcess")
+            model = args["processJson"]
+            fluid = model["fluid"]
+            self.assertNotIn("e300FilePath", fluid)
+            self.assertEqual(set(fluid["e300"]), {"text", "sha256"})
+            self.assertEqual(fluid["e300"]["text"].encode("utf-8"), data)
+            self.assertEqual(fluid["e300"]["sha256"], record["sha256"])
+            self.assertEqual(model["process"][1]["name"], "HP")
+            return "ok"
+
+        with mock.patch.object(
+            case.tempfile,
+            "TemporaryDirectory",
+            side_effect=AssertionError("inline replay created a temporary directory"),
+        ):
+            self.assertEqual(case.replay(record, capture, inline=True), "ok")
 
     def test_compact_equivalence(self):
         spec = case.parse(b'<simulation temperature="80 C" pressure="50 bara"/>')
@@ -442,6 +466,35 @@ class PortableMixer(unittest.TestCase):
         saved["fluids"]["oil"]["sha256"] = "bad"
         with self.assertRaisesRegex(ValueError, "checksum"):
             case.replay(saved, self.fail)
+
+    def test_inline_named_fluids_without_paths(self):
+        gas = self.gas.read_bytes()
+        oil = self.oil.read_bytes()
+        saved = case.pack(self.spec, gas, {"oil": oil})
+
+        def inspect(tool, args):
+            self.assertEqual(tool, "runProcess")
+            model = args["processJson"]
+            self.assertEqual(list(model["fluids"]), ["oil"])
+            for fluid, raw in (
+                (model["fluid"], gas),
+                (model["fluids"]["oil"], oil),
+            ):
+                self.assertNotIn("e300FilePath", fluid)
+                self.assertEqual(fluid["e300"]["text"].encode("utf-8"), raw)
+                self.assertEqual(
+                    fluid["e300"]["sha256"],
+                    hashlib.sha256(raw).hexdigest(),
+                )
+            self.assertEqual(model["process"][1]["fluidRef"], "oil")
+            return "ok"
+
+        with mock.patch.object(
+            case.tempfile,
+            "TemporaryDirectory",
+            side_effect=AssertionError("inline replay created a temporary directory"),
+        ):
+            self.assertEqual(case.replay(saved, inspect, inline=True), "ok")
 
     def test_duplicate_binding_and_unresolved_revision(self):
         with tempfile.TemporaryDirectory() as tmp:
