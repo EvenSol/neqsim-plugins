@@ -29,6 +29,10 @@ python scripts/local_first.py runFlash --require-mcp < references/methane-water.
 
 The first run downloads and verifies the NeqSim 3.31.0 runner. The bundled client works without the Python MCP SDK and is also used when the host has a different major SDK version preinstalled. Use `python scripts/mcp_stdio.py --batch TOOL` with a JSON array of cases to run a sweep in one Java process. Run `python scripts/mcp_stdio.py --doctor` to inspect Java discovery and runner availability. For offline use, cache the verified runner first and set `NEQSIM_OFFLINE=1`. For multi-call SDK sessions and direct Java calculations through Python, install `mcp==1.29.0` and `neqsim==3.31.0` in a virtual environment.
 
+## Process models
+
+Build a process, change it, sweep an input and save it for a later session by asking in plain language, for example: "Use NeqSim to build a two-stage separation with this feed, then lower the LP pressure to 5 bara and show what changed." The session is temporary, so ask for the process file and keep it in your own storage (Google Drive, project files or a download). See [working with process models](https://github.com/equinor/neqsim-plugins/blob/main/docs/process-models.md) for prompts, saving, resuming and what to check.
+
 ## Engineering use
 
 The session may run in a cloud sandbox. Use only data approved for that environment. The plugin does not automatically forward cases to a hosted server. Save optional engineering history outside the plugin folder. Check convergence, balances, assumptions and model applicability before using results for design. See [the workflow instructions](skills/neqsim/SKILL.md) for study examples and limitations.

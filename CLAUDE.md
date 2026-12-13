@@ -1,0 +1,37 @@
+# Where code and content go
+
+This repository is the NeqSim **plugin for Claude, ChatGPT and Copilot**. It is a thin layer. Most work belongs in NeqSim or in the community agents and skills. Before writing any code, script, workflow or documentation, decide where it belongs using the rule below, and say where you put it and why.
+
+## The rule
+
+| If the change is... | It goes in | Not here |
+| --- | --- | --- |
+| Engineering or physics: models, equipment, solvers, validation checks, process JSON format, MCP tools, report generation, parametric studies, state or model management | **NeqSim** (`equinor/neqsim`) | Do not reimplement it in plugin scripts |
+| A reusable engineering workflow or agent/skill instruction: PVT, process studies, reports, field studies | **NeqSim core agents and skills**, or **NeqSim Community Agents / Community Skills** | The plugin links to them through the pinned catalog. It does not copy them |
+| Specific to the hosts (Claude, ChatGPT, Copilot): plugin manifests and packaging, starting the MCP server in the session, runner pinning, where a process file is kept between sessions (Drive, project files, git), what to do when a host cannot show a page, confidentiality guidance for host storage, listing metadata | **This repository** | |
+
+When in doubt, it belongs upstream. This repository keeps only what would make no sense outside a Claude, ChatGPT or Copilot session.
+
+## Before you write anything
+
+1. **Check what already exists.** List the MCP tools (`python scripts/mcp_stdio.py --list`, `--describe TOOL`), inspect the pinned NeqSim 3.31.0 library, and search the catalog (`python scripts/catalog.py "keywords"`). Prefer an existing tool, agent or skill and test it first.
+2. **Say where it belongs.** State in your reply which row of the table the change falls in and why.
+3. **If it belongs upstream,** describe the change for NeqSim or the community repository (an issue or pull request text). Do not open a pull request or issue unless the user asks. Do not write the same logic here as a permanent substitute.
+4. **If a temporary workaround here is unavoidable,** keep it small, label it in code and docs as temporary with the upstream gap it covers, and say how to remove it once NeqSim has the feature.
+
+## Other rules
+
+- Report what was tested and what was not. Do not describe an untested tool, agent or skill as working.
+- Pin behavior claims to the NeqSim release the plugin targets (currently 3.31.0).
+- Do not create a pull request unless the user explicitly asks.
+- Keep saved process files and reports out of shared or public storage unless the user says it is approved. They contain the full fluid composition.
+- Develop on the branch named in the session instructions and push there only.
+
+## Known upstream gaps (NeqSim 3.31.0)
+
+Cover these with guidance in the skill, not with plugin code, until fixed upstream:
+
+- No check that a valve lowers pressure, so a valve set to raise pressure passes with no warning. This holds for `runProcess` and for the `process-study-report` validation.
+- The Mermaid flowsheet from `generateVisualization` adds a stray empty "Feed" node.
+- A `manageSession` session created from a process definition cannot be modified (`modify` fails with "Unit not found", and `run` empties the session).
+- Component amounts given as percentages give a "sum is 100" warning. The warning is correct (NeqSim normalizes them), so give mole fractions that sum to 1.

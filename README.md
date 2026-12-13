@@ -4,7 +4,7 @@ Run open-source NeqSim thermodynamics and process simulations in the conversatio
 
 The current distribution targets [NeqSim 3.31.0](https://github.com/equinor/neqsim/releases/tag/v3.31.0) and includes the refreshed public community agent and skill catalog. The session and full-pack plugin versions are advanced together so clients can detect upgrades.
 
-See the [local execution guide](docs/local-session.md) for Claude and ChatGPT, workflow planning, the two-well field simulation, report generation and the separate opt-in HTTP test.
+See [working with process models](docs/process-models.md) for building, changing and resuming a process model across sessions and for NeqSim reports. See the [local execution guide](docs/local-session.md) for Claude and ChatGPT, workflow planning, the two-well field simulation, report generation and the separate opt-in HTTP test.
 
 ## Use the session plugin
 
