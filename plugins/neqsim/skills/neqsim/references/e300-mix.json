@@ -1,0 +1,31 @@
+{
+  "temperature": "80 C",
+  "pressure": "50 bara",
+  "process": [
+    {
+      "type": "Stream",
+      "name": "north",
+      "flowRate": "6000 kg/hr"
+    },
+    {
+      "type": "Stream",
+      "name": "south",
+      "fluidRef": "oil",
+      "temperature": "40 C",
+      "flowRate": "4000 kg/hr"
+    },
+    {
+      "type": "Mixer",
+      "name": "mix",
+      "inlets": [
+        "north",
+        "south"
+      ]
+    },
+    {
+      "type": "Separator",
+      "name": "HP",
+      "inlet": "mix.out"
+    }
+  ]
+}

@@ -30,6 +30,140 @@ of argument objects. One Java process serves the whole array.
 When the model or output is unsupported, construct the exact case locally
 through the full API. Respect denials and engineering error responses.
 
+## Transfer an E300 process
+
+Use the [paired JSON](../plugins/neqsim/skills/neqsim/references/e300-train.json)
+and [XML](../plugins/neqsim/skills/neqsim/references/e300-train.xml) inputs with the
+[synthetic SRK deck](../plugins/neqsim/skills/neqsim/references/e300-train.e300).
+The component properties come from equinor/neqsim#5532. The methane, propane,
+PS1 and PS2 mole fractions are 0.70, 0.10, 0.15 and 0.05.
+Run from the extracted skill directory in an approved environment.
+
+```sh
+python scripts/e300_case.py save references/e300-train.json references/e300-train.e300 train.case.json
+python scripts/e300_case.py run train.case.json
+```
+
+Transfer only `train.case.json` to a fresh session with the same release. It contains
+the entire fluid definition. Run the second command again or use
+[export and revise](../plugins/neqsim/skills/neqsim/SKILL.md#reuse-a-standalone-e300-fluid-in-another-session)
+to change equipment conditions without the source deck. Use plain UTF-8 XML without
+declarations, nested properties or directives. JSON uses a process array and a type
+field for each element. Unknown fields, ambiguous connections and incompatible units
+fail before launching Java. Existing compact feeds and single separators remain valid.
+A saved connected case requires a plugin with connected equipment support.
+
+At 80 °C and 50 bara with 10,000 kg/h feed, the 3.31.0 reference gives
+259.3764 kg/h of LP gas at 10 bara after heating to 370 K.
+The regression compares material and energy flows across both separators, the
+valve and heater, ending before recompression. Raising isentropic efficiency from
+0.75 to 0.81 should reduce compressor power. These checks test replay consistency
+and conservation. They do not independently validate the fluid properties.
+The packaged test also constructs the train with Java ProcessSystem via the
+pinned NeqSim wheel at 10 and 12 bara LP pressure. From the checkout, set
+NEQSIM_CASE_NATIVE=1 and NEQSIM_CASE_SCRIPTS to the absolute path of the
+extracted skill scripts, then run `python tests/test_e300_case.py`.
+Gas rate and compressor power use absolute tolerances of 0.00001 kg/h and
+0.00001 kW, respectively. Heater and cooler duties use 0.1 W.
+
+### Combine two feeds without changing characterization
+
+The [JSON](../plugins/neqsim/skills/neqsim/references/e300-mix.json) and
+[XML](../plugins/neqsim/skills/neqsim/references/e300-mix.xml) examples use
+the previous synthetic SRK deck for the north stream and the original
+[synthetic composition from #5532](../plugins/neqsim/skills/neqsim/references/e300-mix.e300)
+for the south stream. Both are at 50 bara. The south stream overrides the
+80 °C default with 40 °C. The mixer feeds an equilibrium separator.
+
+```sh
+python scripts/e300_case.py save references/e300-mix.json references/e300-train.e300 blend.case.json --bind oil=references/e300-mix.e300
+python scripts/e300_case.py run blend.case.json
+python scripts/e300_case.py export blend.case.json edit.xml --format xml
+# In edit.xml change the south flowRate to 2000 kg/hr and keep fluidRef="oil".
+python scripts/e300_case.py revise blend.case.json edit.xml reduced.case.json
+python scripts/e300_case.py run reduced.case.json
+```
+
+| North kg/h | South kg/h | Mixer outlet °C | Separator gas kg/h |
+|---:|---:|---:|---:|
+| 6000 | 4000 | 66.535 | 1326.373 |
+| 6000 | 2000 | 71.751 | 1401.908 |
+
+The test checks the native Java mixer temperature, gas rate, total mass, four
+component balances and adiabatic energy balance. It deletes the supplied deck
+copies before replay. Values above are regression references for 3.31.0.
+
+Use a unique lowercase alias starting with a letter and up to 47 additional
+letters, digits, underscores or hyphens. Omit fluidRef for the default deck.
+A named deck must be used, and each reference must resolve. Several streams
+may reuse a deck. Connect each outlet only once. Use a JSON array for mixer
+inlets or a comma-separated XML attribute. Order equipment after its inputs.
+
+The v2 file embeds each named deck and its SHA-256 alongside the default
+deck. The v1 single-deck format remains readable. Revisions retain the deck
+set. Export excludes deck data. Keep the whole case within 2 MiB. Use plain
+standalone ASCII decks with one NCOMPS and one ZI block. Supply a mole
+fraction per component summing to one within 1e-8. Decks must match outside
+the ZI values after normalizing CRLF to LF for comparison only. Even spacing
+differences elsewhere are rejected. This conservative check prevents implicit
+pseudo-component or EOS changes. Recycles, cross-EOS mapping and solver
+restart remain outside this local workflow.
+
+### Exchange a native runProcess definition
+
+The [native two-feed example](../plugins/neqsim/skills/neqsim/references/e300-native.json)
+describes the same mixer as the compact examples above. Start in the extracted
+skill directory with an approved local workspace.
+
+```sh
+python scripts/e300_case.py save references/e300-native.json references/e300-train.e300 plant.case.json --bind oil=references/e300-mix.e300
+python scripts/e300_case.py unpack plant.case.json plant
+```
+
+The new directory contains process.json, default.e300 and fluid-oil.e300.
+Keep them together and run the following Java code from that directory with
+NeqSim 3.31.0 on the classpath. The JVM resolves relative deck paths from
+its working directory. Use the self-contained case for transfer to a plugin.
+
+```java
+String json = java.nio.file.Files.readString(java.nio.file.Paths.get("process.json"));
+var result = neqsim.process.processmodel.ProcessSystem.fromJsonAndRun(json);
+if (!result.isSuccess()) {
+  throw new IllegalStateException(result.getErrors().toString());
+}
+var process = result.getProcessSystem();
+```
+
+From the skill directory, use these independent commands for different purposes.
+
+```sh
+# Export only operating data and topology.
+python scripts/e300_case.py export plant.case.json editable.xml --format xml
+# After editing process.json, reuse the original verified fluid data.
+python scripts/e300_case.py revise plant.case.json plant/process.json revised.case.json
+# After editing deck files, explicitly supply the new fluid data.
+python scripts/e300_case.py save plant/process.json plant/default.e300 replacement.case.json --bind oil=plant/fluid-oil.e300
+```
+
+| Native field | Required representation |
+|---|---|
+| fluid and each named fluids entry | e300FilePath, numeric temperature in K and pressure in bara |
+| e300FilePath | A distinct basename matching a supplied deck. Use ASCII letters, digits, underscores, dots and hyphens, starting with a letter, digit or underscore |
+| process | Ordered array of the seven supported unit types, with the same inlet and fluidRef rules as compact cases |
+| properties | Numeric pairs with K, bara or kg/hr and a scalar fractional isentropicEfficiency where applicable |
+| Feed-only calculation | A single Stream named feed without properties |
+
+Named fluid defaults must match the primary fluid. Set feed-specific conditions on
+the stream. Save compares the reconstructed native definition with the input before
+writing. Extra fields, unrepresented controls, unsupported unit conversions and
+EOS overrides are rejected. The importer does not resolve model-supplied paths.
+Unpack requires a new directory and writes the verified deck bytes with generated
+names. This operation includes private data, unlike a specification-only export.
+
+The [native tests](../tests/test_e300_native.py) move both example projects,
+run ProcessSystem and ProcessRunner, then check the repacked reports. Packaged CI
+also removes the unpacked project before replaying through the STDIO server.
+
 ## Study handoff
 
 The planner selects roles from a supported vocabulary, resolves pinned

@@ -1,0 +1,54 @@
+{
+  "fluid": {
+    "e300FilePath": "e300-train.e300",
+    "temperature": 353.15,
+    "pressure": 50.0
+  },
+  "process": [
+    {
+      "type": "Stream",
+      "name": "north",
+      "properties": {
+        "flowRate": [
+          6000.0,
+          "kg/hr"
+        ]
+      }
+    },
+    {
+      "type": "Stream",
+      "name": "south",
+      "fluidRef": "oil",
+      "properties": {
+        "flowRate": [
+          4000.0,
+          "kg/hr"
+        ],
+        "temperature": [
+          313.15,
+          "K"
+        ]
+      }
+    },
+    {
+      "type": "Mixer",
+      "name": "mix",
+      "inlets": [
+        "north",
+        "south"
+      ]
+    },
+    {
+      "type": "Separator",
+      "name": "HP",
+      "inlet": "mix.out"
+    }
+  ],
+  "fluids": {
+    "oil": {
+      "e300FilePath": "e300-mix.e300",
+      "temperature": 353.15,
+      "pressure": 50.0
+    }
+  }
+}
