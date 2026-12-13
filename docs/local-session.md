@@ -66,8 +66,48 @@ extracted skill scripts, then run `python tests/test_e300_case.py`.
 Gas rate and compressor power use absolute tolerances of 0.00001 kg/h and
 0.00001 kW, respectively. Heater and cooler duties use 0.1 W.
 
-This interface handles one deck and an ordered tree. It does not save solver
-state, resolve recycles or handle multiple fluids.
+### Combine two feeds without changing characterization
+
+The [JSON](../plugins/neqsim/skills/neqsim/references/e300-mix.json) and
+[XML](../plugins/neqsim/skills/neqsim/references/e300-mix.xml) examples use
+the previous synthetic SRK deck for the north stream and the original
+[synthetic composition from #5532](../plugins/neqsim/skills/neqsim/references/e300-mix.e300)
+for the south stream. Both are at 50 bara. The south stream overrides the
+80 °C default with 40 °C. The mixer feeds an equilibrium separator.
+
+```sh
+python scripts/e300_case.py save references/e300-mix.json references/e300-train.e300 blend.case.json --bind oil=references/e300-mix.e300
+python scripts/e300_case.py run blend.case.json
+python scripts/e300_case.py export blend.case.json edit.xml --format xml
+# In edit.xml change the south flowRate to 2000 kg/hr and keep fluidRef="oil".
+python scripts/e300_case.py revise blend.case.json edit.xml reduced.case.json
+python scripts/e300_case.py run reduced.case.json
+```
+
+| North kg/h | South kg/h | Mixer outlet °C | Separator gas kg/h |
+|---:|---:|---:|---:|
+| 6000 | 4000 | 66.535 | 1326.373 |
+| 6000 | 2000 | 71.751 | 1401.908 |
+
+The test checks the native Java mixer temperature, gas rate, total mass, four
+component balances and adiabatic energy balance. It deletes the supplied deck
+copies before replay. Values above are regression references for 3.31.0.
+
+Use a unique lowercase alias starting with a letter and up to 47 additional
+letters, digits, underscores or hyphens. Omit fluidRef for the default deck.
+A named deck must be used, and each reference must resolve. Several streams
+may reuse a deck. Connect each outlet only once. Use a JSON array for mixer
+inlets or a comma-separated XML attribute. Order equipment after its inputs.
+
+The v2 file embeds each named deck and its SHA-256 alongside the default
+deck. The v1 single-deck format remains readable. Revisions retain the deck
+set. Export excludes deck data. Keep the whole case within 2 MiB. Use plain
+standalone ASCII decks with one NCOMPS and one ZI block. Supply a mole
+fraction per component summing to one within 1e-8. Decks must match outside
+the ZI values after normalizing CRLF to LF for comparison only. Even spacing
+differences elsewhere are rejected. This conservative check prevents implicit
+pseudo-component or EOS changes. Recycles, cross-EOS mapping and solver
+restart remain outside this local workflow.
 
 ## Study handoff
 

@@ -261,16 +261,7 @@ class PortableTrain(unittest.TestCase):
     )
     def test_native_process_system(self):
         """Build the same train via Java objects without the plugin's model compiler."""
-        from importlib.metadata import distribution
-
-        import jpype
-
-        wheel = distribution("neqsim")
-        self.assertEqual(wheel.version, case.RELEASE)
-        jar = wheel.locate_file(f"neqsim/lib/neqsim-{case.RELEASE}.jar")
-        self.assertTrue(jar.is_file())
-        jpype.startJVM(classpath=[str(jar)])
-        sim = jpype.JPackage("neqsim")
+        sim = native_engine(self)
         equipment = sim.process.equipment
         deck = self.example.with_suffix(".e300")
         cmd = [sys.executable, "-PS", self.scripts / "e300_case.py"]
@@ -395,6 +386,214 @@ class PortableTrain(unittest.TestCase):
             float(duty["value"]),
             delta=0.1,
         )
+
+
+def native_engine(test):
+    from importlib.metadata import distribution
+
+    import jpype
+
+    wheel = distribution("neqsim")
+    test.assertEqual(wheel.version, case.RELEASE)
+    jar = wheel.locate_file(f"neqsim/lib/neqsim-{case.RELEASE}.jar")
+    test.assertTrue(jar.is_file())
+    if not jpype.isJVMStarted():
+        jpype.startJVM(classpath=[str(jar)])
+    return jpype.JPackage("neqsim")
+
+
+class PortableMixer(unittest.TestCase):
+    def setUp(self):
+        scripts = Path(os.environ.get("NEQSIM_CASE_SCRIPTS", SCRIPTS)).resolve()
+        self.cli = [sys.executable, "-PS", scripts / "e300_case.py"]
+        refs = scripts.parent / "references"
+        self.xml = refs / "e300-mix.xml"
+        self.spec = case.parse(self.xml.read_bytes())
+        self.gas = refs / "e300-train.e300"
+        self.oil = refs / "e300-mix.e300"
+
+    def test_alias_reuse_and_cleanup(self):
+        self.assertEqual(
+            self.spec, case.parse(self.xml.with_suffix(".json").read_bytes())
+        )
+        self.assertEqual(self.spec, case.parse(case.export_spec(self.spec, "xml")))
+        self.spec["process"].insert(2, dict(self.spec["process"][1], name="east"))
+        self.spec["process"][3]["inlets"].append("east")
+        oil = self.oil.read_bytes().replace(b"\n", b"\r\n")
+        saved = case.pack(self.spec, self.gas.read_bytes(), {"oil": oil})
+        paths = []
+
+        def inspect(tool, args):
+            self.assertEqual(tool, "runProcess")
+            model = args["processJson"]
+            self.assertEqual(list(model["fluids"]), ["oil"])
+            paths.extend(
+                Path(f["e300FilePath"])
+                for f in (model["fluid"], model["fluids"]["oil"])
+            )
+            self.assertEqual(paths[1].read_bytes(), oil)
+            self.assertEqual(paths[0].read_bytes(), self.gas.read_bytes())
+            for stream in model["process"][1:3]:
+                self.assertEqual(stream["fluidRef"], "oil")
+            self.assertEqual(model["process"][3]["inlets"], ["north", "south", "east"])
+
+        case.replay(saved, inspect)
+        self.assertFalse(any(p.exists() for p in paths))
+        saved["fluids"]["oil"]["sha256"] = "bad"
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            case.replay(saved, self.fail)
+
+    def test_duplicate_binding_and_unresolved_revision(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bind = ["--bind", f"oil={self.oil}"]
+            save = [*self.cli, "save", self.xml, self.gas, "saved", *bind]
+            duplicate = subprocess.run(
+                save + bind, cwd=tmp, check=False, capture_output=True
+            )
+            self.assertNotEqual(duplicate.returncode, 0)
+            self.assertIn(b"unique", duplicate.stderr)
+            self.assertFalse((Path(tmp) / "saved").exists())
+            subprocess.check_call(save, cwd=tmp)
+            saved = (Path(tmp) / "saved").read_bytes()
+            self.spec["process"][1]["fluidRef"] = "unbound"
+            (Path(tmp) / "edit").write_text(json.dumps(self.spec))
+            failure = subprocess.run(
+                [*self.cli, "revise", "saved", "edit", "variant"],
+                cwd=tmp,
+                check=False,
+                capture_output=True,
+            )
+            self.assertNotEqual(failure.returncode, 0)
+            self.assertIn(b"unbound", failure.stderr)
+            self.assertFalse((Path(tmp) / "variant").exists())
+            self.assertEqual((Path(tmp) / "saved").read_bytes(), saved)
+
+    def test_incompatible_fluids_and_invalid_connections(self):
+        gas, oil = self.gas.read_bytes(), self.oil.read_bytes()
+        for old, new in (
+            (b"SRK", b"PR"),
+            (b"350.000", b"355.000"),
+            (b"0.000000", b"0.000001"),
+            (b"0.0100", b"0.0110"),
+            (b"0.0100", b"nan"),
+            (b"0.0100", b"0.0_100"),
+            (b"PS1", b"PS3"),
+            (b"BIC\n  0.0000", b"BIC\n  0.0100"),
+        ):
+            with self.subTest(old=old):
+                self.assertIn(old, oil)
+                with self.assertRaises(ValueError):
+                    case.pack(self.spec, gas, {"oil": oil.replace(old, new, 1)})
+        for bindings in ({}, {"extra": oil}, {"oil": oil, "other": gas}):
+            with self.assertRaises(ValueError):
+                case.pack(self.spec, gas, bindings)
+        for inputs in (["north"], ["north", "north"], ["north", "missing"], "a,b"):
+            spec = case.parse(self.xml.read_bytes())
+            spec["process"][2]["inlets"] = inputs
+            with self.assertRaisesRegex(ValueError, "process"):
+                case.pack(spec, gas, {"oil": oil})
+        self.spec["process"][1]["fluidRef"] = "../path"
+        with self.assertRaisesRegex(ValueError, "alias"):
+            case.pack(self.spec, gas, {"../path": oil})
+
+    @unittest.skipUnless(
+        os.environ.get("NEQSIM_CASE_NATIVE"), "requires the NeqSim wheel"
+    )
+    def test_native_mixed_feeds(self):
+        sim = native_engine(self)
+        eq = sim.process.equipment
+
+        def stream(name, deck, temp, flow):
+            fluid = sim.thermo.util.readwrite.EclipseFluidReadWrite.read(str(deck))
+            fluid.setTemperature(temp, "K")
+            fluid.setPressure(50.0, "bara")
+            feed = eq.stream.Stream(name, fluid)
+            feed.setFlowRate(flow, "kg/hr")
+            return feed
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def cli(*args):
+                return subprocess.check_output(self.cli + list(args), cwd=root)
+
+            (root / "gas").write_bytes(self.gas.read_bytes())
+            (root / "oil").write_bytes(self.oil.read_bytes())
+            cli("save", self.xml, "gas", "base", "--bind", "oil=oil")
+            (root / "gas").unlink()
+            (root / "oil").unlink()
+            cli("export", "base", "edit")
+            edited = json.loads((root / "edit").read_bytes())
+            self.assertEqual(edited, self.spec)
+            edited["process"][1]["flowRate"] = "2000 kg/hr"
+            (root / "variant").write_text(json.dumps(edited))
+            cli("revise", "base", "variant", "low")
+            for project, rate in (("base", 4000.0), ("low", 2000.0)):
+                with self.subTest(project=project):
+                    north = stream("north", self.gas, 353.15, 6000.0)
+                    south = stream("south", self.oil, 313.15, rate)
+                    mixer = eq.mixer.Mixer("mix")
+                    mixer.addStream(north)
+                    mixer.addStream(south)
+                    sep = eq.separator.Separator("HP", mixer.getOutletStream())
+                    train = sim.process.processmodel.ProcessSystem()
+                    for unit in (north, south, mixer, sep):
+                        train.add(unit)
+                    train.run()
+                    result = json.loads(
+                        json.loads(cli("run", project))["content"][0]["text"]
+                    )
+                    self.assertEqual(result["status"], "success")
+                    self.assertTrue(result["provenance"]["converged"])
+                    self.assertFalse(result.get("warnings"))
+                    report = result["report"]
+                    self.assertEqual(
+                        report["massBalanceEvidence"]["failedUnitCount"], 0
+                    )
+                    temp = float(report["mix"]["data"]["outlet temperature"]["value"])
+                    self.assertAlmostEqual(
+                        temp, mixer.getOutletStream().getTemperature("C"), delta=1e-6
+                    )
+                    self.assertTrue(40 < temp < 80)
+                    self.check_balance(report, rate, sep)
+
+    def check_balance(self, report, rate, sep):
+        def value(s, key, unit):
+            item = s["conditions"]["overall"][key]
+            self.assertEqual(item["unit"], unit)
+            return float(item["value"])
+
+        def mass(s):
+            return value(s, "mass flow", "kg/hr")
+
+        def fraction(s, name):
+            return float(s["composition"]["overall"][name]["value"])
+
+        def energy(s):
+            return mass(s) * value(s, "enthalpy", "J/kg") / 3600
+
+        feeds = [report["north"], report["south"]]
+        products = [report["HP"]["gas"], report["HP"]["liquid"]]
+        self.assertAlmostEqual(fraction(feeds[0], "methane"), 0.70)
+        self.assertAlmostEqual(fraction(feeds[1], "methane"), 0.01)
+        self.assertAlmostEqual(mass(feeds[1]), rate)
+        self.assertAlmostEqual(
+            mass(products[0]), sep.getGasOutStream().getFlowRate("kg/hr"), delta=1e-5
+        )
+        self.assertAlmostEqual(sum(map(mass, products)), 6000 + rate, delta=1e-5)
+        self.assertAlmostEqual(
+            sum(map(energy, feeds)), sum(map(energy, products)), delta=0.1
+        )
+        for name in ("methane", "propane", "PS1", "PS2"):
+
+            def component(streams, component_name):
+                return sum(
+                    fraction(s, component_name) * value(s, "molar flow", "mole/hr")
+                    for s in streams
+                )
+
+            total = component(feeds, name)
+            self.assertAlmostEqual(total, component(products, name), delta=total * 1e-7)
 
 
 if __name__ == "__main__":

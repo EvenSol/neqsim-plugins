@@ -50,7 +50,10 @@ def parse(data):
             or "type" in unit.attrib
         ):
             raise ValueError(f"Expected an empty equipment element at {unit.tag}")
-        spec.setdefault("process", []).append({"type": unit.tag, **unit.attrib})
+        item = {"type": unit.tag, **unit.attrib}
+        if unit.tag == "Mixer" and "inlets" in item:
+            item["inlets"] = [name.strip() for name in item["inlets"].split(",")]
+        spec.setdefault("process", []).append(item)
     return spec
 
 
@@ -67,9 +70,10 @@ def quantity(value, units):
 
 
 # Restrict requests to known, typed process properties. In particular, a saved
-# case must never choose a host file, change EOS, or inject a second fluid.
+# case must never choose a host file, change EOS, or bind an external file.
 FIELDS = {
     "Stream": {"flowRate"},
+    "Mixer": {"inlets"},
     "Separator": {"inlet"},
     "ThrottlingValve": {"inlet", "outletPressure"},
     "Heater": {"inlet", "outletTemperature"},
@@ -79,7 +83,7 @@ FIELDS = {
 
 
 def process_units(items):
-    """Compile a single-feed tree in order and consume each material port once."""
+    """Compile a feed network in order and consume each material port once."""
     if not isinstance(items, list) or not items:
         raise ValueError("process must be a nonempty equipment list")
     names, available = set(), set()
@@ -95,9 +99,11 @@ def process_units(items):
         kind = item["type"]
         if kind not in FIELDS:
             raise ValueError(f"{label} unsupported equipment {kind}")
-        if (i == 0) != (kind == "Stream"):
-            raise ValueError(f"{label} requires one Stream at the start only")
+        if i == 0 and kind != "Stream":
+            raise ValueError(f"{label} must be a Stream")
         expected = FIELDS[kind] | {"type", "name"}
+        if kind == "Stream":
+            expected |= item.keys() & {"fluidRef", "temperature", "pressure"}
         if set(item) != expected:
             raise ValueError(
                 f"{label} missing {sorted(expected - item.keys())}, unexpected {sorted(item.keys() - expected)}"
@@ -113,27 +119,37 @@ def process_units(items):
             raise ValueError(f"{label} duplicate or reserved name {name}")
         names.add(name.casefold())
         unit = {"type": kind, "name": name}
-        if i:
-            inlet = item["inlet"]
-            if not isinstance(inlet, str) or inlet not in available:
-                raise ValueError(
-                    f"{label} unavailable or already connected inlet {inlet!r}"
-                )
-            available.remove(inlet)
-            unit["inlet"] = inlet
+        if kind == "Stream":
+            if "fluidRef" in item:
+                validate_alias(item["fluidRef"])
+                unit["fluidRef"] = item["fluidRef"]
+        else:
+            inlets = item["inlets"] if kind == "Mixer" else [item["inlet"]]
+            if kind == "Mixer" and (not isinstance(inlets, list) or len(inlets) < 2):
+                raise ValueError(f"{label}.inlets requires at least two material ports")
+            for inlet in inlets:
+                if not isinstance(inlet, str) or inlet not in available:
+                    raise ValueError(
+                        f"{label} unavailable or already connected inlet {inlet!r}"
+                    )
+                available.remove(inlet)
+            if kind == "Mixer":
+                unit["inlets"] = list(inlets)
+            else:
+                unit["inlet"] = inlets[0]
         if kind == "Separator":
             available.update((name + ".gas", name + ".liquid"))
         else:
-            available.add(name if not i else name + ".out")
+            available.add(name if kind == "Stream" else name + ".out")
         props = {}
-        for key in sorted(FIELDS[kind] - {"inlet"}):
+        for key in sorted(expected - {"type", "name", "inlet", "inlets", "fluidRef"}):
             value = item[key]
             try:
                 if key == "flowRate":
                     props[key] = [quantity(value, {"kg/h": 0, "kg/hr": 0}), "kg/hr"]
-                elif key == "outletPressure":
+                elif key in ("pressure", "outletPressure"):
                     props[key] = [quantity(value, {"bara": 0}), "bara"]
-                elif key == "outletTemperature":
+                elif key in ("temperature", "outletTemperature"):
                     props[key] = [
                         quantity(value, {"C": 273.15, "°C": 273.15, "K": 0}),
                         "K",
@@ -150,7 +166,18 @@ def process_units(items):
     return units
 
 
-def definition(case, path):
+def validate_alias(alias):
+    if (
+        not isinstance(alias, str)
+        or not re.fullmatch(r"[a-z][a-z0-9_-]{0,47}", alias)
+        or alias == "default"
+    ):
+        raise ValueError(
+            "Use a lowercase fluid alias starting with a letter, except default"
+        )
+
+
+def definition(case, path, bindings=None):
     if not isinstance(case, dict) or set(case) not in (
         {"temperature", "pressure"},
         {"temperature", "pressure", "process"},
@@ -167,7 +194,24 @@ def definition(case, path):
         "pressure": quantity(case["pressure"], {"bara": 0}),
     }
     if "process" in case:
-        return {"fluid": fluid, "process": process_units(case["process"])}
+        units = process_units(case["process"])
+        model = {"fluid": fluid, "process": units}
+        refs = {unit["fluidRef"] for unit in units if "fluidRef" in unit}
+        if bindings is not None:
+            if refs != set(bindings):
+                raise ValueError(
+                    f"Unbound fluids {sorted(refs - set(bindings))}, unused bindings {sorted(set(bindings) - refs)}"
+                )
+            if bindings:
+                model["fluids"] = {
+                    alias: {**fluid, "e300FilePath": str(source)}
+                    for alias, source in bindings.items()
+                }
+        elif refs:
+            raise ValueError("Provide explicit bindings for named E300 fluids")
+        return model
+    if bindings:
+        raise ValueError("Unused bindings on compact feed")
     feed = {"type": "Stream", "name": "feed"}
     units = [feed]
     if "flowRate" in case:
@@ -184,8 +228,7 @@ def definition(case, path):
     return {"fluid": fluid, "process": units}
 
 
-def pack(case, data):
-    definition(case, "fluid.e300")
+def deck_text(data):
     text = data.decode("ascii")
     if (
         not text.strip()
@@ -193,7 +236,40 @@ def pack(case, data):
         or re.search(r"\bINCLUDE\b", text, re.IGNORECASE)
     ):
         raise ValueError("Supply a nonempty standalone ASCII E300 deck without INCLUDE")
-    return {
+    return text
+
+
+def common_basis(text):
+    """Permit only ZI to differ. Never remap pseudo-components by name."""
+    normalized = text.replace("\r\n", "\n")
+    counts = re.findall(r"(?m)^[ \t]*NCOMPS[ \t]*\n\s*(\d+)\s*/", normalized)
+    sections = list(re.finditer(r"(?m)^[ \t]*ZI[ \t]*\n([^/]*)/", normalized))
+    if len(counts) != 1 or len(sections) != 1:
+        raise ValueError("Named fluids require one NCOMPS and a plain ZI block")
+    section = sections[0]
+    tokens = section[1].split()
+    if any(
+        not re.fullmatch(
+            r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", token
+        )
+        for token in tokens
+    ):
+        raise ValueError("Use explicit decimal mole fractions in ZI")
+    values = [float(x) for x in tokens]
+    if (
+        len(values) != int(counts[0])
+        or not all(math.isfinite(v) and 0 <= v <= 1 for v in values)
+        or abs(math.fsum(values) - 1) > 1e-8
+    ):
+        raise ValueError("ZI must give one mole fraction per component summing to one")
+    return normalized[: section.start(1)], normalized[section.end(1) :]
+
+
+def pack(case, data, bindings=None):
+    bindings = bindings or {}
+    definition(case, "fluid.e300", bindings)
+    text = deck_text(data)
+    record = {
         "format": "neqsim.e300-case/1",
         "release": RELEASE,
         "case": case,
@@ -201,8 +277,24 @@ def pack(case, data):
         "e300": text,
     }
 
+    if bindings:
+        basis = common_basis(text)
+        record["format"] = "neqsim.e300-case/2"
+        record["fluids"] = {}
+        for alias, raw in bindings.items():
+            other = deck_text(raw)
+            if common_basis(other) != basis:
+                raise ValueError(
+                    f"Fluid {alias} differs outside ZI. Use a common E300 characterization"
+                )
+            record["fluids"][alias] = {
+                "sha256": hashlib.sha256(raw).hexdigest(),
+                "e300": other,
+            }
+    return record
 
-def verified_deck(record):
+
+def verified_assets(record):
     if (
         not isinstance(record, dict)
         or not isinstance(record.get("e300"), str)
@@ -210,17 +302,30 @@ def verified_deck(record):
     ):
         raise ValueError("Missing embedded E300 text")
     data = record["e300"].encode("ascii")
-    if pack(record.get("case"), data) != record:
+    entries = record.get("fluids", {})
+    if not isinstance(entries, dict) or any(
+        not isinstance(v, dict) or not isinstance(v.get("e300"), str)
+        for v in entries.values()
+    ):
+        raise ValueError("Invalid named E300 asset")
+    bindings = {k: v["e300"].encode("ascii") for k, v in entries.items()}
+    if pack(record.get("case"), data, bindings) != record:
         raise ValueError("Check case format, plugin release, fields and E300 checksum")
-    return data
+    return data, bindings
 
 
 def replay(record, call):
-    data = verified_deck(record)
+    data, bindings = verified_assets(record)
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp).resolve() / "fluid.e300"
         path.write_bytes(data)
-        return call("runProcess", {"processJson": definition(record["case"], path)})
+        paths = {}
+        for i, (alias, raw) in enumerate(bindings.items()):
+            paths[alias] = path.with_name(f"fluid-{i}.e300")
+            paths[alias].write_bytes(raw)
+        return call(
+            "runProcess", {"processJson": definition(record["case"], path, paths)}
+        )
 
 
 def export_spec(spec, kind):
@@ -230,11 +335,20 @@ def export_spec(spec, kind):
     root = ET.Element("simulation", {k: v for k, v in spec.items() if k != "process"})
     for item in spec.get("process", []):
         ET.SubElement(
-            root, item["type"], {k: str(v) for k, v in item.items() if k != "type"}
+            root,
+            item["type"],
+            {
+                k: ",".join(v) if k == "inlets" else str(v)
+                for k, v in item.items()
+                if k != "type"
+            },
         )
     ET.indent(root)
     encoded = ET.tostring(root, encoding="utf-8") + b"\n"
-    if definition(parse(encoded), "deck") != definition(spec, "deck"):
+    refs = {
+        u["fluidRef"]: u["fluidRef"] for u in spec.get("process", []) if "fluidRef" in u
+    }
+    if definition(parse(encoded), "deck", refs) != definition(spec, "deck", refs):
         raise ValueError("XML cannot preserve this case")
     return encoded
 
@@ -253,6 +367,7 @@ def main():
     save.add_argument("spec", type=Path)
     save.add_argument("fluid", type=Path)
     save.add_argument("output", type=Path)
+    save.add_argument("--bind", action="append", default=[], metavar="ALIAS=DECK")
     commands.add_parser("run").add_argument("project", type=Path)
     export = commands.add_parser("export", help="write just the editable specification")
     export.add_argument("project", type=Path)
@@ -266,12 +381,27 @@ def main():
     if args.action != "save":
         record = load_record(read(args.project).decode("utf-8"))
     if args.action == "export":
-        verified_deck(record)
+        verified_assets(record)
         write_new(args.output, export_spec(record["case"], args.format))
         return 0
     if args.action in ("save", "revise"):
-        data = read(args.fluid) if args.action == "save" else verified_deck(record)
-        saved = pack(parse(read(args.spec)), data)
+        if args.action == "save":
+            data, bindings = read(args.fluid), {}
+            size = len(data)
+            for pair in args.bind:
+                alias, _, source = pair.partition("=")
+                validate_alias(alias)
+                if not source or alias in bindings:
+                    raise ValueError(
+                        "Use a unique --bind alias=deck for each named fluid"
+                    )
+                bindings[alias] = read(Path(source))
+                size += len(bindings[alias])
+                if size > LIMIT:
+                    raise ValueError("E300 assets exceed 2 MiB")
+        else:
+            data, bindings = verified_assets(record)
+        saved = pack(parse(read(args.spec)), data, bindings)
         write_new(args.output, json.dumps(saved, indent=2).encode() + b"\n")
         return 0
 

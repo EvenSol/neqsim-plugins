@@ -77,11 +77,11 @@ For connected equipment start with `references/e300-train.xml` or the equivalent
 `references/e300-train.json`. Both use the synthetic `references/e300-train.e300`.
 The example expands the feed into HP separation, pressure reduction, heating,
 LP separation, recompression and cooling. The temperature and pressure at the
-root apply to the feed. Use one Stream first, then name each inlet in order.
+root set feed defaults. Start with a Stream and list equipment after its inlets.
 Use the stream name, `separator.gas`, `separator.liquid` or `unit.out` exactly once
 per consumed outlet. Use absolute bara, kg/hr or kg/h, K or C and a compressor
-isentropic efficiency fraction in (0, 1]. The example shows all six supported
-types and their required fields. Use the native process tool for other topologies.
+isentropic efficiency fraction in (0, 1]. The example shows six types. The mixer example below adds a seventh.
+Use the native process tool for other topologies.
 
 ```sh
 python scripts/e300_case.py save references/e300-train.xml references/e300-train.e300 train.case.json
@@ -96,8 +96,25 @@ Export writes only the specification. It can still contain sensitive process dat
 Revise takes a complete replacement specification and retains the verified E300 bytes.
 No session ID or original deck path is needed.
 
-The saved JSON contains the **full reservoir fluid**. Keep it in approved project storage.
-Transfer only that file to a compatible session with the same release, then run the second command there.
+For multiple feeds, add Stream entries with their own flow rates. Each can override
+temperature and pressure. A Stream without `fluidRef` uses the positional deck.
+Supply each additional deck once with `--bind alias=path`. Reuse the same alias
+on several feeds. The Mixer takes a JSON array of inlet names, or a comma-separated
+`inlets` attribute in XML. See `references/e300-mix.json` and `references/e300-mix.xml`.
+
+```sh
+python scripts/e300_case.py save references/e300-mix.xml references/e300-train.e300 blend.case.json --bind oil=references/e300-mix.e300
+python scripts/e300_case.py run blend.case.json
+```
+
+Use named decks only for the same characterization with different ZI mole fractions.
+Provide one plain NCOMPS and one plain ZI block per deck. Everything outside the
+ZI values must match, including component order and model parameters, except for
+CRLF versus LF. To mix incompatible characterizations, stop and resolve the fluid
+mapping explicitly. Never discard a fluid reference or substitute a default EOS.
+
+The saved JSON contains **all reservoir fluid data**. Keep it in approved project storage.
+Transfer only that file to a compatible session with the same release, then use the run command there.
 The file stores the case definition without solved state or results. To change conditions, edit the case
 fields in a copy. The synthetic regression deck comes from equinor/neqsim#5532.
 
