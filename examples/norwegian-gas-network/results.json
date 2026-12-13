@@ -1,0 +1,294 @@
+{
+ "neqsim": "3.31.0",
+ "tool": "runPipeline",
+ "composition": {
+  "methane": 0.905,
+  "ethane": 0.055,
+  "propane": 0.015,
+  "i-butane": 0.002,
+  "n-butane": 0.003,
+  "n-pentane": 0.0005,
+  "nitrogen": 0.0045,
+  "CO2": 0.015
+ },
+ "T_in_C": 8.0,
+ "roughness_m": 5e-06,
+ "routes": [
+  {
+   "route": "Langeled (Nyhamna-Easington)",
+   "flow_MSm3d": 73.8,
+   "delivery_bara": 70.0,
+   "legs": [
+    {
+     "seg": "Langeled North",
+     "length_km": 627,
+     "ID_m": 1.017,
+     "pin_required_bara": 234.7,
+     "pout_bara": 157.7
+    },
+    {
+     "seg": "Langeled South",
+     "length_km": 543,
+     "ID_m": 1.068,
+     "pin_required_bara": 157.7,
+     "pout_bara": 70.0
+    }
+   ],
+   "entry_pressure_required_bara": 234.7
+  },
+  {
+   "route": "Zeepipe (Kollsnes-Zeebrugge)",
+   "flow_MSm3d": 42.2,
+   "delivery_bara": 70.0,
+   "legs": [
+    {
+     "seg": "Zeepipe IIA",
+     "length_km": 299,
+     "ID_m": 0.966,
+     "pin_required_bara": 166.3,
+     "pout_bara": 147.0
+    },
+    {
+     "seg": "Zeepipe",
+     "length_km": 813,
+     "ID_m": 0.966,
+     "pin_required_bara": 147.0,
+     "pout_bara": 70.0
+    }
+   ],
+   "entry_pressure_required_bara": 166.3
+  },
+  {
+   "route": "Europipe II (Kårstø-Dornum)",
+   "flow_MSm3d": 73.5,
+   "delivery_bara": 70.0,
+   "legs": [
+    {
+     "seg": "Europipe II",
+     "length_km": 660,
+     "ID_m": 1.017,
+     "pin_required_bara": 188.3,
+     "pout_bara": 70.0
+    }
+   ],
+   "entry_pressure_required_bara": 188.3
+  },
+  {
+   "route": "Europipe I via Zeepipe IIB (Kollsnes-Dornum)",
+   "flow_MSm3d": 48.0,
+   "delivery_bara": 70.0,
+   "legs": [
+    {
+     "seg": "Zeepipe IIB",
+     "length_km": 300,
+     "ID_m": 0.966,
+     "pin_required_bara": 174.3,
+     "pout_bara": 150.2
+    },
+    {
+     "seg": "Europipe",
+     "length_km": 667,
+     "ID_m": 0.966,
+     "pin_required_bara": 150.2,
+     "pout_bara": 70.0
+    }
+   ],
+   "entry_pressure_required_bara": 174.3
+  },
+  {
+   "route": "Franpipe via Zeepipe IIB (Kollsnes-Dunkerque)",
+   "flow_MSm3d": 54.2,
+   "delivery_bara": 70.0,
+   "legs": [
+    {
+     "seg": "Zeepipe IIB",
+     "length_km": 300,
+     "ID_m": 0.966,
+     "pin_required_bara": 190.2,
+     "pout_bara": 161.7
+    },
+    {
+     "seg": "Franpipe",
+     "length_km": 840,
+     "ID_m": 1.017,
+     "pin_required_bara": 161.7,
+     "pout_bara": 70.0
+    }
+   ],
+   "entry_pressure_required_bara": 190.2
+  },
+  {
+   "route": "Statpipe+Norpipe (Draupner S-Emden)",
+   "flow_MSm3d": 32.4,
+   "delivery_bara": 70.0,
+   "legs": [
+    {
+     "seg": "Statpipe",
+     "length_km": 203,
+     "ID_m": 0.874,
+     "pin_required_bara": 133.9,
+     "pout_bara": 117.7
+    },
+    {
+     "seg": "Norpipe",
+     "length_km": 431,
+     "ID_m": 0.874,
+     "pin_required_bara": 117.7,
+     "pout_bara": 70.0
+    }
+   ],
+   "entry_pressure_required_bara": 133.9
+  },
+  {
+   "route": "Vesterled (Heimdal-St Fergus)",
+   "flow_MSm3d": 35.0,
+   "delivery_bara": 70.0,
+   "legs": [
+    {
+     "seg": "Vesterled",
+     "length_km": 361,
+     "ID_m": 0.773,
+     "pin_required_bara": 143.8,
+     "pout_bara": 70.0
+    }
+   ],
+   "entry_pressure_required_bara": 143.8
+  }
+ ],
+ "segments": [
+  {
+   "id": "LLN",
+   "name": "Langeled North",
+   "from": "Nyhamna",
+   "to": "Sleipner",
+   "length_km": 627,
+   "inch": 42,
+   "ID_m": 1.017,
+   "capacity_MSm3d": 74.7,
+   "pin_required_for_70bar_out": 186.4,
+   "pout_at_pin200": 102.1
+  },
+  {
+   "id": "LLS",
+   "name": "Langeled South",
+   "from": "Sleipner",
+   "to": "Easington",
+   "length_km": 543,
+   "inch": 44,
+   "ID_m": 1.068,
+   "capacity_MSm3d": 73.8,
+   "pin_required_for_70bar_out": 157.7,
+   "pout_at_pin200": 142.2
+  },
+  {
+   "id": "ZIIA",
+   "name": "Zeepipe IIA",
+   "from": "Kollsnes",
+   "to": "Sleipner",
+   "length_km": 299,
+   "inch": 40,
+   "ID_m": 0.966,
+   "capacity_MSm3d": 77.0,
+   "pin_required_for_70bar_out": 157.3,
+   "pout_at_pin200": 142.8
+  },
+  {
+   "id": "ZEE",
+   "name": "Zeepipe",
+   "from": "Sleipner",
+   "to": "Zeebrugge",
+   "length_km": 813,
+   "inch": 40,
+   "ID_m": 0.966,
+   "capacity_MSm3d": 42.2,
+   "pin_required_for_70bar_out": 147.0,
+   "pout_at_pin200": 152.8
+  },
+  {
+   "id": "ZIIB",
+   "name": "Zeepipe IIB",
+   "from": "Kollsnes",
+   "to": "Draupner E",
+   "length_km": 300,
+   "inch": 40,
+   "ID_m": 0.966,
+   "capacity_MSm3d": 80.0,
+   "pin_required_for_70bar_out": 161.0,
+   "pout_at_pin200": 137.2
+  },
+  {
+   "id": "EU1",
+   "name": "Europipe",
+   "from": "Draupner E",
+   "to": "Dornum",
+   "length_km": 667,
+   "inch": 40,
+   "ID_m": 0.966,
+   "capacity_MSm3d": 48.0,
+   "pin_required_for_70bar_out": 150.2,
+   "pout_at_pin200": 150.0
+  },
+  {
+   "id": "EU2",
+   "name": "Europipe II",
+   "from": "Kårstø",
+   "to": "Dornum",
+   "length_km": 660,
+   "inch": 42,
+   "ID_m": 1.017,
+   "capacity_MSm3d": 73.5,
+   "pin_required_for_70bar_out": 188.3,
+   "pout_at_pin200": 99.3
+  },
+  {
+   "id": "FRA",
+   "name": "Franpipe",
+   "from": "Draupner E",
+   "to": "Dunkerque",
+   "length_km": 840,
+   "inch": 42,
+   "ID_m": 1.017,
+   "capacity_MSm3d": 54.2,
+   "pin_required_for_70bar_out": 161.7,
+   "pout_at_pin200": 136.3
+  },
+  {
+   "id": "STP",
+   "name": "Statpipe",
+   "from": "Draupner S",
+   "to": "Ekofisk",
+   "length_km": 203,
+   "inch": 36,
+   "ID_m": 0.874,
+   "capacity_MSm3d": 32.4,
+   "pin_required_for_70bar_out": 96.2,
+   "pout_at_pin200": 189.2
+  },
+  {
+   "id": "NOR",
+   "name": "Norpipe",
+   "from": "Ekofisk",
+   "to": "Emden",
+   "length_km": 431,
+   "inch": 36,
+   "ID_m": 0.874,
+   "capacity_MSm3d": 34.0,
+   "pin_required_for_70bar_out": 120.6,
+   "pout_at_pin200": 174.0
+  },
+  {
+   "id": "VES",
+   "name": "Vesterled",
+   "from": "Heimdal",
+   "to": "St Fergus",
+   "length_km": 361,
+   "inch": 32,
+   "ID_m": 0.773,
+   "capacity_MSm3d": 35.0,
+   "pin_required_for_70bar_out": 143.8,
+   "pout_at_pin200": 155.5
+  }
+ ],
+ "failed_points": 44,
+ "total_points": 240
+}
