@@ -52,14 +52,38 @@ async def benchmark(folder):
         assert verified_file["artifact_sha256"] == digest
         assert verified_file["transfer_checked"]
         capture = json.loads(saved.read_text())
-        # Replay the published attachment with its own release only. Use
-        # numerical tolerances for results, not a hash of a new simulation.
+        # Keep the published attachment immutable across catalog updates.
         if capture["case"]["plugin_version"] == "0.1.11":
             public = ROOT / "benchmarks/wet-gas-0.1.11.json"
             checksum = (
                 "fded1831370057203afa841b7b90b64c78642a6ae902773b1094c00ed71146d2"
             )
-            assert receipt("--verify", public, "--sha256", checksum)["transfer_checked"]
+            raw = public.read_bytes()
+            assert hashlib.sha256(raw).hexdigest() == checksum
+            archived = json.loads(raw)
+            pins = capture["case"]["source_revisions"]
+            if archived["case"]["source_revisions"] == pins:
+                verified_public = receipt("--verify", public, "--sha256", checksum)
+                assert verified_public["transfer_checked"]
+            else:
+                # A different catalog must fail transfer verification, even when
+                # the same runner and requests reproduce the numerical baseline.
+                from replay_water import compare, material_balance
+
+                result = subprocess.run(
+                    [*command, "--verify", public, "--sha256", checksum],
+                    capture_output=True,
+                    text=True,
+                )
+                assert result.returncode != 0
+                assert "Incompatible public case" in result.stderr, result.stderr
+                for key, value in archived["case"].items():
+                    if key not in {"source_revisions", "workflow"}:
+                        assert capture["case"][key] == value, key
+                for row in archived["results"]:
+                    material_balance(row)
+                    row["phases"].sort(key=lambda phase: phase["phase"] != "gas")
+                compare(capture["results"], archived["results"])
         handoff = capture["case"]["workflow"][0]
         assert handoff["id"] == "pvt-agent"
         check_skill = handoff["skills"][0]
