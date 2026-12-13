@@ -52,6 +52,14 @@ async def benchmark(folder):
         assert verified_file["artifact_sha256"] == digest
         assert verified_file["transfer_checked"]
         capture = json.loads(saved.read_text())
+        # Replay the published attachment with its own release only. Use
+        # numerical tolerances for results, not a hash of a new simulation.
+        if capture["case"]["plugin_version"] == "0.1.11":
+            public = ROOT / "benchmarks/wet-gas-0.1.11.json"
+            checksum = (
+                "fded1831370057203afa841b7b90b64c78642a6ae902773b1094c00ed71146d2"
+            )
+            assert receipt("--verify", public, "--sha256", checksum)["transfer_checked"]
         handoff = capture["case"]["workflow"][0]
         assert handoff["id"] == "pvt-agent"
         check_skill = handoff["skills"][0]

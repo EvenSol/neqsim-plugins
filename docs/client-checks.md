@@ -98,7 +98,7 @@ line endings or reformatting. It does not authenticate the sender. Without
 false. Require both a successful rerun and `transfer_checked: true` for
 file delivery evidence. The verifier reads at most 64 KiB plus one byte,
 rejects ambiguous duplicate JSON fields and checks the digest before
-resolving Java. The [sample study](../benchmarks/wet-gas-0.1.9.json)
+resolving Java. The [sample study](../benchmarks/wet-gas-0.1.11.json)
 requires the [matching session version](../benchmarks/README.md). Never use it as proof of a client run.
 
 The commands use one local Java MCP process per sweep. They require the
