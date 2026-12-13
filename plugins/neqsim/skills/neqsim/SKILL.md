@@ -30,6 +30,15 @@ For the direct route, install `neqsim==3.31.0` in the session environment. The P
 
 ## Reproduce the public wet-gas exercise
 
+If the evaluator supplies a public trial ID for this exercise, append
+`--trial ID` to both commands below and use the original ID and sender's
+digest for verification. Generate IDs in the receiving session before
+requesting a capture with `python scripts/replay_water.py --new-trial`.
+Use a different ID for each trial. Never substitute an example attachment
+or derive the expected ID from the downloaded file. Require both
+`trial_checked` and `transfer_checked` on the verified receipt. These checks
+do not authenticate a client.
+
 For the fixed 90/10 mol% methane/water SRK-CPA lab at 40 bara and 20, 25
 and 30 °C, use `python scripts/replay_water.py --capture wet-gas.json`
 with a new, writable output path. Offer the saved JSON for retrieval
@@ -48,7 +57,7 @@ for different inputs. The workflow links describe discovery only.
 
 Search `references/catalog.tsv` for the relevant agent or skill. It contains both core and community entries. With Python, run `python scripts/catalog.py pvt` from this skill directory to print immutable source links. The `--kind agent` and `--kind skill` filters narrow the search. Use quoted terms in any order, e.g. `python scripts/catalog.py "separator train" --kind skill`. The same ID can occur in multiple repositories. Compare their inputs and dependencies and select by pinned path. Use `--source core` or `--source community` to narrow the results. Without Python, use the relative path from the index and the corresponding repository revision in `references/sources.json` to read the file on GitHub.
 
-For a selected ID use `python scripts/catalog.py --resolve pvt-agent --kind agent --source community` with the appropriate ID, kind and source. If replaying a pinned choice, supply its exact root commit with `--revision`. Check the returned source and ordered required skills against the study. Stop on a missing or mismatched dependency. Never substitute a same-named skill from another repository.
+Search covers IDs, descriptions and calculation bases. Use `--details` to inspect metadata and `--basis neqsim-java` to restrict results to that declared basis. Resolve a selection with `python scripts/catalog.py --resolve pvt-agent --kind agent --source community`. For a saved selection add `--revision` with its full root commit. Stop on a mismatch or missing requirement. Inspect each returned skill's own basis, including screening methods. A null basis means unclassified. Resolution alone provides no calculation evidence.
 
 Open the selected workflow and its required skills. Use local pinned checkouts, the full public packs, or GitHub access in the session. Resolve relative links and supporting package files against the original source directory. Community agents may distinguish required skills from optional context skills. For a composition/PVT task, start with `pvt-agent` and its required `neqsim-fluid-quality-check` skill. For code-bearing skills, use the package and documented entry point at the same revision.
 
@@ -187,3 +196,40 @@ in-session MCP feed flash. Continue locally with JPype for the coupled equipment
 model. Give the user the HTML report, SVG, CSV and replay JSON. The study
 requires both local runtimes. Do not substitute this fixture for a user's
 specific field. Empty feasible sets require reporting the failed constraints.
+
+## Present a solved flowsheet
+
+Check the host's preview capabilities before promising interaction. When a
+trusted local HTML preview is available, show the flowsheet and stream table
+from the same solved revision together. Otherwise attach the HTML for offline
+viewing and show an SVG or PNG plus the stream table and CSV. In text-only
+clients give the table and artifact links. Keep tags and units identical.
+Check truncation.omitted before using a report. Never infer missing values
+or publish a case to an external viewer. Label a saved snapshot with its
+run time and regenerate both views after a change.
+
+## Lab reports and constrained studies
+
+Discover characterizeFluid, checkProductSpecs and runOptimization in the
+active server before calling them. They are experimental and may be absent
+from the pinned release. For a PVT report use neqsim-lab-report-to-e300
+when the catalog provides it. Otherwise follow the local Java route in
+[the lab workflow](references/lab-to-e300.md). For optimization confirm
+the bounds, product methods and utility prices first. Reject a missing
+product result and report optima on bounds explicitly.
+
+## Study handoff
+
+Catalog queries match IDs, descriptions and recorded calculation bases.
+Near matches and code-search suggestions go to stderr. A missing name can
+be a literature reference. Ask for the model, paper or equation before
+substituting a similarly named routine. In particular Ulleberg in an
+electrolyzer context does not identify a PVT method.
+
+For lab intake, long studies and export follow
+[the study checklist](references/study-handoff.md). Agree the classification
+and destination before persisting any fluid, deck, plots, logs or model.
+
+For reservoir forecasts, network timeouts and Flow summary replay, follow
+[the OPM and well-network handoff](references/reservoir-handoff.md).
+Check runtime capabilities before sending a model.

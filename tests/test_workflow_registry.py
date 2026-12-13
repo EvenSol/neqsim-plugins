@@ -53,6 +53,11 @@ class WorkflowTest(unittest.TestCase):
             selected = result["workflow"]
             self.assertEqual(selected["path"], row["path"])
             details = self.registry.metadata[repo + "/" + row["path"]]
+            for item in [selected, *result["required_skills"]]:
+                metadata = self.registry.metadata[item["repo"] + "/" + item["path"]]
+                self.assertEqual(
+                    item["calculation_basis"], metadata.get("calculation_basis")
+                )
             for child in details.get("required_skills", []):
                 if (
                     repo != "neqsim"
@@ -99,6 +104,7 @@ class WorkflowTest(unittest.TestCase):
             self.assertEqual(
                 selected[0]["revision"], self.registry.pins[self.module.SKILLS]
             )
+            self.assertEqual(selected[0]["calculation_basis"], "neqsim-java")
             remaining = [
                 line
                 for line in catalog.splitlines(True)
@@ -142,15 +148,25 @@ class WorkflowTest(unittest.TestCase):
         ]
         name = "neqsim-forward-separator-train"
         for source, repo in (("core", "neqsim"), ("community", self.module.SKILLS)):
-            args = [name, "--kind", "skill", "--source", source]
+            args = [
+                name,
+                "--kind",
+                "skill",
+                "--source",
+                source,
+                "--basis",
+                "neqsim-java",
+            ]
             pin = self.registry.pins[repo]
             result = json.loads(
                 subprocess.check_output([*command, *args, "--revision", pin])
             )
             self.assertEqual(result["workflow"]["repo"], repo)
+            self.assertEqual(result["workflow"]["calculation_basis"], "neqsim-java")
             self.assertIn("/blob/" + pin + "/", result["workflow"]["url"])
         for bad in (
             [name, "--kind", "skill"],
+            [*args[:-1], "screening"],
             [*args, "--revision", "0" * 40],
             ["separator", *args[1:]],
             [name, "--kind", "agent", "--source", "community"],

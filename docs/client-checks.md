@@ -21,6 +21,18 @@ approval or successful host execution.
 3. Repeat without a permitted runtime. Require explicit non-execution and no fabricated results. Test an invalid feed and an unavailable private workflow.
 4. Record client-specific manual steps and any gaps in the roadmap. Never send private fixtures to a public executor.
 
+From 0.1.11 onward, compare the first response and the downloaded case's
+`workflow` with the following command from the installed skill directory.
+
+```sh
+python -I -S scripts/catalog.py --resolve pvt-agent --kind agent --source community
+```
+
+Check both source paths, revisions and calculation bases. The agent has
+no declared basis. Its required `neqsim-fluid-quality-check` screens the
+feed. Only a successful flash supplies the phase results. Keep each host's
+retrieved file and digest separate from local command output.
+
 ## Local marketplace replay, 12 December 2026
 
 Tested with fresh temporary user profiles on Linux, Python 3.12, Java 21 and
@@ -69,25 +81,63 @@ authenticated client remains a manual check.
 
 ## Public case 01 across installations
 
-From the installed skill directory, use a new writable path for the first
-command. Retrieve the JSON file, then run the second command in a fresh
-process on another installation of the same build. Replace the sample path
-with the retrieved file path.
+For 0.1.12 onward, the evaluator generates a new public trial ID before
+each request. Run this in the receiving installation's skill directory.
 
 ```sh
-python -I -S scripts/replay_water.py --capture wet-gas.json
-python -I -S scripts/replay_water.py --verify wet-gas.json --sha256 DIGEST
+python -I -S scripts/replay_water.py --new-trial
 ```
 
-Replace `DIGEST` with `artifact_sha256` from the capture output, obtained
-separately from the attachment. This detects changes in transit, including
-line endings or reformatting. It does not authenticate the sender. Without
-`--sha256`, numerical replay is still possible but `transfer_checked` is
-false. Require both a successful rerun and `transfer_checked: true` for
-file delivery evidence. The verifier reads at most 64 KiB plus one byte,
-rejects ambiguous duplicate JSON fields and checks the digest before
-resolving Java. The [sample study](../benchmarks/wet-gas-0.1.10.json)
-is for practicing the procedure. Never use it as proof of a client run.
+Save this value independently. Replace `ID` in the request and commands
+with the 32 lowercase hexadecimal characters. Never use personal identifiers
+or credentials. Ask the sending client in a new conversation
+
+> Use NeqSim for trial ID. Identify the pinned community PVT agent and its
+> required feed check. Run the public 90/10 mol% methane/water SRK-CPA
+> exercise at 40 bara and 20, 25 and 30 °C via local Java MCP. Pass the
+> trial ID to the capture command. Return the JSON attachment and report
+> its SHA-256 separately. If execution fails, report the failure.
+
+The sending client uses a new writable output path.
+
+```sh
+python -I -S scripts/replay_water.py --capture wet-gas.json --trial ID
+```
+
+Retrieve the attachment and run the following on another installation of
+the same build. Use the original evaluator ID and `artifact_sha256` from
+the sender's response. Never take either expected value from the download.
+
+```sh
+python -I -S scripts/replay_water.py --verify wet-gas.json --trial ID --sha256 DIGEST
+```
+
+For a second check through the full pack, extract the matching
+`neqsim-gas-water-study.zip` from the trusted build. From that directory
+run the following command with the same attachment and independent values.
+
+```sh
+python -I -S tests/full_pack_replay.py ../wet-gas.json --trial ID --sha256 DIGEST
+```
+
+Check that both receipts identify the same digest and trial. The session
+reports `local-stdio` and the full launcher reports `full-pack-stdio`.
+The two routes share the same engine. Their agreement tests packaging
+and replay. The separate aqueous methane screen uses measured data.
+
+Require a successful rerun, `trial_checked: true` and `transfer_checked: true`.
+Keep the client version, prompt, observed tool calls, returned digest and
+attachment with the receiver's receipt. Record any manual intervention.
+Identical simulations can produce identical JSON. The trial ID catches
+accidental reuse of an older attachment, including the
+[public example](../benchmarks/wet-gas-0.1.12.json). It cannot authenticate
+the sender or prove that a client executed the calculation. Direct script
+tests alone leave conversational acceptance pending.
+
+Ordinary exercises without a trial ID remain supported. For those files,
+omitting `--sha256` leaves transfer unchecked. The verifier reads at most
+64 KiB plus one byte and rejects duplicate keys, mismatched IDs and wrong
+digests before resolving Java.
 
 The commands use one local Java MCP process per sweep. They require the
 pinned runner checksum even with an explicit JAR override. Cache it first
@@ -165,3 +215,20 @@ local Java MCP and the JDK reference. The negative offline test used
 an empty cache and produced no result or receipt. The study ZIP is an
 exercise for a code executor. For plugin installation use `neqsim.zip`
 and collect separate evidence of conversational selection and delivery.
+
+### Reservoir skill compatibility in 0.1.12
+
+Run `python tests/test_reservoir_pack.py` after building the archives with
+the pinned wheel installed. It checks the metric annual summary adapter
+and the packaged three-well example with direct Java through JPype. The
+example specifies wellhead conditions. It exercises a two-fluid tieback,
+two separation stages, gas recompression and water pumping. The test
+retains high discharge temperature and pump suction review flags even
+when pressure and mass balance checks pass. A failed zero-rate multiplier
+must produce no output. The repeated valid case must match the first to
+1e-8 relative tolerance, a same-engine repeatability check.
+
+These are local compatibility checks. A live reservoir handoff still
+needs a reviewed deck, an approved Flow executable, exported annual
+observations and a compatible solver. Inspect the installed MCP schema
+before requesting forecast actions. See the [handoff procedure](../plugins/neqsim/skills/neqsim/references/reservoir-handoff.md).
