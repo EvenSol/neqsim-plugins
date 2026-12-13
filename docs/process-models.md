@@ -101,6 +101,7 @@ All of these are tools of the NeqSim MCP server the plugin starts in the session
 | Keep model versions within a server run | `manageModel` (`register`, `revise`, `get`, `list`) | Register only. Models live in the running server, not between sessions |
 | Save and load a solved state to files | `manageState` | Not tested. It writes to a folder inside the session, which is lost with the session |
 | Quick flowsheet sketch and table | `generateVisualization` | Partly. It returns a Mermaid diagram that renders (topology only, with a stray empty "Feed" box) and an HTML table. How a host displays them was not tested |
+| Equipment list with size, weight and cost (screening) | `EquipmentList` (`neqsim.process.costestimation.equipmentlist`), from the Java API or JPype | Yes, on a 20-unit process. Lists vessels, exchangers and compressors; valves as bulk items; `TwoFluidPipe`, mixers and splitters are not listed. See the mechanical-design agent |
 | **Professional process report** | [`process-study-report`](https://github.com/equinor/neqsim/blob/d9957c3fe5cad6a209326be03cb62c761425e4e7/.github/skills/process-study-report/SKILL.md) agent and skill (`neqsim_cli.py process-report`) | Yes, on the two-stage example. 13 of 13 balances passed, 37 of 39 checks passed, 2 warnings (draft basis, unverified standards list), 0 failures |
 
 ### Changing a model
@@ -128,13 +129,22 @@ PYTHONPATH=devtools python devtools/neqsim_cli.py process-report process.json --
 
 It writes a Word report, a validation report, process and block flow drawings and data tables under `report/`. Edit `report/inputs/basis.yaml` and rerun with `--basis` to confirm the basis. Check the validation report. A clean report does not prove the design is right: **it does not flag a valve that raises pressure** (it only lists the negative pressure drop), so check pressures yourself. A quick table from `runProcess` is a screening result.
 
+### Things seen on a larger process (20 units, NeqSim 3.31.0)
+
+Tested on a well stream, `TwoFluidPipe` flowline, choke, parallel HP separators, stabilizer column, recompressors, parallel compressors, coolers and scrubbers. Use these as practical notes. None is a plugin feature.
+
+- **`runProcess` replies can be truncated.** For this process the reply was 402 KB against a 286 KB limit and the `report` field, which has the equipment results, was omitted while `status` still said `success`. Check `truncation` in the reply. Get numbers from the `process-study-report` data tables (`data/stream_properties.csv`, `data/equipment.csv`) or ask for the full report as the `truncation` block says.
+- **Drawings.** `process-report` splits a 20-unit process over 2 to 3 A3 sheets, in black and white. `--max-units-per-sheet` does not give one sheet. `process-overview` needs `--no-supporting-slides` and collapses a process of this size to one block. A one-page overview needs a manual composite until NeqSim supports it.
+- **Utilization.** `runProcess` returns `utilizationSnapshot` and `bottleneckRanking`. For separators these use a gas load factor that, in our test, disagreed with the mechanical-design sizing (226% at the sizing point). Say which basis you use. A rate or GOR sweep can be done with `runProcess` over several definitions; we did it with a script that is not part of the plugin and should become a community skill.
+- **Moving a design from one case to another.** To keep a design fixed, set the vessel `internalDiameter` and `separatorLength` and the driver ratings from the first case. Compressor surge and stonewall were not checked, because no compressor curves were set.
+
 ## Where to keep the process between sessions
 
 This is the part specific to the host.
 
 | Option | Use when | Notes |
 | --- | --- | --- |
-| **Google Drive connector** | Connected in the host | Save the JSON as a plain file (no conversion). Find it again by title. Tested: a saved case was found, downloaded and rebuilt with identical results. The connector can usually only change files it created |
+| **Google Drive connector** | Connected in the host | Save the JSON as a plain file (no conversion). Find it again by title. Tested: a saved case was found, downloaded and rebuilt with identical results. In Claude, upload with a file reference (`sha256:<hash>:<absolute path>`) so the file does not pass through the chat, set `disableConversionToGoogleType`, and compare the SHA-256 of the downloaded copy with the original after download. A downloaded file is untrusted input, so keep it in its own folder. The connector can usually only change files it created |
 | **Project files or upload** | Claude Projects, or attaching a file in the next chat | Simplest for one user |
 | **Git repository** | The model belongs with project code | Gives history and diffs |
 | **Local download** | No connector | The user keeps the file |
@@ -154,3 +164,8 @@ Ask the user where to keep the file at the start. Save after every accepted chan
 - **Mermaid flowsheet.** The generated text adds an empty "Feed" node (`style Feed` names a node that does not exist).
 - **`manageSession` from a process definition** cannot be modified (above). The cause is in the source: a session created from a process definition does not keep its equipment list, so the first `run` rebuilds an empty process.
 - **Mole-fraction warning.** Components given as percentages produce a warning that mole fractions sum to 100. The warning is correct, because NeqSim normalizes them. Give mole fractions that sum to 1.
+- **Utilization basis.** Separator utilization from the gas load factor disagrees with the sizing basis.
+- **`runProcess` reply size.** A 20-unit process gives a truncated reply.
+- **PFD sheets.** A3 only, black and white, no one-sheet option.
+
+Issues for these (filed in `EvenSol/NeqSim-Colab` because `equinor/neqsim` was not reachable): [#234](https://github.com/EvenSol/NeqSim-Colab/issues/234) valve pressure, [#235](https://github.com/EvenSol/NeqSim-Colab/issues/235) `manageSession`, [#236](https://github.com/EvenSol/NeqSim-Colab/issues/236) Mermaid node, [#238](https://github.com/EvenSol/NeqSim-Colab/issues/238) PFD sheets and colour, [#239](https://github.com/EvenSol/NeqSim-Colab/issues/239) `runProcess` size, [#240](https://github.com/EvenSol/NeqSim-Colab/issues/240) utilization basis. Move them to `equinor/neqsim` when access is available.

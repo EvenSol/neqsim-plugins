@@ -35,3 +35,6 @@ Cover these with guidance in the skill, not with plugin code, until fixed upstre
 - The Mermaid flowsheet from `generateVisualization` adds a stray empty "Feed" node.
 - A `manageSession` session created from a process definition cannot be modified (`modify` fails with "Unit not found", and `run` empties the session).
 - Component amounts given as percentages give a "sum is 100" warning. The warning is correct (NeqSim normalizes them), so give mole fractions that sum to 1.
+- Separator utilization from the gas load factor disagrees with the sizing basis (see `docs/process-models.md`), so state which basis a utilization study uses.
+- `runProcess` replies for flowsheets of about 20 units are truncated and omit `report`. Check `truncation` and use the report toolkit tables.
+- The PFD sheets from `process-report` are A3 only and black and white. Say so when a one-page or coloured drawing is requested, and label any composite as not a controlled drawing.
