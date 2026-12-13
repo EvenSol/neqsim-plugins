@@ -62,6 +62,16 @@ def stream_data(label, st, names):
     }
 
 
+def equipment_pre(graph, streams, meta_streams):
+    out = []
+    for n in graph["nodes"]:
+        ins = [s for s, m in zip(streams, meta_streams) if m["dst"] == n["id"]]
+        outs = [s for s, m in zip(streams, meta_streams) if m["src"] == n["id"]]
+        out.append({"name": n["label"], "type": n["type"],
+                    "dP_bar": (ins[0]["P_bara"] - outs[-1]["P_bara"]) if ins and outs else None})
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("case")
@@ -100,6 +110,9 @@ def main():
     for s in streams:
         if abs(sum(s["comp_mol_pct"].values()) - 100.0) > 1e-3 and s["mass_kg_hr"] > 1e-9:
             warnings.append(f"Composition of {s['label']} does not sum to 100 mol%")
+    for e in equipment_pre(graph, streams, meta_streams):
+        if e["type"] == "valve" and e["dP_bar"] is not None and e["dP_bar"] < -1e-6:
+            warnings.append(f"{e['name']} raises pressure by {-e['dP_bar']:.1f} bar. A valve can only reduce pressure; check its outlet pressure.")
     checks = [
         {"name": "Solver finished", "ok": solved, "value": "yes" if solved else "no"},
         {"name": "Mass balance", "ok": mass_err < TOL, "value": f"{mass_err:.1e} relative"},

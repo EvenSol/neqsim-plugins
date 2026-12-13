@@ -86,6 +86,8 @@ The report is a single page with:
 - **What changed.** After a change, the exact input difference (for example `units[LP valve].outlet_pressure_bara: 10.0 → 5.0`). Stream values that moved are highlighted with an arrow and the earlier value.
 - **Equipment and run history.** Pressure drop and temperature change per unit, and a list of earlier runs with their notes and key results.
 
+The report also checks that the specifications are physically sensible. For example, a valve set to raise pressure is flagged as a warning and the status becomes "check", even though the solver itself accepts it. These checks are limited to what the script tests today, so a clean report is not proof of a good design.
+
 The page is a snapshot. The header shows when it was generated, so an out-of-date report is easy to spot. A failed or non-converged solve is shown in the banner and warnings. It is not hidden.
 
 ### Showing the report
