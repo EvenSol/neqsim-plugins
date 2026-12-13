@@ -61,8 +61,15 @@ for 14 days. That artifact is qualification evidence, not an official release.
 The 0.1.13 default remains path-based until an independently versioned,
 checksum-pinned MCP runner is published, so existing installations continue
 to work unchanged. Fresh ChatGPT, Claude and Copilot installs remain a separate
-qualification step; the runner-level comparison alone does not claim
-cross-client acceptance.
+qualification step; runner-level and archive-level comparisons do not claim
+signed-in cross-client acceptance.
+
+The qualification workflow also builds the public session ZIP from its pinned
+sources, checks its ChatGPT/Codex, Claude and Copilot-facing manifests, extracts
+it to a fresh directory and runs the packaged `e300_case.py`. Equivalent compact
+JSON and XML inputs must create the same saved case and all path/inline reports
+must match. The retained archive, runner and evidence form a review artifact,
+not a published release or a substitute for installation through each client.
 
 Transfer only `train.case.json` to a fresh session with the same release. It contains
 the entire fluid definition. Run the second command again or use
