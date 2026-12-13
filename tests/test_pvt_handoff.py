@@ -1,0 +1,183 @@
+"""Check public PVT discovery and the sample gate in the extracted packages."""
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from zipfile import ZipFile
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+SPECIALIST = "fluid-characterization-agent"
+SPLIT = "neqsim-pseudocomponent-split-characterization"
+
+
+class PVTIntake(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        folder = TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        root = Path(folder.name)
+        for name in ("neqsim", "neqsim-public-packs"):
+            with ZipFile(ROOT / "dist" / f"{name}.zip") as archive:
+                archive.extractall(root / name)
+        cls.skill = root / "neqsim/skills/neqsim"
+        full = root / "neqsim-public-packs"
+        cls.community = full / "neqsim-community"
+        cls.toolkit = full / "neqsim/toolkit"
+        cls.src = cls.community / "skills" / SPLIT / "src"
+        cls.pins = json.loads((full / "sources.json").read_text())
+
+    def command(self, script, *args):
+        return [sys.executable, "-I", "-S", self.skill / "scripts" / script, *args]
+
+    def plan(self, text):
+        return json.loads(
+            subprocess.check_output(self.command("orchestrate.py", "--plan", text))
+        )
+
+    def test_discovery_and_native_agents(self):
+        for method in ("Whitson", "Pedersen"):
+            rows = subprocess.check_output(
+                self.command(
+                    "catalog.py",
+                    method,
+                    "--kind",
+                    "agent",
+                    "--source",
+                    "community",
+                    "--details",
+                ),
+                text=True,
+            )
+            found = {row["id"]: row for row in map(json.loads, rows.splitlines())}
+            for name in ("pvt-agent", SPECIALIST):
+                self.assertIn(self.pins["neqsim-community-agents"], found[name]["url"])
+                for path in (
+                    f"agents/{name}.md",
+                    f"com.github.copilot/agents/{name}.agent.md",
+                ):
+                    content = (self.community / path).read_text(encoding="utf-8")
+                    self.assertIn(method, content)
+                    self.assertIn(SPLIT if name == SPECIALIST else SPECIALIST, content)
+
+    def test_handoff_and_no_substitution(self):
+        for request, status in (
+            (
+                "Characterize a contaminated PVT sample with Whitson and prepare a fluid report",
+                "unsupported_by_pinned_toolkit",
+            ),
+            (
+                "Compare Pedersen and Whitson gamma for this plus fraction",
+                "unsupported_by_pinned_toolkit",
+            ),
+            ("PVT report from separator tests", "method_required"),
+            ("Pedersen well-fluid characterisation", "sample_review_required"),
+        ):
+            with self.subTest(request=request):
+                first, second = self.plan(request)
+                self.assertEqual(first["id"], "pvt-agent")
+                self.assertEqual(second["id"], SPECIALIST)
+                self.assertEqual(second["requires"], [first["id"]])
+                self.assertEqual(second["intake"]["status"], status)
+                skill = next(s for s in second["skills"] if s["id"] == SPLIT)
+                self.assertEqual(
+                    skill["revision"], self.pins["neqsim-community-skills"]
+                )
+        self.assertEqual(
+            [
+                item["id"]
+                for item in self.plan("Flash and report both phase compositions")
+            ],
+            ["pvt-agent"],
+        )
+        self.assertNotIn(
+            SPECIALIST,
+            [item["id"] for item in self.plan("Characterize compressor performance")],
+        )
+
+    def test_unreviewed_sample_produces_only_a_hold_report(self):
+        study = yaml.safe_load(
+            (self.toolkit / "pvt_examples/oil.yaml").read_text(encoding="utf-8")
+        )
+        study["bulk_assay"] = {"reference_basis": "15 C", "targets": {}}
+        with TemporaryDirectory() as tmp:
+            source = Path(tmp) / "synthetic.json"
+            source.write_text(json.dumps(study), encoding="utf-8")
+            output = Path(tmp) / "disposition"
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "pseudocomponent_split.study",
+                    source,
+                    "--out",
+                    output,
+                ],
+                env={
+                    **os.environ,
+                    "PYTHONPATH": os.pathsep.join(map(str, (self.src, self.toolkit))),
+                    "NEQSIM_OFFLINE": "1",
+                },
+                cwd=tmp,
+                text=True,
+                capture_output=True,
+                timeout=30,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            report = output / "sample_review.html"
+            self.assertEqual(list(output.iterdir()), [report])
+            self.assertIn(
+                "unresolved contamination review", report.read_text(encoding="utf-8")
+            )
+
+    def test_assay_gate_in_packaged_toolkit(self):
+        # Import both packages from the distribution. No mock engine or lab data.
+        for path in (self.src, self.toolkit):
+            sys.path.insert(0, str(path))
+            self.addCleanup(sys.path.remove, str(path))
+        import pvt_data
+        import pseudocomponent_split as split
+
+        self.assertTrue(Path(pvt_data.__file__).is_relative_to(self.toolkit))
+        self.assertTrue(Path(split.__file__).is_relative_to(self.src))
+        study = yaml.safe_load(
+            (self.toolkit / "pvt_examples/oil.yaml").read_text(encoding="utf-8")
+        )
+
+        def prepare():
+            return split.prepare_lab_study(study, reference_basis="15 C", targets={})
+
+        with self.assertRaisesRegex(ValueError, "unresolved contamination"):
+            prepare()
+        sample = study["samples"][0]
+        sample["contamination_review"] = dict(
+            disposition="reviewed_correction", evidence="synthetic", reviewer="test"
+        )
+        with self.assertRaisesRegex(ValueError, "correction_record"):
+            prepare()
+        sample["contamination_review"]["disposition"] = "clean"
+        sample["assay_review"] = "Simulation only, synthetic composition"
+        reviewed = prepare()
+        audit = reviewed["samples"][0]["heavy_end_audit"]
+        # Synthetic C7 through C10+ mole fractions sum to 0.27.
+        self.assertAlmostEqual(audit["calculated"]["mole_fraction"], 0.27)
+        self.assertTrue(audit["requires_review"])
+        self.assertNotIn("heavy_end_audit", sample)
+        study["fluid"]["characterization"].update(
+            plus_fraction_model="Whitson Gamma Model",
+            gamma_alpha=1.2,
+            gamma_eta_g_mol=125,
+        )
+        with self.assertRaisesRegex(
+            ValueError, "unsupported characterization settings"
+        ):
+            prepare()
+
+
+if __name__ == "__main__":
+    unittest.main()

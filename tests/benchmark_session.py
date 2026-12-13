@@ -55,22 +55,22 @@ async def benchmark(folder):
         # Replay the published attachment with its own release only. Use
         # numerical tolerances for results, not a hash of a new simulation.
         version = capture["case"]["plugin_version"]
-        if version == "0.1.13":
-            public = ROOT / "benchmarks" / "wet-gas-0.1.13.json"
+        if version == "0.1.14":
+            public = ROOT / "benchmarks" / "wet-gas-0.1.14.json"
             checksum = (
-                "5951f53307d2f7e3045a0a63b945868bb150aecde44cd9d6ec130df885e132e1"
+                "51f3f921f7d80ad8d9f6623f6911d162a28335333a766a29491ddb02c114a664"
             )
             assert checksum in (ROOT / "benchmarks/README.md").read_text(
                 encoding="utf-8"
             )
             assert receipt("--verify", public, "--sha256", checksum)["transfer_checked"]
-            # The earlier 0.1.12 build used a different community catalog.
+            # The earlier 0.1.13 build used a different community catalog.
             # Its valid digest must not override a source revision mismatch.
             from replay_water import compare
 
-            archived = ROOT / "benchmarks" / "wet-gas-0.1.12.json"
+            archived = ROOT / "benchmarks" / "wet-gas-0.1.13.json"
             old_digest = (
-                "880a8f497a60a3897a50ca1e839b42442ec05bd3b2db778f65e0f26619c76818"
+                "5951f53307d2f7e3045a0a63b945868bb150aecde44cd9d6ec130df885e132e1"
             )
             raw = archived.read_bytes()
             assert hashlib.sha256(raw).hexdigest() == old_digest

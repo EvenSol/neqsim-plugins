@@ -2,7 +2,7 @@
 
 Run open-source NeqSim thermodynamics and process simulations in the conversation. The plugin first starts the official Java MCP server inside the current session for supported calculations and the full NeqSim API through Python or Java for other calculations. The session plugin also locates workflows from NeqSim core, NeqSim Community Agents and NeqSim Community Skills. Each source link identifies the exact revision used in the build.
 
-Plugin **0.1.13** targets [NeqSim 3.31.0](https://github.com/equinor/neqsim/releases/tag/v3.31.0) and includes the refreshed public community agent and skill catalog. The session and full-pack plugin versions are advanced together so clients can detect upgrades.
+Plugin **0.1.14** targets [NeqSim 3.31.0](https://github.com/equinor/neqsim/releases/tag/v3.31.0) and includes the refreshed public community agent and skill catalog. The session and full-pack plugin versions are advanced together so clients can detect upgrades.
 
 See [working with process models](docs/process-models.md) for saving a process, resuming it in a later session and the process report. See the [local execution guide](docs/local-session.md) for Claude and ChatGPT, workflow planning, the two-well field simulation, report generation and the separate opt-in HTTP test.
 

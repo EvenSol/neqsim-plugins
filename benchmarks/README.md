@@ -20,6 +20,18 @@ Check these prompts against the generated records when testing a client.
 20, 25 and 30 °C. Check both phase compositions and component balances.
 Return the replay file and give its SHA-256 separately.”
 
+For 0.1.14, download [the public case](wet-gas-0.1.14.json) as raw bytes.
+The agent revision is now `1d5e2aa1`. Use the matching extracted skill
+with the cached runner.
+
+```sh
+NEQSIM_OFFLINE=1 python -I -S scripts/replay_water.py --verify wet-gas-0.1.14.json --sha256 51f3f921f7d80ad8d9f6623f6911d162a28335333a766a29491ddb02c114a664
+```
+
+The two releases use the same 3.31.0 engine. Verify each attachment with
+its matching build before comparing results. A digest from the earlier
+release cannot override the agent revision check.
+
 For 0.1.13 with community skills revision `aecd55b6`, download
 [the public replay](wet-gas-0.1.13.json) as raw bytes.
 With the matching session skill and cached Java runner, run

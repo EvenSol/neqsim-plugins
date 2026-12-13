@@ -212,9 +212,23 @@ run time and regenerate both views after a change.
 
 Discover characterizeFluid, checkProductSpecs and runOptimization in the
 active server before calling them. They are experimental and may be absent
-from the pinned release. For a PVT report use neqsim-lab-report-to-e300
-when the catalog provides it. Otherwise follow the local Java route in
-[the lab workflow](references/lab-to-e300.md). For optimization confirm
+from the pinned release.
+
+For a PVT laboratory report, plan the intake first with
+`python scripts/orchestrate.py --plan "Whitson fluid characterization report"`
+using the actual request. Start with `pvt-agent` for sample evidence and
+contamination review. Hand the original sources, disposition, assay and
+test protocols to `fluid-characterization-agent`. Use its pinned
+`neqsim-pseudocomponent-split-characterization` workflow. If no method is
+specified, ask for it. Hold unresolved samples for review. The 3.31.0
+`pvt_study.py` toolkit qualifies only Pedersen for this plus-fraction
+workflow. For Whitson gamma stop at QC and explain the limitation. Never
+substitute a screening split or Pedersen. After a reviewed Pedersen intake,
+use `neqsim-lab-report-to-e300` for applicable E300 export checks. See
+[the lab workflow](references/lab-to-e300.md). Resume any downstream process
+request only with the reviewed fluid.
+
+For optimization confirm
 the bounds, product methods and utility prices first. Reject a missing
 product result and report optima on bounds explicitly.
 
