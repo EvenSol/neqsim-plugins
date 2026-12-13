@@ -150,3 +150,7 @@ electrolyzer context does not identify a PVT method.
 For lab intake, long studies and export follow
 [the study checklist](references/study-handoff.md). Agree the classification
 and destination before persisting any fluid, deck, plots, logs or model.
+
+For reservoir forecasts, network timeouts and Flow summary replay, follow
+[the OPM and well-network handoff](references/reservoir-handoff.md).
+Check runtime capabilities before sending a model.

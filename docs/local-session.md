@@ -77,3 +77,6 @@ Follow the [study handoff checklist](../plugins/neqsim/skills/neqsim/references/
 for uploaded PDF checks, approved hosts, isolated execution, job completion,
 static figures and a hashed manifest. Treat compositions and E300 decks
 with the same access controls as process JSON. Project storage needs approval.
+
+For external OPM runs, yearly CSV exchange and long network solves, use
+[the reservoir handoff](../plugins/neqsim/skills/neqsim/references/reservoir-handoff.md).
