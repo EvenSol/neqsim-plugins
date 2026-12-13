@@ -152,5 +152,5 @@ Ask the user where to keep the file at the start. Save after every accepted chan
 - **No check that a valve lowers pressure.** A valve set to raise pressure from 60 to 80 bara ran with a "passed" quality gate and no warning. Check valve and pump pressures by hand.
 - **The report tool has the same blind spot.** The professional report lists the valve's negative pressure drop but still validates as pass with warnings.
 - **Mermaid flowsheet.** The generated text adds an empty "Feed" node (`style Feed` names a node that does not exist).
-- **`manageSession` from a process definition** cannot be modified (above).
-- **Mole-fraction warning.** Components given as percentages produce a warning that mole fractions sum to 100.
+- **`manageSession` from a process definition** cannot be modified (above). The cause is in the source: a session created from a process definition does not keep its equipment list, so the first `run` rebuilds an empty process.
+- **Mole-fraction warning.** Components given as percentages produce a warning that mole fractions sum to 100. The warning is correct, because NeqSim normalizes them. Give mole fractions that sum to 1.
