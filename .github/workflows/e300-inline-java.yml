@@ -117,57 +117,79 @@ jobs:
               return value
 
           with tempfile.TemporaryDirectory() as folder:
-              case_file = Path(folder) / "train.case.json"
-              subprocess.check_call(
-                  [
-                      sys.executable,
-                      "-PS",
-                      script,
-                      "save",
-                      refs / "e300-train.json",
-                      deck,
-                      case_file,
-                  ],
-                  env=os.environ,
-              )
-              case_sha256 = sha256(case_file)
-              path_raw, path_seconds, path_code, path_stderr = run(
-                  ["run", case_file]
-              )
-              inline_raw, inline_seconds, inline_code, inline_stderr = run(
-                  ["run", case_file, "--inline-e300"]
-              )
-              path_result = result(path_raw, "path", path_code, path_stderr)
-              inline_result = result(
-                  inline_raw,
-                  "inline",
-                  inline_code,
-                  inline_stderr,
-              )
+              folder_path = Path(folder)
+              cases = {}
+              saved_payloads = {}
+              for source_format in ("json", "xml"):
+                  case_file = folder_path / f"train-{source_format}.case.json"
+                  subprocess.check_call(
+                      [
+                          sys.executable,
+                          "-PS",
+                          script,
+                          "save",
+                          refs / f"e300-train.{source_format}",
+                          deck,
+                          case_file,
+                      ],
+                      env=os.environ,
+                  )
+                  cases[source_format] = case_file
+                  saved_payloads[source_format] = json.loads(
+                      case_file.read_text(encoding="utf-8")
+                  )
 
-          if path_result["report"] != inline_result["report"]:
-              raise AssertionError("Inline E300 changed the complete process report")
-          evidence = path_result["report"]["massBalanceEvidence"]
-          if evidence["failedUnitCount"] != 0:
-              raise AssertionError(evidence)
-          encoded = json.dumps(
-              path_result["report"],
-              sort_keys=True,
-              separators=(",", ":"),
-          ).encode()
-          summary = {
-              "coreCommit": "c8fc8749f48e7edbf29d5e798e5c111be75ee049",
-              "embeddedE300MergeCommit": "d2f1fe7e41bef87d8933e5791f0a3e05de3ee775",
-              "candidateArtifactIsRelease": False,
-              "runnerSha256": sha256(runner),
-              "deckSha256": sha256(deck),
-              "savedCaseSha256": case_sha256,
-              "reportSha256": hashlib.sha256(encoded).hexdigest(),
-              "pathElapsedSeconds": path_seconds,
-              "inlineElapsedSeconds": inline_seconds,
-              "failedUnitCount": evidence["failedUnitCount"],
-              "reportsIdentical": True,
-          }
+              if saved_payloads["json"] != saved_payloads["xml"]:
+                  raise AssertionError(
+                      "Equivalent compact JSON and XML produced different saved cases"
+                  )
+
+              reports = {}
+              timings = {}
+              for source_format, case_file in cases.items():
+                  for mode, extra in (
+                      ("path", []),
+                      ("inline", ["--inline-e300"]),
+                  ):
+                      raw, seconds, returncode, stderr = run(
+                          ["run", case_file, *extra]
+                      )
+                      label = f"{source_format}-{mode}"
+                      reports[label] = result(raw, label, returncode, stderr)
+                      timings[label] = seconds
+
+              reference_report = reports["json-path"]["report"]
+              for label, value in reports.items():
+                  if value["report"] != reference_report:
+                      raise AssertionError(
+                          f"{label} changed the complete process report"
+                      )
+
+              evidence = reference_report["massBalanceEvidence"]
+              if evidence["failedUnitCount"] != 0:
+                  raise AssertionError(evidence)
+              encoded = json.dumps(
+                  reference_report,
+                  sort_keys=True,
+                  separators=(",", ":"),
+              ).encode()
+              summary = {
+                  "coreCommit": "c8fc8749f48e7edbf29d5e798e5c111be75ee049",
+                  "embeddedE300MergeCommit": "d2f1fe7e41bef87d8933e5791f0a3e05de3ee775",
+                  "candidateArtifactIsRelease": False,
+                  "runnerSha256": sha256(runner),
+                  "deckSha256": sha256(deck),
+                  "savedJsonCaseSha256": sha256(cases["json"]),
+                  "savedXmlCaseSha256": sha256(cases["xml"]),
+                  "savedCasesEquivalent": True,
+                  "reportSha256": hashlib.sha256(encoded).hexdigest(),
+                  "jsonPathElapsedSeconds": timings["json-path"],
+                  "jsonInlineElapsedSeconds": timings["json-inline"],
+                  "xmlPathElapsedSeconds": timings["xml-path"],
+                  "xmlInlineElapsedSeconds": timings["xml-inline"],
+                  "failedUnitCount": evidence["failedUnitCount"],
+                  "allFourReportsIdentical": True,
+              }
           Path("inline-e300-evidence.json").write_text(
               json.dumps(summary, indent=2) + "\n",
               encoding="utf-8",
