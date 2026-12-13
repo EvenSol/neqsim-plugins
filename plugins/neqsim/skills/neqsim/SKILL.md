@@ -80,6 +80,10 @@ Transfer only that file to a compatible session with the same release, then run 
 The file stores the case definition without solved state or results. To change conditions, edit the case
 fields in a copy. The synthetic regression deck comes from equinor/neqsim#5532.
 
+## Process models across sessions
+
+A session is temporary. For a process model the user will change or resume, build it as a NeqSim process definition (`fluid` plus ordered `process` JSON), solve it with the MCP `runProcess` tool, and ask the user where to keep the JSON: the Google Drive connector (save as a plain `.json` file, no conversion), project files, git or a local download. Never rely on files inside the session. For changes, edit the JSON and run again. For what-if studies use `runParametricStudy`. Do not rely on `manageSession` to edit a model built from a process definition in 3.31.0. For a professional report hand the solved model to the NeqSim `process-study-report` agent. Give the user a fallback table or file when a host cannot show a page. NeqSim does not check that a valve lowers pressure, so check pressures yourself. The saved file contains the full fluid composition, so keep it in approved storage. See `docs/process-models.md`.
+
 ## Engineering history (opt-in)
 
 For an engineering study where the user wants persistent history, first agree on an approved project storage path and classification. Read `references/engineering-history.md`. Use `scripts/engineering_history.py --db PATH` to create a study, record candidate, actual simulation, validation, decision and gap events, search earlier studies and export a versioned manifest. Record actual engine provenance, units, failed runs and warnings. Never claim a completed event is independently validated. Do not automatically publish history, execute stored code or transfer private records across projects. If storage is ephemeral, tell the user and offer an export to approved persistent storage. For full reports and core task workflows, continue using the existing pinned upstream skills.
