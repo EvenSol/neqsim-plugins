@@ -135,6 +135,34 @@ class PVTIntake(unittest.TestCase):
                 "unresolved contamination review", report.read_text(encoding="utf-8")
             )
 
+    def test_report_verifier_rejects_missing_or_modified_files(self):
+        sys.path.insert(0, str(ROOT / "benchmarks"))
+        self.addCleanup(sys.path.remove, str(ROOT / "benchmarks"))
+        from pvt_package import verify
+
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            manifest = root / "manifest.json"
+            manifest.write_text('{"files": {}}')
+            with self.assertRaisesRegex(ValueError, "Incomplete"):
+                verify(root)
+            files = {}
+            for name in (
+                "models/final_fluid.e300",
+                "validation/validation.json",
+                "dataset/pvt_study.json",
+                "report/PVT-SYNTHETIC-OIL-001.pdf",
+                "report/PVT-SYNTHETIC-OIL-001.docx",
+                "report/PVT-SYNTHETIC-OIL-001.html",
+            ):
+                path = root / name
+                path.parent.mkdir(exist_ok=True)
+                path.write_bytes(b"changed")
+                files[name] = "0" * 64
+            manifest.write_text(json.dumps({"files": files}))
+            with self.assertRaisesRegex(ValueError, "Study file mismatch"):
+                verify(root)
+
     def test_assay_gate_in_packaged_toolkit(self):
         # Import both packages from the distribution. No mock engine or lab data.
         for path in (self.src, self.toolkit):

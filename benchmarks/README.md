@@ -316,3 +316,32 @@ Passing these engine contracts establishes no live AI client coverage. A
 reference correlation, a synthetic control benchmark and an experimental
 measurement answer different questions. Inspect the pinned test sources for
 provenance and scope before drawing conclusions.
+
+## PVT package trial — synthetic oil report and E300 replay
+
+Use the matching session and full public ZIPs in `dist/`. The synthetic
+case uses the packed community assay review and NeqSim's 3.31.0 Pedersen
+toolkit through local JPype. The pinned MCP server has no equivalent
+end-to-end characterization tool. Use Python 3.12, Java 21, the pinned
+NeqSim wheel, PyYAML, NumPy, SciPy, Matplotlib, Pillow, python-docx and
+ReportLab in a prepared environment. Choose a new local output directory.
+
+```sh
+python benchmarks/pvt_package.py oil-study
+python benchmarks/pvt_package.py --verify oil-study
+```
+
+The first command runs the packaged synthetic example under strict
+acceptance checks. It audits the split, calibrates against constant
+composition expansion data, checks five synthetic holdout metrics and
+reimports the exported fluid in a fresh process. Read the warnings in
+the receipt. The second command checks the local manifest, report files
+and saved numerical status without loading any serialized models or
+rerunning calculations. Compare the manifest digest with the original
+receipt kept separately. Reports record local paths. Review them before
+sharing.
+
+The assumed clean disposition is limited to the bundled synthetic fixture.
+It cannot be applied to a real bottle. No laboratory measurement or external
+reservoir simulator is involved. Run `python tests/test_pvt_handoff.py`
+for the separate blocked-sample and unsupported-method checks.
