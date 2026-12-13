@@ -4,7 +4,7 @@ Run open-source NeqSim thermodynamics and process simulations in the conversatio
 
 The current distribution targets [NeqSim 3.31.0](https://github.com/equinor/neqsim/releases/tag/v3.31.0) and includes the refreshed public community agent and skill catalog. The session and full-pack plugin versions are advanced together so clients can detect upgrades.
 
-See [working with process models](docs/process-models.md) for building, changing and resuming a process model across sessions and for NeqSim reports. See the [local execution guide](docs/local-session.md) for Claude and ChatGPT, workflow planning, the two-well field simulation, report generation and the separate opt-in HTTP test.
+See [working with process models](docs/process-models.md) for saving a process, resuming it in a later session and the process report. See the [local execution guide](docs/local-session.md) for Claude and ChatGPT, workflow planning, the two-well field simulation, report generation and the separate opt-in HTTP test.
 
 ## Use the session plugin
 
@@ -37,28 +37,22 @@ The session ZIP includes the NeqSim wordmark for the listing and the circular em
 
 ## Find a workflow
 
-From the session skill directory, try `python scripts/catalog.py notebook --kind agent` for a teaching example or `python scripts/catalog.py "separator train" --kind skill` for an engineering study. Each space-separated term must occur in the ID, in any order. Use `--source core` or `--source community` to distinguish workflows sharing an ID. Search returns source links without executing code.
+From the session skill directory, try `python scripts/catalog.py notebook --kind agent` for a teaching example or `python scripts/catalog.py "separator train" --kind skill` for an engineering study. Each term must occur in the ID, description or declared calculation basis, in any order. Use `--source core` or `--source community` to distinguish workflows sharing an ID. Search returns source links without executing code.
 
-To select an exact workflow, supply its ID, kind and source. For example,
-these commands select different versions of the same separator method.
+Use `--basis` to require an exact method classification. For example, search
+for a Java method, then resolve a specific skill from the selected source.
 
 ```sh
-python -I -S scripts/catalog.py --resolve neqsim-forward-separator-train --kind skill --source core
-python -I -S scripts/catalog.py --resolve neqsim-forward-separator-train --kind skill --source community
-python -I -S scripts/catalog.py --resolve pvt-agent --kind agent --source community --revision 011fc3d112b094c9ee5b8778422544a60a995dd8
+python scripts/catalog.py "separator train" --kind skill --basis neqsim-java
+python scripts/catalog.py --resolve neqsim-forward-separator-train --kind skill --source community --basis neqsim-java
 ```
 
-The result identifies the root and each mandatory skill by repository,
-kind, ID, commit and path. Prerequisites precede their consumers.
-Optional context remains available through `--details`. A stale root
-commit or missing required owner stops resolution. The commands read
-the installed index offline and do not run the selected code.
-
-When updating pins, review the explicit links from community workflows
-to core skills in `scripts/workflow_registry.py` under the session skill.
-Other mandatory links stay within their declaring family. Check the
-extracted archives with `python tests/test_workflow_registry.py` from
-the repository root before releasing.
+Add `--revision` with the full root commit from `references/sources.json`
+to check a saved selection. Resolution returns the root and mandatory skills
+in prerequisite order with pinned source links. The basis filter applies to
+the root. Inspect each dependency's own basis before using it. A null basis
+means the publisher provided no classification. These declarations do not
+establish that a calculation ran or was validated.
 
 Contributors can use the [cross-platform development prompt](docs/development-prompt.md) to plan, implement and qualify one improvement at a time.
 

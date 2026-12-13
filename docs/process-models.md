@@ -169,3 +169,17 @@ Ask the user where to keep the file at the start. Save after every accepted chan
 - **PFD sheets.** A3 only, black and white, no one-sheet option.
 
 Issues for these (filed in `EvenSol/NeqSim-Colab` because `equinor/neqsim` was not reachable): [#234](https://github.com/EvenSol/NeqSim-Colab/issues/234) valve pressure, [#235](https://github.com/EvenSol/NeqSim-Colab/issues/235) `manageSession`, [#236](https://github.com/EvenSol/NeqSim-Colab/issues/236) Mermaid node, [#238](https://github.com/EvenSol/NeqSim-Colab/issues/238) PFD sheets and colour, [#239](https://github.com/EvenSol/NeqSim-Colab/issues/239) `runProcess` size, [#240](https://github.com/EvenSol/NeqSim-Colab/issues/240) utilization basis. Move them to `equinor/neqsim` when access is available.
+
+## Choosing a view in the host
+
+| Host capability | Deliverable |
+| --- | --- |
+| Local interactive HTML | Open the trusted self-contained report with diagram and stream table together. Verify matching tags. |
+| Attachments with scripts blocked | Return the offline HTML, a static SVG or PNG and a CSV of the same run. |
+| Text only | Show a compact table of stream ID, temperature, pressure and mass flow with units. Link available artifacts. |
+
+Use the same solved case revision and timestamp for every view. A saved page
+is a snapshot. After changing the case, rerun it and replace both views.
+When the server omits fields, retrieve those values before drawing. Mark
+assumed positions, unsized lines and unknown properties explicitly. Only call
+geometry to scale when the dimensions, axes and units have been checked.

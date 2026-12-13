@@ -20,19 +20,34 @@ Check these prompts against the generated records when testing a client.
 20, 25 and 30 °C. Check both phase compositions and component balances.
 Return the replay file and give its SHA-256 separately.”
 
-Download [the 0.1.10 study](wet-gas-0.1.10.json) as raw bytes. Use the
-matching session ZIP from the same commit. From its extracted skill
-directory, with the pinned runner cached, run
+For 0.1.12, download [the public replay](wet-gas-0.1.12.json) as raw
+bytes. With the matching session skill and cached Java runner, run
 
 ```sh
-NEQSIM_OFFLINE=1 python -I -S scripts/replay_water.py --verify wet-gas-0.1.10.json --sha256 02dda9bdb811d2b661831bc823a280607af3eb8152ed7266b344a22c3a3ada31
+NEQSIM_OFFLINE=1 python -I -S scripts/replay_water.py --verify wet-gas-0.1.12.json --sha256 880a8f497a60a3897a50ca1e839b42442ec05bd3b2db778f65e0f26619c76818
 ```
 
-The 0.1.10 file came from a local Java MCP run in a Claude Code cloud session
-on 13 December 2026. The earlier [0.1.9 study](wet-gas-0.1.9.json) came from a
-Codex CLI installation on 12 December 2026. Verify it only with the 0.1.9
-package, because the plugin version is one of its pins (digest
-`45c2a7aecd9f451a7c71395bab475c84bcb68f0501b89722b6a7ad08f3d93d11`). The water content is the same in both. The predicted water content in the gas
+This fixed example was captured on 13 December 2026 through local Java MCP.
+For a [client transfer trial](../docs/client-checks.md#public-case-01-across-installations),
+request a fresh capture with the evaluator's trial ID. A fixed example cannot
+pass that check.
+
+### Earlier versions
+
+Download [the 0.1.11 study](wet-gas-0.1.11.json) as raw bytes. From the
+matching extracted session skill directory, with the pinned runner cached,
+run
+
+```sh
+NEQSIM_OFFLINE=1 python -I -S scripts/replay_water.py --verify wet-gas-0.1.11.json --sha256 fded1831370057203afa841b7b90b64c78642a6ae902773b1094c00ed71146d2
+```
+
+This example came from the locally installed Codex CLI plugin scripts and
+Java MCP on 13 December 2026. Compare the recorded agent and feed screen
+with `python -I -S scripts/catalog.py --resolve pvt-agent --kind agent --source community`.
+The screen checks the input. The phase results come from the Java flash.
+
+The predicted water content in the gas
 rises from 686.814 to 919.538 to 1218.708 molar ppm on a wet basis. The
 aqueous phase persists at all three temperatures. As the temperature
 rises, more water enters the gas at equilibrium. The phase fractions in
@@ -41,6 +56,14 @@ per mole of feed. This is a regression example with no experimental
 reference. Retain its original pins when testing a later version. See
 [the client checks](../docs/client-checks.md#public-case-01-across-installations)
 for a fresh capture.
+
+For the [0.1.10 study](wet-gas-0.1.10.json), use the matching session ZIP and
+SHA-256 `02dda9bdb811d2b661831bc823a280607af3eb8152ed7266b344a22c3a3ada31`.
+
+For an earlier comparison use the [0.1.9 study](wet-gas-0.1.9.json) with
+the [matching 0.1.9 build](https://github.com/equinor/neqsim-plugins/actions/runs/49115115881)
+and SHA-256 `45c2a7aecd9f451a7c71395bab475c84bcb68f0501b89722b6a7ad08f3d93d11`.
+Each version verifies its own contract. Compare the results after replay.
 
 ### Independent check of the aqueous phase
 

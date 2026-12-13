@@ -87,6 +87,7 @@ class Registry:
             ordered[identity] = {
                 **row,
                 "revision": pin,
+                "calculation_basis": meta.get("calculation_basis"),
                 "url": f"https://github.com/equinor/{owner}/blob/{pin}/{row['path']}",
             }
 

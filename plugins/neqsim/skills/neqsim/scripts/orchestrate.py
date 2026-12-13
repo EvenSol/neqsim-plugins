@@ -48,6 +48,7 @@ def plan(request, refs=REFS):
         return {
             "id": row["id"],
             "revision": row["revision"],
+            "calculation_basis": row["calculation_basis"],
             "source": row["repo"] + "/" + row["path"],
         }
 

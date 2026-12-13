@@ -1,5 +1,6 @@
 """Verify the installed session record through the separate public pack launcher."""
 
+import argparse
 import json
 import os
 from pathlib import Path
@@ -63,23 +64,23 @@ def aqueous_screen(session, community, request):
     predictions = {point.pressure_bara: predict(point) for point in points}
     score = compare_points(points, lambda point: predictions[point.pressure_bara])
     assert score.n_points == len(measured) and score.n_skipped == 0
-    print(json.dumps(score.to_dict(), allow_nan=False))
     assert score.fraction_within_uncertainty == 1.0
     # Deliberately substitute mol/g for mol/kg and require rejection.
     wrong = compare_points(
         points, lambda point: predictions[point.pressure_bara] / 1000
     )
     assert wrong.fraction_within_uncertainty == 0
+    return score.to_dict()
 
 
-def verify(session_root, record):
+def verify(session_root, attachment, sha256, trial):
     # Run with python -I -S. Ambient installations must not mask missing files.
     sys.path.insert(0, str(session_root / "skills/neqsim/scripts"))
     from mcp_stdio import StdioSession, invoke, java_environment, resolve_jar, verified
-    from replay_water import compare, contract, extract
+    from replay_water import compare, contract, extract, read_replay
 
     case = contract()
-    assert record["case"] == case
+    saved, digest = read_replay(attachment, case, sha256, trial)
     with TemporaryDirectory() as tmp:
         full = Path(tmp)
         with ZipFile(ROOT / "dist/neqsim-public-packs.zip") as archive:
@@ -107,7 +108,8 @@ def verify(session_root, record):
         assert config["command"] == "java" and config["type"] == "stdio"
         assert config["args"] == ["${PLUGIN_ROOT}/servers/NeqsimMcpLauncher.java"]
         jar = resolve_jar()
-        assert verified(jar)
+        if not verified(jar):
+            raise ValueError("Qualification requires the pinned release runner")
         env = java_environment()
         env.update(
             NEQSIM_MCP_JAR=str(jar), PLUGIN_ROOT=str(core), PATH=os.environ["PATH"]
@@ -119,10 +121,57 @@ def verify(session_root, record):
                 extract(invoke(session, "runFlash", request), request)
                 for request in case["requests"]
             ]
-            compare(results, record["results"])
-            aqueous_screen(session, community, case["requests"][1])
-        print("Public launcher and extracted community PVT workflow checks passed")
+            compare(results, saved)
+            screen = aqueous_screen(session, community, case["requests"][1])
+        return {
+            "operation": "verified",
+            "route": "full-pack-stdio",
+            "artifact_sha256": digest,
+            "transfer_checked": sha256 is not None,
+            "trial": trial,
+            "trial_checked": trial is not None,
+            "wet_gas_water_ppm_mol": [
+                row["phases"][0]["composition"]["water"] * 1e6 for row in results
+            ],
+            "aqueous_screen": screen,
+        }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument(
+        "session_root",
+        type=Path,
+        nargs="?",
+        help="trusted extracted session plugin (defaults to the bundled session ZIP)",
+    )
+    parser.add_argument("attachment", type=Path, help="retrieved case 01 JSON")
+    parser.add_argument("--trial", help="ID supplied before capture")
+    parser.add_argument("--sha256", help="digest from the sender's receipt")
+    args = parser.parse_args()
+    if not __debug__:
+        parser.error("Qualification requires Python assertions")
+    try:
+        with TemporaryDirectory() as tmp:
+            session = args.session_root
+            if session is None:
+                session = Path(tmp)
+                with ZipFile(ROOT / "dist/neqsim.zip") as archive:
+                    archive.extractall(session)
+            receipt = verify(session, args.attachment, args.sha256, args.trial)
+        print(json.dumps(receipt, allow_nan=False))
+    except (
+        ValueError,
+        OSError,
+        RuntimeError,
+        KeyError,
+        TypeError,
+        IndexError,
+        OverflowError,
+        AssertionError,
+    ) as exc:
+        parser.exit(1, f"Full pack verification failed: {exc or type(exc).__name__}\n")
 
 
 if __name__ == "__main__":
-    verify(Path(sys.argv[1]), json.loads(Path(sys.argv[2]).read_text()))
+    main()

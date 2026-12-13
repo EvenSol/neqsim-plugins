@@ -56,3 +56,25 @@ uncertainty is unavailable. Treat a missed target as a reason for review.
 With valid arguments, strict mode returns 2 after a completed comparison
 that misses a target. A failed calculation or replay cannot count as a
 verified study. Check the messages and report as well as the exit code.
+
+## Verify a separate case 01 attachment
+
+For the fixed 40 bara exercise at 20, 25 and 30 °C, use a matching
+study ZIP from a trusted build. Keep the received JSON outside the
+extracted study. Use the trial ID you supplied before capture and the
+SHA-256 returned separately by the sender.
+
+```sh
+python -I -S tests/full_pack_replay.py ../wet-gas.json --trial ID --sha256 DIGEST
+```
+
+The verifier reads the session contract, starts the full pack's local
+Java launcher and compares the returned phase results. It also checks
+six independent aqueous methane measurements at 25 °C. This aqueous
+check cannot establish gas-phase water accuracy. Run the 22-point study
+above for that comparison.
+
+Require exit code zero and a JSON receipt with `route` equal to
+`full-pack-stdio` and both `trial_checked` and `transfer_checked` true.
+A failed check provides no success receipt. An ordinary replay without
+a trial ID cannot establish which transfer supplied a file.
