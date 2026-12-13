@@ -219,15 +219,25 @@ def main():
         with (refs / "catalog.tsv").open(encoding="utf-8") as stream:
             rows = list(csv.DictReader(stream, delimiter="\t"))
         meta = json.loads((refs / "workflows.json").read_text(encoding="utf-8"))
-        skills = {row["id"] for row in rows if row["kind"] == "skill"}
+        sys.path.insert(0, str(scripts))
+        from workflow_registry import required_repo
+
+        skills = {(row["repo"], row["id"]) for row in rows if row["kind"] == "skill"}
+        names = {name for _, name in skills}
         agents = {}
         for row in rows:
             if row["repo"] != "neqsim-community-agents":
                 continue
             info = meta[row["repo"] + "/" + row["path"]]
-            for field in ("required_skills", "context_skills"):
-                expected = sorted(set(info.get(field, [])) - skills)
-                assert info.get("missing_" + field, []) == expected
+            missing = sorted(
+                name
+                for name in info.get("required_skills", [])
+                if (required_repo(row, name), name) not in skills
+            )
+            assert info.get("missing_required_skills", []) == missing
+            assert info.get("missing_context_skills", []) == sorted(
+                set(info.get("context_skills", [])) - names
+            )
             agents[row["id"]] = info.get("missing_required_skills", [])
         visible = run(
             sys.executable,
@@ -323,6 +333,8 @@ def main():
         subprocess.run([sys.executable, ROOT / "benchmarks" / study], check=True)
     for test in (
         "test_public_sources.py",
+        "test_catalog_discovery.py",
+        "test_workflow_registry.py",
         "test_mcp_status.py",
         "benchmark_session.py",
         "test_gas_water.py",

@@ -208,20 +208,32 @@ def build(args, repos):
             for key in ("description", "calculation_basis", "required_skills", "context_skills")
             if fields.get(key)
         }
+    sys.path.insert(0, str(SESSION / "skills/neqsim/scripts"))
+    from workflow_registry import required_repo
+
     # Discover every pinned source, but never install a native agent whose
     # mandatory skills are absent. Only the temporary source trees are staged.
     rows = list(csv.DictReader(io.StringIO(catalog), delimiter="\t"))
-    available = {row["id"] for row in rows if row["kind"] == "skill"}
+    available = {(row["repo"], row["id"]) for row in rows if row["kind"] == "skill"}
+    skill_names = {name for _, name in available}
     excluded = {}
     for row in rows:
-        if row["repo"] != "neqsim-community-agents":
-            continue
         key = row["repo"] + "/" + row["path"]
         info = metadata[key]
-        for field in ("required_skills", "context_skills"):
-            missing = sorted(set(info.get(field, [])) - available)
+        missing = sorted(
+            name
+            for name in info.get("required_skills", [])
+            if (required_repo(row, name), name) not in available
+        )
+        if row["repo"] != "neqsim-community-agents":
             if missing:
-                info["missing_" + field] = missing
+                raise SystemExit(f"Missing pinned skills for {key}: {missing}")
+            continue
+        if missing:
+            info["missing_required_skills"] = missing
+        context = sorted(set(info.get("context_skills", [])) - skill_names)
+        if context:
+            info["missing_context_skills"] = context
         if "missing_required_skills" in info:
             excluded[row["id"]] = info["missing_required_skills"]
             print("Withholding", row["id"], "missing", excluded[row["id"]])
