@@ -63,6 +63,9 @@ reference. Retain its original pins when testing a later version. See
 [the client checks](../docs/client-checks.md#public-case-01-across-installations)
 for a fresh capture.
 
+For the [0.1.10 study](wet-gas-0.1.10.json), use the matching session ZIP and
+SHA-256 `02dda9bdb811d2b661831bc823a280607af3eb8152ed7266b344a22c3a3ada31`.
+
 For an earlier comparison use the [0.1.9 study](wet-gas-0.1.9.json) with
 the [matching 0.1.9 build](https://github.com/equinor/neqsim-plugins/actions/runs/49115115881)
 and SHA-256 `45c2a7aecd9f451a7c71395bab475c84bcb68f0501b89722b6a7ad08f3d93d11`.
