@@ -178,6 +178,7 @@ def build_gas_water_study(stage):
             "benchmarks/gas-water-study.md",
             "benchmarks/gas_water.py",
             "tests/FlashReference.java",
+        "tests/full_pack_replay.py",
         ):
             source = ROOT / path
             if source.resolve() != ROOT.resolve() / path:
