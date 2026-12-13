@@ -335,6 +335,8 @@ def main():
         "test_public_sources.py",
         "test_catalog_discovery.py",
         "test_workflow_registry.py",
+        "test_flow_runner.py",
+        "test_reservoir_pack.py",
         "test_mcp_status.py",
         "benchmark_session.py",
         "test_gas_water.py",

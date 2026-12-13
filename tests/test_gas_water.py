@@ -123,6 +123,7 @@ class GasWaterTest(unittest.TestCase):
                     "LICENSE",
                     "benchmarks/gas_water.py",
                     "tests/FlashReference.java",
+                    "tests/full_pack_replay.py",
                     "dist/neqsim.zip",
                     "dist/neqsim-public-packs.zip",
                 ],

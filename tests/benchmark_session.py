@@ -54,10 +54,14 @@ async def benchmark(folder):
         capture = json.loads(saved.read_text())
         # Replay the published attachment with its own release only. Use
         # numerical tolerances for results, not a hash of a new simulation.
-        if capture["case"]["plugin_version"] == "0.1.11":
-            public = ROOT / "benchmarks/wet-gas-0.1.11.json"
+        version = capture["case"]["plugin_version"]
+        public = ROOT / "benchmarks" / f"wet-gas-{version}.json"
+        if version == "0.1.12":
             checksum = (
-                "fded1831370057203afa841b7b90b64c78642a6ae902773b1094c00ed71146d2"
+                "880a8f497a60a3897a50ca1e839b42442ec05bd3b2db778f65e0f26619c76818"
+            )
+            assert checksum in (ROOT / "benchmarks/README.md").read_text(
+                encoding="utf-8"
             )
             assert receipt("--verify", public, "--sha256", checksum)["transfer_checked"]
         handoff = capture["case"]["workflow"][0]
@@ -96,33 +100,100 @@ async def benchmark(folder):
                 assert abs(phase["mole_fraction"] - expected["mole_fraction"]) <= 1e-8
                 for name, value in expected["composition"].items():
                     assert abs(phase["composition"][name] - value) <= 1e-8
-        subprocess.run(
-            [
-                sys.executable,
-                "-I",
-                "-S",
-                ROOT / "tests/full_pack_replay.py",
-                folder,
-                saved,
-            ],
-            check=True,
-        )
+        # Use only the extracted portable kit, without the original checkout.
+        kit = Path(retrieval) / "kit"
+        with ZipFile(ROOT / "dist/neqsim-gas-water-study.zip") as archive:
+            archive.extractall(kit)
+        full_command = [
+            sys.executable,
+            "-I",
+            "-S",
+            kit / "tests/full_pack_replay.py",
+            saved,
+        ]
         # Physical identity, not list order, defines each phase.
         capture["results"][0]["phases"].reverse()
         saved.write_text(json.dumps(capture))
         subprocess.run([*command, "--verify", saved], check=True)
 
         def rejected(message, *args, **env):
-            process = subprocess.run(
-                [*command, "--verify", saved, *args],
-                capture_output=True,
-                text=True,
-                env={**os.environ, **env},
-            )
-            assert process.returncode != 0 and message in process.stderr, process.stderr
+            for verifier in ([*command, "--verify", saved], full_command):
+                process = subprocess.run(
+                    [*verifier, *args],
+                    capture_output=True,
+                    text=True,
+                    env={**os.environ, **env},
+                )
+                assert (
+                    process.returncode != 0 and message in process.stderr
+                ), process.stderr
+                assert not process.stdout, process.stdout
 
-        # The reordered phases are equivalent, but this is a different file.
+        # A byte-identical public example can pass ordinary digest verification.
+        # An evaluator supplies a separate ID before each live client trial.
         invalid = {"NEQSIM_MCP_JAR": str(saved)}
+
+        def new_trial():
+            return subprocess.check_output(
+                [*command, "--new-trial"], text=True, env={**os.environ, **invalid}
+            ).strip()
+
+        trial = new_trial()
+        other = new_trial()
+        assert trial != other
+        assert not verified_file["trial_checked"]
+        saved.write_bytes(original.read_bytes())
+        rejected(
+            "Missing or mismatched trial ID",
+            "--trial",
+            trial,
+            "--sha256",
+            digest,
+            **invalid,
+        )
+        tagged = output / "trial.json"
+        ticket = receipt("--capture", tagged, "--trial", trial)
+        assert ticket["trial"] == trial and not ticket["trial_checked"]
+        saved.write_bytes(tagged.read_bytes())
+        assert json.loads(saved.read_bytes())["case"] == capture["case"]
+        proof = ["--sha256", ticket["artifact_sha256"]]
+        rejected("Missing or mismatched trial ID", "--trial", other, *proof, **invalid)
+        rejected("Missing or mismatched trial ID", *proof, **invalid)
+        rejected("requires --sha256", "--trial", trial, **invalid)
+        rejected(
+            "Expected a public trial ID", "--trial", "untrusted", *proof, **invalid
+        )
+        rejected("SHA-256 mismatch", "--trial", trial, "--sha256", digest, **invalid)
+        # A matching digest cannot make ambiguous JSON a valid attachment.
+        duplicate = tagged.read_bytes().replace(
+            b'"trial":', b'"trial": "stale", "trial":', 1
+        )
+        saved.write_bytes(duplicate)
+        rejected(
+            "Duplicate JSON field",
+            "--trial",
+            trial,
+            "--sha256",
+            hashlib.sha256(duplicate).hexdigest(),
+            **invalid,
+        )
+        saved.write_bytes(tagged.read_bytes())
+        checked = receipt("--verify", saved, "--trial", trial, *proof)
+        full = json.loads(
+            subprocess.check_output([*full_command, "--trial", trial, *proof], cwd=kit)
+        )
+        assert full["route"] == "full-pack-stdio"
+        for field in ("trial", "trial_checked", "transfer_checked", "artifact_sha256"):
+            assert full[field] == checked[field]
+        assert full["aqueous_screen"]["n_points"] == 6
+        print(json.dumps(full, allow_nan=False))
+        assert (
+            checked["trial"] == trial
+            and checked["trial_checked"]
+            and checked["transfer_checked"]
+        )
+        saved.write_text(json.dumps(capture))
+        # The reordered phases are equivalent, but this is a different file.
         rejected("SHA-256 mismatch", "--sha256", digest, **invalid)
         # A feed screen must never be promoted to solver evidence in transit.
         check_skill["calculation_basis"] = "neqsim-java"
@@ -137,6 +208,15 @@ async def benchmark(folder):
             )
         )
         rejected("Duplicate JSON field", **invalid)
+        for field, bad in (
+            ("status", "failed"),
+            ("converged", False),
+            ("quality_gate", "failed"),
+        ):
+            record = json.loads(original.read_bytes())
+            record["results"][0][field] = bad
+            saved.write_text(json.dumps(record))
+            rejected("Rejected failed or unqualified saved flash", **invalid)
         saved.write_text(json.dumps(capture))
         # Reject a non-runner override even though ordinary local sessions
         # allow an explicit operator-provided JAR.
@@ -153,10 +233,7 @@ async def benchmark(folder):
         pins["neqsim"] = previous
         capture["case"]["requests"][0]["pressureUnit"] = "barg"
         saved.write_text(json.dumps(capture))
-        failed = subprocess.run(
-            [*command, "--verify", saved], capture_output=True, text=True
-        )
-        assert failed.returncode != 0 and "Incompatible public case" in failed.stderr
+        rejected("Incompatible public case", **invalid)
         assert subprocess.run(
             [*command, "--capture", saved], capture_output=True
         ).returncode
