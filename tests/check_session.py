@@ -3,6 +3,7 @@
 import csv
 import json
 import math
+import os
 import struct
 import subprocess
 import sys
@@ -92,6 +93,10 @@ def main():
         archive.extractall(tmp)
         scripts = Path(tmp) / "skills/neqsim/scripts"
         check_catalog(scripts)
+        subprocess.check_call(
+            [sys.executable, ROOT / "tests/test_e300_case.py"],
+            env={**os.environ, "NEQSIM_CASE_SCRIPTS": str(scripts)},
+        )
         assert (scripts.parent / "references/engineering-history.md").is_file()
         with TemporaryDirectory() as project:
             history = [
@@ -320,6 +325,7 @@ def main():
         "test_public_sources.py",
         "test_mcp_status.py",
         "benchmark_session.py",
+        "test_gas_water.py",
         "enterprise_example.py",
         "enterprise_upgrade.py",
         "test_local_workflows.py",

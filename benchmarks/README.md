@@ -82,6 +82,104 @@ This screens dissolved methane only. The data cannot qualify gas-phase
 water, other temperatures, saline fluids or hydrate equilibrium. No
 independence from historical parameter fitting is assumed.
 
+### Independent check of water in methane gas
+
+“Can a small average error hide a poor prediction at one pressure?”
+Before running the study, predict the direction of the change in water
+mole fraction when compressing saturated methane at 283 K. Assume liquid
+water remains present. Compare the points at 28.22 and 43.74 bara.
+
+Download and extract `neqsim-gas-water-study.zip` from the CI artifact
+and run the commands below from the extracted folder. Leave both ZIPs
+in its `dist/` intact. The [standalone instructions](gas-water-study.md)
+include a prediction exercise. Alternatively, build the two plugin ZIPs
+in a checkout and run the same commands there. The benchmark uses
+`tests/FlashReference.java` for its Java-only reference path. Use a new
+output path. For offline testing, first cache the pinned Java runner
+and set `NEQSIM_OFFLINE=1`.
+
+```sh
+python benchmarks/gas_water.py gas-water.json --require-targets
+```
+
+Retrieve the saved file on another executor. Supply the original
+`artifact_sha256` printed on stderr in place of DIGEST. Use Python 3.12
+and a JDK 21 with source-file execution. This command needs no Python
+site packages.
+
+```sh
+python -I -S benchmarks/gas_water.py --verify gas-water.json --sha256 DIGEST --require-targets
+```
+
+The verifier checks the original bytes and pins before resolving the
+runner. It executes only the installed benchmark inputs and compares the
+entire numerical report, including the worst point and the two accuracy
+decisions. Elapsed time must be positive and peak RSS must be a positive
+integer byte count or null on platforms without this measurement. These
+observations and the direct reference route can differ across machines.
+Negative or out-of-tolerance absolute residuals invalidate a report before
+execution. A digest detects changes in transit when obtained separately.
+It does not authenticate a sender.
+
+The direct check uses the matching wheel via JPype when available.
+If the wheel is absent, the JDK executes the reference against the
+checksum-verified runner JAR in one separate process. A mismatched wheel,
+blocked tool or failed MCP calculation stops the study. No direct check
+can replace a failed MCP result.
+
+
+**Expected outcome for NeqSim 3.31.0** The command writes the report and
+exits 2 because the largest error exceeds the comparison target. Without
+`--require-targets`, a completed comparison returns 0 and still reports
+`meets_both_targets`. A failed flash stops the study. CI tests the numerical
+baseline and the accuracy decision separately.
+
+#### Data and method
+
+[Chapoy et al., J. Chem. Eng. Data 50 (2005), 1157–1161, Table 5](https://doi.org/10.1021/je049615s)
+provides 22 binary measurements over 277.8–297.9 K and 0.491–4.374 MPa.
+Use the experimental column only. Exclude the ethane and n-butane mixture.
+Multiply the reported values by 0.0001 for wet gas mole fraction and the
+pressures by 10 for bara. The extracted community ThermoML skill converts
+pressure and scores these manually transcribed measurements. The script
+uses the paper directly, without a ThermoML archive lookup.
+
+The synthetic 90/10 mol% feed provides both gas and aqueous phases at
+each measured state. The session runs local Java MCP first. A separate JVM
+checks both phase amounts and compositions within 1e-8 and
+the relative mismatch of component fugacities within 1e-5, as in the
+teaching lab. These numerical checks are separate from physical accuracy.
+No interpolation to the lab's 40 bara or extrapolation to 303.15 K is
+implied. The comparison covers fluid phases only. No independence from
+prior parameter fitting is assumed.
+
+#### Answer and limitations
+
+At 283 K the measured water content falls from 530 to 313 wet molar ppm.
+With liquid water present, its equilibrium fugacity constrains the product
+of pressure, gas water mole fraction and fugacity coefficient. At 43.74
+bara the table gives 3.13 × 0.0001 × 1,000,000 = 313 ppm. SRK-CPA gives
+341.53 ppm, or 9.115% high. At 28.22 bara the prediction is 494.75 ppm,
+6.65% low. A common multiplicative correction would move one result
+further from the measurement.
+
+| Metric over 22 points | NeqSim 3.31.0 | Comparison target |
+| --- | ---: | ---: |
+| Mean absolute percentage deviation | 2.7494% | ≤ 3.1% |
+| Largest absolute percentage deviation | 9.1146% | ≤ 8.6% |
+
+These screening targets use the published mean and the larger of the
+two reported maximum deviations for the paper's comparison methods.
+They are engineering comparisons. The paper reports water detector
+calibration accuracy of ±4%, which does not establish a combined
+uncertainty for gas mole fraction. The report leaves that field null.
+
+Four additional flashes combine ±0.02 K and ±1 kPa around 283 K and
+43.74 bara using the instrument bounds. Predictions span 341.03–342.03
+ppm, far short of explaining the difference. These four states are
+excluded from the accuracy score. Check a second experimental source
+near this pressure before considering any parameter change.
+
 ## 02, 03, 09 — Interface checks
 
 “Show the SRK phase envelope for 85/8/4/2/1 mol% methane, ethane, propane,

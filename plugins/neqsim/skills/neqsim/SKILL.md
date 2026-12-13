@@ -52,6 +52,34 @@ Open the selected workflow and its required skills. Use local pinned checkouts, 
 
 Report the actual engine version, model, input basis, units and numerical results. Preserve model warnings and distinguish component-balance checks from validation against measured data.
 
+## Reuse a standalone E300 fluid in another session
+
+For a feed equilibrium calculation put `{"temperature":"80 C","pressure":"50 bara"}` in `case.json`.
+For a separator study add both `"flowRate":"10000 kg/hr"` and `"separator":"HP"`.
+The same four fields work in XML, for example
+`<simulation temperature="353.15 K" pressure="50 bara" flowRate="10000 kg/hr" separator="HP"/>`.
+Use C, °C or K, absolute bara and kg/hr or kg/h. Omit flow and separator together for the single feed.
+The feed-only case uses the engine flow basis. Interpret intensive properties only.
+
+From the skill directory run
+
+```sh
+python scripts/e300_case.py save case.json reservoir.e300 saved.case.json
+python scripts/e300_case.py run saved.case.json
+```
+
+Use an explicit trusted standalone ASCII deck without INCLUDE. Inputs and saved file each have a 2 MiB limit.
+Save checks the case shape and embeds the exact deck with its SHA-256. It never overwrites an existing file.
+The checksum detects accidental deck damage. It does not authenticate the file.
+Run checks the pinned release, materializes a temporary deck and calls the local Java MCP runProcess tool.
+Check the response for convergence, warnings and balance evidence. Saving alone does not validate EOS data.
+This compact input supports only a feed or one separator. Use the standard process tool for other flowsheets.
+
+The saved JSON contains the **full reservoir fluid**. Keep it in approved project storage.
+Transfer only that file to a compatible session with the same release, then run the second command there.
+The file stores the case definition without solved state or results. To change conditions, edit the case
+fields in a copy. The synthetic regression deck comes from equinor/neqsim#5532.
+
 ## Engineering history (opt-in)
 
 For an engineering study where the user wants persistent history, first agree on an approved project storage path and classification. Read `references/engineering-history.md`. Use `scripts/engineering_history.py --db PATH` to create a study, record candidate, actual simulation, validation, decision and gap events, search earlier studies and export a versioned manifest. Record actual engine provenance, units, failed runs and warnings. Never claim a completed event is independently validated. Do not automatically publish history, execute stored code or transfer private records across projects. If storage is ephemeral, tell the user and offer an export to approved persistent storage. For full reports and core task workflows, continue using the existing pinned upstream skills.

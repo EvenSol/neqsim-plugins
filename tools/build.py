@@ -168,6 +168,23 @@ def isolate_sources(repos, workspace, revisions):
     return isolated
 
 
+def build_gas_water_study(stage):
+    """Package the two validated public archives and only the study's source files."""
+    with ZipFile(stage / "neqsim-gas-water-study.zip", "w") as kit:
+        for name in ("neqsim.zip", "neqsim-public-packs.zip"):
+            kit.write(stage / name, "dist/" + name)
+        for path in (
+            "LICENSE",
+            "benchmarks/gas-water-study.md",
+            "benchmarks/gas_water.py",
+            "tests/FlashReference.java",
+        ):
+            source = ROOT / path
+            if source.resolve() != ROOT.resolve() / path:
+                raise ValueError(f"Study source must not be a symlink: {path}")
+            kit.write(source, "README.md" if path.endswith(".md") else path)
+
+
 def build(args, repos):
     devtools = repos["neqsim"] / "devtools"
     sys.path.insert(0, str(devtools))
@@ -319,7 +336,12 @@ def build(args, repos):
             path.write_text(json.dumps(catalog, indent=2) + "\n", encoding="utf-8")
         shutil.copy2(REFERENCES / "sources.json", full / "sources.json")
         zip_tree(full, stage / "neqsim-public-packs.zip")
-        for name in ("neqsim.zip", "neqsim-public-packs.zip"):
+        build_gas_water_study(stage)
+        for name in (
+            "neqsim.zip",
+            "neqsim-public-packs.zip",
+            "neqsim-gas-water-study.zip",
+        ):
             shutil.copyfile(stage / name, args.out / name)
 
 
