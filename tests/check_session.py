@@ -325,6 +325,7 @@ def main():
         "test_public_sources.py",
         "test_mcp_status.py",
         "benchmark_session.py",
+        "test_gas_water.py",
         "enterprise_example.py",
         "enterprise_upgrade.py",
         "test_local_workflows.py",

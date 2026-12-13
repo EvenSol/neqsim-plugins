@@ -50,6 +50,20 @@ class PublicSourcesTest(unittest.TestCase):
             self.assertFalse((view / "private").exists())
             self.assertFalse((view.parent / "neqsim-enterprise-skills").exists())
 
+    def test_study_does_not_follow_local_overlays(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            stage = root / "stage"
+            stage.mkdir()
+            for name in ("neqsim.zip", "neqsim-public-packs.zip"):
+                (stage / name).write_bytes(b"public")
+            (root / "private").write_text("synthetic marker")
+            (root / "LICENSE").symlink_to(root / "private")
+            with patch.object(build, "ROOT", root), self.assertRaisesRegex(
+                ValueError, "symlink"
+            ):
+                build.build_gas_water_study(stage)
+
     def test_extra_private_source_rejected_before_fetch(self):
         revisions = json.loads((build.REFERENCES / "sources.json").read_text())
         revisions["fictional-private-skills"] = "0" * 40
