@@ -21,7 +21,8 @@ Check these prompts against the generated records when testing a client.
 Return the replay file and give its SHA-256 separately.”
 
 Download [the 0.1.9 study](wet-gas-0.1.9.json) as raw bytes. Use the
-matching session ZIP from the same commit. From its extracted skill
+matching 0.1.9 session ZIP from [the original release candidate](https://github.com/EvenSol/neqsim-plugins/actions/runs/49077406913).
+For a newer plugin, capture a fresh file using the [client procedure](../docs/client-checks.md#public-case-01-across-installations). From its extracted skill
 directory, with the pinned runner cached, run
 
 ```sh
