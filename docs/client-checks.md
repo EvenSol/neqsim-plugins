@@ -202,3 +202,20 @@ local Java MCP and the JDK reference. The negative offline test used
 an empty cache and produced no result or receipt. The study ZIP is an
 exercise for a code executor. For plugin installation use `neqsim.zip`
 and collect separate evidence of conversational selection and delivery.
+
+### Reservoir skill compatibility in 0.1.12
+
+Run `python tests/test_reservoir_pack.py` after building the archives with
+the pinned wheel installed. It checks the metric annual summary adapter
+and the packaged three-well example with direct Java through JPype. The
+example specifies wellhead conditions. It exercises a two-fluid tieback,
+two separation stages, gas recompression and water pumping. The test
+retains high discharge temperature and pump suction review flags even
+when pressure and mass balance checks pass. A failed zero-rate multiplier
+must produce no output. The repeated valid case must match the first to
+1e-8 relative tolerance, a same-engine repeatability check.
+
+These are local compatibility checks. A live reservoir handoff still
+needs a reviewed deck, an approved Flow executable, exported annual
+observations and a compatible solver. Inspect the installed MCP schema
+before requesting forecast actions. See the [handoff procedure](../plugins/neqsim/skills/neqsim/references/reservoir-handoff.md).
