@@ -4,7 +4,65 @@ How to build a process model with NeqSim in a Claude, ChatGPT or Copilot session
 
 The simulation, sweeps, model versions and professional reports all come from NeqSim and its community agents and skills. This plugin adds only what is specific to the hosts: where a process is kept between sessions, and what to do when a host cannot show a page. A worked example is in [`examples/process-persistence`](../examples/process-persistence).
 
-## The idea
+## Quick start for plugin users
+
+You work with a process model by talking to Claude or ChatGPT in plain language. The plugin starts NeqSim in the session, builds the model, solves it and reports the result. The one thing you must do yourself is **keep the process file**, because the session is wiped when it ends.
+
+### 1. Build and solve
+
+> Use NeqSim to build a two-stage separation. Feed: 100,000 kg/hr at 50 °C and 60 bara with 70 mol% methane, 8% ethane, 5% propane, 1.5% i-butane, 2.5% n-butane, 1.5% n-pentane, 2% n-hexane, 7.5% nC10, 1.5% CO2 and 0.5% nitrogen. Use SRK. HP separator, a valve down to 10 bara, then an LP separator. Show the stream table and check the mass and energy balance.
+
+Give temperatures, pressures (absolute, bara), flows with units, the composition and the equation of state. If something is missing, Claude should ask or say which assumption it made.
+
+### 2. Change it and see what moved
+
+> Lower the LP valve outlet pressure to 5 bara and show what changed.
+
+> Show the LP pressure from 3 to 25 bara: gas rate, liquid rate and liquid temperature.
+
+A change means editing the process definition and solving again. A sweep runs one input over a list of values in one go.
+
+### 3. Save the process
+
+> Save this process as a JSON file. Put it in my Google Drive in a folder called "NeqSim processes".
+
+or, on any host:
+
+> Give me the process definition as a file I can download.
+
+Claude should say where the file went. Save again after every change you want to keep.
+
+### 4. Resume in a later session
+
+> Load the attached process file, run it again and tell me the final liquid rate. Last time it was 45,183 kg/hr.
+
+Attach the file (or point to it in Drive or your project files). Claude rebuilds the model from it. With the same NeqSim version the numbers match. This plugin release uses NeqSim 3.31.0.
+
+### 5. Get a professional report
+
+> Make a process study report for this model with the NeqSim process-study-report workflow.
+
+This uses NeqSim's own report workflow for stream and composition tables, balances and flow diagrams. We have not run it inside the plugin yet, so ask for it as a separate step and check what you get.
+
+### What to check every time
+
+- The solver finished and there are no warnings.
+- Mass balance and energy balance errors are tiny.
+- Pressures make sense. NeqSim does not warn when a valve is set to raise pressure, so look at the pressures yourself.
+- Units are what you meant (bara, kg/hr, °C).
+- The result is a model result. It is not validated against measurements.
+
+### What works where
+
+| Host | Status |
+| --- | --- |
+| Claude | Building, solving, sweeps and saving the file to Google Drive were tested. A saved file was found and rebuilt with identical results. Which connectors you have depends on your account and organization |
+| ChatGPT | Install from the built ZIP. Saving works by downloading the file and attaching it in the next chat. We have not tested process models in ChatGPT |
+| Codex and Copilot | Not tested for process models |
+
+A file in your own Drive, project files or git repository is the most reliable. Nothing is kept for you by the plugin.
+
+## How it works
 
 A cloud session is temporary. The container is wiped when it ends. So the user keeps one small text file: the **NeqSim process definition** (JSON with a `fluid` block and an ordered `process` list). It holds no results. Each session rebuilds and solves the model from it with NeqSim.
 
