@@ -29,6 +29,26 @@ class WorkflowTest(unittest.TestCase):
     def setUp(self):
         self.registry = self.module.Registry(self.refs)
 
+    def test_study_workflows_resolve_from_community_pin(self):
+        for name in (
+            "neqsim-flowsheet-optimization",
+            "neqsim-gor-rate-sweep",
+            "neqsim-debottlenecking-options",
+            "neqsim-export-product-check",
+            "neqsim-screening-plot-plan",
+            "neqsim-lab-report-to-e300",
+            "neqsim-flowline-solids-study",
+            "neqsim-water-mixing-scale-study",
+            "neqsim-process-model-lifecycle",
+        ):
+            with self.subTest(name=name):
+                repo = self.module.SKILLS
+                item = self.registry.resolve(repo, "skill", name)["workflow"]
+                self.assertEqual(item["revision"], self.registry.pins[repo])
+                self.assertTrue(item["path"].endswith(f"/{name}/SKILL.md"))
+                details = self.registry.metadata[repo + "/" + item["path"]]
+                self.assertTrue(details["description"])
+
     def test_public_catalog_closure(self):
         with ZipFile(ROOT / "dist/neqsim-public-packs.zip") as bundle:
             self.assertEqual(

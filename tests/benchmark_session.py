@@ -55,15 +55,39 @@ async def benchmark(folder):
         # Replay the published attachment with its own release only. Use
         # numerical tolerances for results, not a hash of a new simulation.
         version = capture["case"]["plugin_version"]
-        public = ROOT / "benchmarks" / f"wet-gas-{version}.json"
-        if version == "0.1.12":
+        if version == "0.1.13":
+            public = ROOT / "benchmarks" / "wet-gas-0.1.13.json"
             checksum = (
-                "880a8f497a60a3897a50ca1e839b42442ec05bd3b2db778f65e0f26619c76818"
+                "5951f53307d2f7e3045a0a63b945868bb150aecde44cd9d6ec130df885e132e1"
             )
             assert checksum in (ROOT / "benchmarks/README.md").read_text(
                 encoding="utf-8"
             )
             assert receipt("--verify", public, "--sha256", checksum)["transfer_checked"]
+            # The earlier 0.1.12 build used a different community catalog.
+            # Its valid digest must not override a source revision mismatch.
+            from replay_water import compare
+
+            archived = ROOT / "benchmarks" / "wet-gas-0.1.12.json"
+            old_digest = (
+                "880a8f497a60a3897a50ca1e839b42442ec05bd3b2db778f65e0f26619c76818"
+            )
+            raw = archived.read_bytes()
+            assert hashlib.sha256(raw).hexdigest() == old_digest
+            mismatch = Path(retrieval) / "different-catalog.json"
+            altered = json.loads(public.read_bytes())
+            altered["case"]["source_revisions"] = json.loads(raw)["case"]["source_revisions"]
+            mismatch.write_text(json.dumps(altered), encoding="utf-8")
+            for incompatible in (archived, mismatch):
+                incompatible_digest = hashlib.sha256(incompatible.read_bytes()).hexdigest()
+                failed = subprocess.run(
+                    [*command, "--verify", incompatible, "--sha256", incompatible_digest],
+                    capture_output=True,
+                    text=True,
+                )
+                assert failed.returncode != 0 and not failed.stdout
+                assert "Incompatible public case" in failed.stderr, failed.stderr
+            compare(capture["results"], json.loads(raw)["results"])
         handoff = capture["case"]["workflow"][0]
         assert handoff["id"] == "pvt-agent"
         check_skill = handoff["skills"][0]
