@@ -42,7 +42,14 @@ Attach the file (or point to it in Drive or your project files). Claude rebuilds
 
 > Make a process study report for this model with the NeqSim process-study-report workflow.
 
-This uses NeqSim's own report workflow for stream and composition tables, balances and flow diagrams. We have not run it inside the plugin yet, so ask for it as a separate step and check what you get.
+Claude downloads NeqSim's report tool (one 18 MB folder from the NeqSim repository, at the revision this plugin pins), installs a few Python packages and runs it on your saved process. For the two-stage example this took about 10 seconds. You get:
+
+- an A3 process flow drawing with equipment symbols and numbered streams (SVG, PNG and PDF), and a block flow diagram,
+- stream, composition and equipment tables (CSV and Excel),
+- mass, component and energy balances,
+- a Word report, and a validation report with 39 checks.
+
+The report is labelled **SCREENING - basis not confirmed** until a person fills in and confirms the engineering basis (company, project, design criteria). Nothing is invented. Unknown fields read "unavailable - TO BE CONFIRMED". A PDF of the Word report needs Microsoft Word, which is normally not present in a cloud session.
 
 ### What to check every time
 
@@ -93,8 +100,8 @@ All of these are tools of the NeqSim MCP server the plugin starts in the session
 | Compare two or more cases | `compareProcesses` | No |
 | Keep model versions within a server run | `manageModel` (`register`, `revise`, `get`, `list`) | Register only. Models live in the running server, not between sessions |
 | Save and load a solved state to files | `manageState` | Not tested. It writes to a folder inside the session, which is lost with the session |
-| Flowsheet picture and tables | `generateVisualization`, `generateReport` | No |
-| **Professional process report** | [`process-study-report`](https://github.com/equinor/neqsim/blob/d9957c3fe5cad6a209326be03cb62c761425e4e7/.github/skills/process-study-report/SKILL.md) agent and skill (`neqsim process-report`) | No. Its tooling is in the NeqSim repository's `devtools` and has its own Python requirements |
+| Quick flowsheet sketch and table | `generateVisualization` | Partly. It returns a Mermaid diagram that renders (topology only, with a stray empty "Feed" box) and an HTML table. How a host displays them was not tested |
+| **Professional process report** | [`process-study-report`](https://github.com/equinor/neqsim/blob/d9957c3fe5cad6a209326be03cb62c761425e4e7/.github/skills/process-study-report/SKILL.md) agent and skill (`neqsim_cli.py process-report`) | Yes, on the two-stage example. 13 of 13 balances passed, 37 of 39 checks passed, 2 warnings (draft basis, unverified standards list), 0 failures |
 
 ### Changing a model
 
@@ -104,7 +111,22 @@ Do not rely on `manageSession` for editing a model built from a process definiti
 
 ### Reports
 
-For a report a person will review (basis, stream and composition tables, balances, block and process flow diagrams, validation), hand the solved model to the `process-study-report` agent. It is NeqSim's own report workflow, so the plugin does not duplicate it. Treat a quick table from `runProcess` as a screening result, and note that it has not been checked against measured data.
+For a report a person will review, use NeqSim's `process-study-report` workflow. It is NeqSim's own, so the plugin does not duplicate it. What we ran, tested on NeqSim 3.31.0 and the pinned NeqSim revision `d9957c3`:
+
+```sh
+# one-time, in a scratch folder: fetch only the report tool (about 18 MB)
+git init report-tool && cd report-tool
+git remote add origin https://github.com/equinor/neqsim
+git sparse-checkout init --cone && git sparse-checkout set devtools
+GIT_LFS_SKIP_SMUDGE=1 git fetch --depth 1 --filter=blob:none origin d9957c3fe5cad6a209326be03cb62c761425e4e7
+GIT_LFS_SKIP_SMUDGE=1 git checkout FETCH_HEAD
+pip install python-docx matplotlib pymupdf openpyxl pyyaml neqsim==3.31.0
+
+# run it on your saved process definition
+PYTHONPATH=devtools python devtools/neqsim_cli.py process-report process.json --out report --no-word
+```
+
+It writes a Word report, a validation report, process and block flow drawings and data tables under `report/`. Edit `report/inputs/basis.yaml` and rerun with `--basis` to confirm the basis. Check the validation report. A clean report does not prove the design is right: **it does not flag a valve that raises pressure** (it only lists the negative pressure drop), so check pressures yourself. A quick table from `runProcess` is a screening result.
 
 ## Where to keep the process between sessions
 
@@ -128,5 +150,7 @@ Ask the user where to keep the file at the start. Save after every accepted chan
 ## Known gaps in NeqSim 3.31.0 (candidates for upstream)
 
 - **No check that a valve lowers pressure.** A valve set to raise pressure from 60 to 80 bara ran with a "passed" quality gate and no warning. Check valve and pump pressures by hand.
+- **The report tool has the same blind spot.** The professional report lists the valve's negative pressure drop but still validates as pass with warnings.
+- **Mermaid flowsheet.** The generated text adds an empty "Feed" node (`style Feed` names a node that does not exist).
 - **`manageSession` from a process definition** cannot be modified (above).
 - **Mole-fraction warning.** Components given as percentages produce a warning that mole fractions sum to 100.

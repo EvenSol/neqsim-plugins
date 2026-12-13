@@ -31,6 +31,7 @@ When in doubt, it belongs upstream. This repository keeps only what would make n
 
 Cover these with guidance in the skill, not with plugin code, until fixed upstream:
 
-- No check that a valve lowers pressure, so a valve set to raise pressure passes with no warning.
+- No check that a valve lowers pressure, so a valve set to raise pressure passes with no warning. This holds for `runProcess` and for the `process-study-report` validation.
+- The Mermaid flowsheet from `generateVisualization` adds a stray empty "Feed" node.
 - A `manageSession` session created from a process definition cannot be modified (`modify` fails with "Unit not found", and `run` empties the session).
 - Component amounts given as percentages produce a misleading "sum is 100" warning.
