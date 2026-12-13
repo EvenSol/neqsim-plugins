@@ -34,6 +34,44 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Build and extract exact public session package
+        env:
+          NEQSIM_PLUGIN_ROOT: ${{ runner.temp }}/neqsim-package
+        run: |
+          python -m pip install PyYAML==6.0.3
+          python tools/build.py --fetch --workspace "$RUNNER_TEMP/neqsim-sources"
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          archive = Path("dist/neqsim.zip")
+          target = Path(os.environ["NEQSIM_PLUGIN_ROOT"])
+          if not archive.is_file():
+              raise SystemExit(f"Missing public session archive: {archive}")
+          if target.exists():
+              raise SystemExit(f"Refusing to replace package directory: {target}")
+          target.mkdir()
+          with ZipFile(archive) as bundle:
+              for member in bundle.infolist():
+                  destination = (target / member.filename).resolve()
+                  if target.resolve() not in destination.parents and destination != target.resolve():
+                      raise SystemExit(f"Unsafe package member: {member.filename}")
+              bundle.extractall(target)
+          required = (
+              "plugin.json",
+              ".codex-plugin/plugin.json",
+              ".claude-plugin/plugin.json",
+              "mcp.json",
+              "skills/neqsim/scripts/e300_case.py",
+              "skills/neqsim/references/e300-train.json",
+              "skills/neqsim/references/e300-train.xml",
+              "skills/neqsim/references/e300-train.e300",
+          )
+          missing = [name for name in required if not (target / name).is_file()]
+          if missing:
+              raise SystemExit(f"Packaged session is incomplete: {missing}")
+          PY
       - name: Build unchanged core and independent MCP runner
         working-directory: neqsim-core
         run: |
@@ -46,6 +84,8 @@ jobs:
       - name: Compare path and inline process reports
         env:
           NEQSIM_MCP_JAR: ${{ github.workspace }}/neqsim-core/neqsim-mcp-server/target/neqsim-mcp-server-1.0.0-SNAPSHOT-runner.jar
+          NEQSIM_PLUGIN_ARCHIVE: ${{ github.workspace }}/dist/neqsim.zip
+          NEQSIM_PLUGIN_ROOT: ${{ runner.temp }}/neqsim-package
           JAVA_TOOL_OPTIONS: -Xms32m -Xmx512m -XX:ActiveProcessorCount=2
         run: |
           python - <<'PY'
@@ -58,13 +98,19 @@ jobs:
           import time
           from pathlib import Path
 
-          root = Path.cwd()
-          script = root / "plugins/neqsim/skills/neqsim/scripts/e300_case.py"
+          checkout = Path.cwd()
+          package_root = Path(os.environ["NEQSIM_PLUGIN_ROOT"])
+          archive = Path(os.environ["NEQSIM_PLUGIN_ARCHIVE"])
+          script = package_root / "skills/neqsim/scripts/e300_case.py"
           refs = script.parent.parent / "references"
           deck = refs / "e300-train.e300"
           runner = Path(os.environ["NEQSIM_MCP_JAR"])
-          if not runner.is_file():
-              raise SystemExit(f"Missing runner: {runner}")
+          for required in (archive, script, deck, runner):
+              if not required.is_file():
+                  raise SystemExit(f"Missing packaged qualification input: {required}")
+          plugin = json.loads(
+              (package_root / "plugin.json").read_text(encoding="utf-8")
+          )
 
           def sha256(path):
               return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -177,6 +223,9 @@ jobs:
                   "coreCommit": "c8fc8749f48e7edbf29d5e798e5c111be75ee049",
                   "embeddedE300MergeCommit": "d2f1fe7e41bef87d8933e5791f0a3e05de3ee775",
                   "candidateArtifactIsRelease": False,
+                  "packagedSessionQualified": True,
+                  "pluginVersion": plugin["version"],
+                  "pluginArchiveSha256": sha256(archive),
                   "runnerSha256": sha256(runner),
                   "deckSha256": sha256(deck),
                   "savedJsonCaseSha256": sha256(cases["json"]),
@@ -206,6 +255,7 @@ jobs:
           name: neqsim-mcp-runner-c8fc8749-inline-e300
           retention-days: 14
           path: |
+            dist/neqsim.zip
             neqsim-core/neqsim-mcp-server/target/neqsim-mcp-server-1.0.0-SNAPSHOT-runner.jar
             neqsim-mcp-runner.jar.sha256
             inline-e300-evidence.json
