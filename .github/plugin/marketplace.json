@@ -11,7 +11,7 @@
       "name": "neqsim",
       "description": "Calculate fluid properties, phase equilibria and process flowsheets with NeqSim's open-source Java engine.",
       "source": "./plugins/neqsim",
-      "version": "0.1.11",
+      "version": "0.1.12",
       "author": {
         "name": "Equinor / NeqSim",
         "url": "https://github.com/equinor/neqsim"

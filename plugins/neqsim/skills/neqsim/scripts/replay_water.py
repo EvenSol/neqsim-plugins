@@ -4,6 +4,8 @@ import argparse
 import hashlib
 import json
 import math
+import re
+import secrets
 import shutil
 import sys
 from pathlib import Path
@@ -141,7 +143,12 @@ def runner_peak_rss_bytes():
     return peak * 1024 if peak else None
 
 
-def run(output, replay, expected_sha256=None):
+def run(output, replay, expected_sha256=None, trial=None):
+    if trial is not None:
+        if not re.fullmatch("[0-9a-f]{32}", trial):
+            raise ValueError("Expected a public trial ID from --new-trial")
+        if replay and expected_sha256 is None:
+            raise ValueError("Trial verification requires --sha256")
     case = contract()
     if output and output.exists():
         raise FileExistsError(output)
@@ -155,6 +162,12 @@ def run(output, replay, expected_sha256=None):
         if expected_sha256 is not None and digest != expected_sha256.lower():
             raise ValueError("Retrieved file SHA-256 mismatch")
         saved = load_record(raw.decode("utf-8"))
+        if not isinstance(saved, dict):
+            raise ValueError("Expected a public case object")
+        # Never trust a trial ID supplied only by the downloaded file.
+        if trial is not None or "trial" in saved:
+            if trial is None or saved.pop("trial", None) != trial:
+                raise ValueError("Missing or mismatched trial ID")
         if set(saved) != {"case", "results"} or saved["case"] != case:
             raise ValueError("Incompatible public case, version or source pins")
         if len(saved["results"]) != len(case["requests"]):
@@ -179,9 +192,10 @@ def run(output, replay, expected_sha256=None):
     if replay:
         compare(results, saved["results"])
     else:
-        encoded = json.dumps(
-            {"case": case, "results": results}, indent=2, allow_nan=False
-        )
+        record = {"case": case, "results": results}
+        if trial is not None:
+            record["trial"] = trial
+        encoded = json.dumps(record, indent=2, allow_nan=False)
         raw = (encoded + "\n").encode("utf-8")
         with output.open("xb") as stream:
             stream.write(raw)
@@ -193,6 +207,8 @@ def run(output, replay, expected_sha256=None):
                 "route": case["route"],
                 "artifact_sha256": digest,
                 "transfer_checked": expected_sha256 is not None,
+                "trial": trial,
+                "trial_checked": replay is not None and trial is not None,
                 "runner_peak_rss_bytes": runner_peak_rss_bytes(),
                 "tools": len(tools),
                 "elapsed_s": perf_counter() - started,
@@ -207,6 +223,14 @@ def run(output, replay, expected_sha256=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument(
+        "--new-trial",
+        action="store_true",
+        help="generate a public ID before requesting a capture",
+    )
+    parser.add_argument(
+        "--trial", help="independently supplied trial ID for this transfer"
+    )
     mode.add_argument("--capture", type=Path, help="new public JSON result file")
     mode.add_argument("--verify", type=Path, help="rerun and compare a retrieved file")
     parser.add_argument(
@@ -215,8 +239,13 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.sha256 is not None and not args.verify:
         parser.error("--sha256 requires --verify")
+    if args.new_trial:
+        if args.trial is not None:
+            parser.error("--new-trial cannot take --trial")
+        print(secrets.token_hex(16))
+        sys.exit(0)
     try:
-        run(args.capture, args.verify, args.sha256)
+        run(args.capture, args.verify, args.sha256, args.trial)
     except (
         ValueError,
         OSError,

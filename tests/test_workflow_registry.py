@@ -73,6 +73,34 @@ class WorkflowTest(unittest.TestCase):
             },
         )
 
+    def test_reservoir_adapter_in_full_pack(self):
+        name = "neqsim-reservoir-surface-coupling"
+        self.registry.resolve(self.module.SKILLS, "skill", name)
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            prefix = f"neqsim-community/skills/{name}/src/"
+            with ZipFile(ROOT / "dist/neqsim-public-packs.zip") as bundle:
+                for path in bundle.namelist():
+                    if path.startswith(prefix):
+                        bundle.extract(path, root)
+            sys.path.insert(0, str(root / prefix))
+            self.addCleanup(sys.path.remove, str(root / prefix))
+            from reservoir_surface_coupling.summary import forecast_request
+
+            self.assertTrue(
+                Path(sys.modules[forecast_request.__module__].__file__).is_relative_to(
+                    root
+                )
+            )
+            source = root / "annual.csv"
+            header = "year,FOPR_Sm3_d,FWPR_Sm3_d,FGPR_Sm3_d,FPR_bara\n"
+            source.write_text(header + "2030,75,25,900,210\n")
+            payload = forecast_request(source, "public", {"years": []})
+            self.assertEqual(payload["request"]["years"][0]["waterCut"], 0.25)
+            source.write_text(header + "2030,0,10,200,210\n")
+            with self.assertRaisesRegex(ValueError, "non-oil"):
+                forecast_request(source, "public", {"years": []})
+
     def test_no_fallback_when_community_copy_disappears(self):
         name = "neqsim-compressor-antisurge-recycle"
         root = (self.module.AGENTS, "agent", "compressor-antisurge-agent")

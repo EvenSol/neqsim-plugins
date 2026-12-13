@@ -54,10 +54,14 @@ async def benchmark(folder):
         capture = json.loads(saved.read_text())
         # Replay the published attachment with its own release only. Use
         # numerical tolerances for results, not a hash of a new simulation.
-        if capture["case"]["plugin_version"] == "0.1.11":
-            public = ROOT / "benchmarks/wet-gas-0.1.11.json"
+        version = capture["case"]["plugin_version"]
+        public = ROOT / "benchmarks" / f"wet-gas-{version}.json"
+        if version == "0.1.12":
             checksum = (
-                "fded1831370057203afa841b7b90b64c78642a6ae902773b1094c00ed71146d2"
+                "880a8f497a60a3897a50ca1e839b42442ec05bd3b2db778f65e0f26619c76818"
+            )
+            assert checksum in (ROOT / "benchmarks/README.md").read_text(
+                encoding="utf-8"
             )
             assert receipt("--verify", public, "--sha256", checksum)["transfer_checked"]
         handoff = capture["case"]["workflow"][0]
@@ -121,8 +125,49 @@ async def benchmark(folder):
             )
             assert process.returncode != 0 and message in process.stderr, process.stderr
 
-        # The reordered phases are equivalent, but this is a different file.
+        # A byte-identical public example can pass ordinary digest verification.
+        # An evaluator supplies a separate ID before each live client trial.
         invalid = {"NEQSIM_MCP_JAR": str(saved)}
+
+        def new_trial():
+            return subprocess.check_output(
+                [*command, "--new-trial"], text=True, env={**os.environ, **invalid}
+            ).strip()
+
+        trial = new_trial()
+        other = new_trial()
+        assert trial != other
+        assert not verified_file["trial_checked"]
+        saved.write_bytes(original.read_bytes())
+        rejected(
+            "Missing or mismatched trial ID",
+            "--trial",
+            trial,
+            "--sha256",
+            digest,
+            **invalid,
+        )
+        tagged = output / "trial.json"
+        ticket = receipt("--capture", tagged, "--trial", trial)
+        assert ticket["trial"] == trial and not ticket["trial_checked"]
+        saved.write_bytes(tagged.read_bytes())
+        assert json.loads(saved.read_bytes())["case"] == capture["case"]
+        proof = ["--sha256", ticket["artifact_sha256"]]
+        rejected("Missing or mismatched trial ID", "--trial", other, *proof, **invalid)
+        rejected("Missing or mismatched trial ID", *proof, **invalid)
+        rejected("requires --sha256", "--trial", trial, **invalid)
+        rejected(
+            "Expected a public trial ID", "--trial", "untrusted", *proof, **invalid
+        )
+        rejected("SHA-256 mismatch", "--trial", trial, "--sha256", digest, **invalid)
+        checked = receipt("--verify", saved, "--trial", trial, *proof)
+        assert (
+            checked["trial"] == trial
+            and checked["trial_checked"]
+            and checked["transfer_checked"]
+        )
+        saved.write_text(json.dumps(capture))
+        # The reordered phases are equivalent, but this is a different file.
         rejected("SHA-256 mismatch", "--sha256", digest, **invalid)
         # A feed screen must never be promoted to solver evidence in transit.
         check_skill["calculation_basis"] = "neqsim-java"

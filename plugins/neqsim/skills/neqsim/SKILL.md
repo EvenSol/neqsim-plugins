@@ -30,6 +30,15 @@ For the direct route, install `neqsim==3.31.0` in the session environment. The P
 
 ## Reproduce the public wet-gas exercise
 
+If the evaluator supplies a public trial ID for this exercise, append
+`--trial ID` to both commands below and use the original ID and sender's
+digest for verification. Generate IDs in the receiving session before
+requesting a capture with `python scripts/replay_water.py --new-trial`.
+Use a different ID for each trial. Never substitute an example attachment
+or derive the expected ID from the downloaded file. Require both
+`trial_checked` and `transfer_checked` on the verified receipt. These checks
+do not authenticate a client.
+
 For the fixed 90/10 mol% methane/water SRK-CPA lab at 40 bara and 20, 25
 and 30 °C, use `python scripts/replay_water.py --capture wet-gas.json`
 with a new, writable output path. Offer the saved JSON for retrieval
