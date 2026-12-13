@@ -1,0 +1,6 @@
+<simulation temperature="80 C" pressure="50 bara">
+  <Stream name="north" flowRate="6000 kg/hr" />
+  <Stream name="south" fluidRef="oil" temperature="40 C" flowRate="4000 kg/hr" />
+  <Mixer name="mix" inlets="north,south" />
+  <Separator name="HP" inlet="mix.out" />
+</simulation>
