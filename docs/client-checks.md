@@ -130,7 +130,7 @@ Keep the client version, prompt, observed tool calls, returned digest and
 attachment with the receiver's receipt. Record any manual intervention.
 Identical simulations can produce identical JSON. The trial ID catches
 accidental reuse of an older attachment, including the
-[public example](../benchmarks/wet-gas-0.1.12.json). It cannot authenticate
+[public example](../benchmarks/wet-gas-0.1.12-aecd55b6.json). It cannot authenticate
 the sender or prove that a client executed the calculation. Direct script
 tests alone leave conversational acceptance pending.
 

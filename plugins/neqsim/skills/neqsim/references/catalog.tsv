@@ -201,6 +201,7 @@ skill	neqsim-controllability-operability	neqsim	.github/skills/neqsim-controllab
 skill	neqsim-cooling-water	neqsim	.github/skills/neqsim-cooling-water/SKILL.md
 skill	neqsim-cpa-water-boundaries	neqsim	.github/skills/neqsim-cpa-water-boundaries/SKILL.md
 skill	neqsim-crs-geodetic-checks	neqsim-community-skills	skills/engineering-data/neqsim-crs-geodetic-checks/SKILL.md
+skill	neqsim-debottlenecking-options	neqsim-community-skills	skills/process/neqsim-debottlenecking-options/SKILL.md
 skill	neqsim-depressurization-mdmt	neqsim	.github/skills/neqsim-depressurization-mdmt/SKILL.md
 skill	neqsim-depressurization-screening	neqsim-community-skills	skills/safety/neqsim-depressurization-screening/SKILL.md
 skill	neqsim-design-basis-screening	neqsim-community-skills	skills/field-development/neqsim-design-basis-screening/SKILL.md
@@ -227,6 +228,7 @@ skill	neqsim-eos-regression	neqsim	.github/skills/neqsim-eos-regression/SKILL.md
 skill	neqsim-equipment-cost-estimation	neqsim	.github/skills/neqsim-equipment-cost-estimation/SKILL.md
 skill	neqsim-erd-reach-screening	neqsim-community-skills	skills/subsurface/neqsim-erd-reach-screening/SKILL.md
 skill	neqsim-exploration-strategy-selection	neqsim	.github/skills/neqsim-exploration-strategy-selection/SKILL.md
+skill	neqsim-export-product-check	neqsim-community-skills	skills/process/neqsim-export-product-check/SKILL.md
 skill	neqsim-fem-coupling	neqsim-community-skills	skills/process/neqsim-fem-coupling/SKILL.md
 skill	neqsim-field-development	neqsim	.github/skills/neqsim-field-development/SKILL.md
 skill	neqsim-field-economics	neqsim	.github/skills/neqsim-field-economics/SKILL.md
@@ -241,6 +243,8 @@ skill	neqsim-flow-accelerated-corrosion	neqsim	.github/skills/neqsim-flow-accele
 skill	neqsim-flow-assurance	neqsim	.github/skills/neqsim-flow-assurance/SKILL.md
 skill	neqsim-flow-assurance-study-report	neqsim	.github/skills/neqsim-flow-assurance-study-report/SKILL.md
 skill	neqsim-flow-induced-vibration-screening	neqsim-community-skills	skills/process/neqsim-flow-induced-vibration-screening/SKILL.md
+skill	neqsim-flowline-solids-study	neqsim-community-skills	skills/flow-assurance/neqsim-flowline-solids-study/SKILL.md
+skill	neqsim-flowsheet-optimization	neqsim-community-skills	skills/process/neqsim-flowsheet-optimization/SKILL.md
 skill	neqsim-fluid-commingling-compatibility	neqsim-community-skills	skills/flow-assurance/neqsim-fluid-commingling-compatibility/SKILL.md
 skill	neqsim-fluid-quality-check	neqsim-community-skills	skills/pvt/neqsim-fluid-quality-check/SKILL.md
 skill	neqsim-forward-separator-train	neqsim	.github/skills/neqsim-forward-separator-train/SKILL.md
@@ -249,6 +253,7 @@ skill	neqsim-future-operation-study	neqsim	.github/skills/neqsim-future-operatio
 skill	neqsim-gas-dispersion-distance-screening	neqsim-community-skills	skills/safety/neqsim-gas-dispersion-distance-screening/SKILL.md
 skill	neqsim-gas-scrubber-sizing-screening	neqsim-community-skills	skills/process/neqsim-gas-scrubber-sizing-screening/SKILL.md
 skill	neqsim-gas-turbine-performance-screening	neqsim-community-skills	skills/process/neqsim-gas-turbine-performance-screening/SKILL.md
+skill	neqsim-gor-rate-sweep	neqsim-community-skills	skills/process/neqsim-gor-rate-sweep/SKILL.md
 skill	neqsim-h2s-phase-partitioning	neqsim-community-skills	skills/subsurface/neqsim-h2s-phase-partitioning/SKILL.md
 skill	neqsim-h2s-safety-impact	neqsim-community-skills	skills/safety/neqsim-h2s-safety-impact/SKILL.md
 skill	neqsim-hazid-fmea-eta-fta	neqsim	.github/skills/neqsim-hazid-fmea-eta-fta/SKILL.md
@@ -269,6 +274,7 @@ skill	neqsim-jet-fire-radiation-screening	neqsim-community-skills	skills/safety/
 skill	neqsim-jurisdiction-regulatory-basis	neqsim	.github/skills/neqsim-jurisdiction-regulatory-basis/SKILL.md
 skill	neqsim-jurisdiction-regulatory-basis	neqsim-community-skills	skills/engineering-data/neqsim-jurisdiction-regulatory-basis/SKILL.md
 skill	neqsim-jv-cost-control-screening	neqsim-community-skills	skills/field-development/neqsim-jv-cost-control-screening/SKILL.md
+skill	neqsim-lab-report-to-e300	neqsim-community-skills	skills/pvt/neqsim-lab-report-to-e300/SKILL.md
 skill	neqsim-line-velocity-check	neqsim-community-skills	skills/process/neqsim-line-velocity-check/SKILL.md
 skill	neqsim-literature-search	neqsim	.github/skills/neqsim-literature-search/SKILL.md
 skill	neqsim-lng-liquefaction	neqsim	.github/skills/neqsim-lng-liquefaction/SKILL.md
@@ -317,6 +323,7 @@ skill	neqsim-polymeric-flowline-screening	neqsim-community-skills	skills/subsea/
 skill	neqsim-power-generation	neqsim	.github/skills/neqsim-power-generation/SKILL.md
 skill	neqsim-pressure-drop-screening	neqsim-community-skills	skills/process/neqsim-pressure-drop-screening/SKILL.md
 skill	neqsim-process-extraction	neqsim	.github/skills/neqsim-process-extraction/SKILL.md
+skill	neqsim-process-model-lifecycle	neqsim-community-skills	skills/process/neqsim-process-model-lifecycle/SKILL.md
 skill	neqsim-process-modeling	neqsim	.github/skills/neqsim-process-modeling/SKILL.md
 skill	neqsim-process-safety	neqsim	.github/skills/neqsim-process-safety/SKILL.md
 skill	neqsim-process-safety-study	neqsim-community-skills	skills/safety/neqsim-process-safety-study/SKILL.md
@@ -371,6 +378,7 @@ skill	neqsim-safe-refactoring	neqsim	.github/skills/neqsim-safe-refactoring/SKIL
 skill	neqsim-safety-function-coverage-screening	neqsim-community-skills	skills/safety/neqsim-safety-function-coverage-screening/SKILL.md
 skill	neqsim-sand-erosion-screening	neqsim-community-skills	skills/process/neqsim-sand-erosion-screening/SKILL.md
 skill	neqsim-sand-management	neqsim	.github/skills/neqsim-sand-management/SKILL.md
+skill	neqsim-screening-plot-plan	neqsim-community-skills	skills/process/neqsim-screening-plot-plan/SKILL.md
 skill	neqsim-seabed-protection-screening	neqsim	.github/skills/neqsim-seabed-protection-screening/SKILL.md
 skill	neqsim-seabed-protection-screening	neqsim-community-skills	skills/subsea/neqsim-seabed-protection-screening/SKILL.md
 skill	neqsim-seismic-segy-reading	neqsim-community-skills	skills/subsurface/neqsim-seismic-segy-reading/SKILL.md
@@ -432,6 +440,7 @@ skill	neqsim-version-bump-decision	neqsim	.github/skills/neqsim-version-bump-dec
 skill	neqsim-vfp-lift-curves	neqsim	.github/skills/neqsim-vfp-lift-curves/SKILL.md
 skill	neqsim-water-dewpoint-dehydration-screening	neqsim-community-skills	skills/process/neqsim-water-dewpoint-dehydration-screening/SKILL.md
 skill	neqsim-water-hammer	neqsim	.github/skills/neqsim-water-hammer/SKILL.md
+skill	neqsim-water-mixing-scale-study	neqsim-community-skills	skills/flow-assurance/neqsim-water-mixing-scale-study/SKILL.md
 skill	neqsim-wax-calculations	neqsim	.github/skills/neqsim-wax-calculations/SKILL.md
 skill	neqsim-wax-margin-check	neqsim-community-skills	skills/flow-assurance/neqsim-wax-margin-check/SKILL.md
 skill	neqsim-weather-data	neqsim-community-skills	skills/environment/neqsim-weather-data/SKILL.md
