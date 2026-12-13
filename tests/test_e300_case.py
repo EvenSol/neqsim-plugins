@@ -75,11 +75,19 @@ class PortableCase(unittest.TestCase):
     )
     def test_fresh_process_without_source(self):
         script = Path(os.environ["NEQSIM_CASE_SCRIPTS"]).resolve() / "e300_case.py"
-        for spec in (json.dumps(FEED).encode(), XML):
+        rich = (
+            DECK.read_bytes().split(b"\nZI\n")[0]
+            + b"\nZI\n0.7000\n0.1000\n0.1500\n0.0500 /\n\nBIC\n0.0\n0.0 0.0\n0.0 0.0 0.0 /\n"
+        )
+        for spec, deck in (
+            (json.dumps(FEED).encode(), DECK.read_bytes()),
+            (XML, DECK.read_bytes()),
+            (XML, rich),
+        ):
             with tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 (root / "input").write_bytes(spec)
-                (root / "deck").write_bytes(DECK.read_bytes())
+                (root / "deck").write_bytes(deck)
                 command = [sys.executable, "-PS", script]
                 subprocess.check_call(
                     command + ["save", "input", "deck", "saved"], cwd=root
@@ -93,6 +101,9 @@ class PortableCase(unittest.TestCase):
                 report = result["report"]
                 self.assertEqual("HP" in report, spec == XML)
                 self.assertEqual(report["massBalanceEvidence"]["failedUnitCount"], 0)
+                if deck == rich:
+                    self.check_two_phase(report["HP"])
+                    continue
                 feed = report["feed"]
                 # Direct 3.31.0 runProcess reference at 353.15 K and 50 bara (#5532).
                 density = feed["properties"]["overall"]["density"]
@@ -111,6 +122,35 @@ class PortableCase(unittest.TestCase):
                         z,
                         places=12,
                     )
+
+    def check_two_phase(self, separator):
+        # Reference from direct file input at 353.15 K, 50 bara and 10000 kg/hr.
+        def flows(port):
+            stream = separator[port]
+            props = stream["properties"]["overall"]
+
+            def value(name, unit):
+                self.assertEqual(props[name]["unit"], unit)
+                return float(props[name]["value"])
+
+            mass = value("density", "kg/m3") * value("flow rate", "m3/hr")
+            molar = mass / value("molar mass", "kg/mol")
+            return mass, {
+                k: molar * float(v["value"])
+                for k, v in stream["composition"]["overall"].items()
+            }
+
+        total, feed = flows("feed")
+        vapor, gas = flows("gas")
+        oil, liquid = flows("liquid")
+        self.assertAlmostEqual(total, 10000, places=5)
+        self.assertAlmostEqual(vapor, 33.927551375086374 * 73.219849738319, places=4)
+        self.assertAlmostEqual(vapor + oil, total, places=5)
+        self.assertEqual(set(feed), {"methane", "propane", "PS1", "PS2"})
+        for name, amount in feed.items():
+            self.assertAlmostEqual(
+                gas[name] + liquid[name], amount, delta=amount * 1e-7
+            )
 
 
 if __name__ == "__main__":
