@@ -36,29 +36,26 @@ jobs:
       - name: Apply and gate minimal MCP E300 preflight candidate
         working-directory: neqsim-core
         run: |
-          eval "$(python devtools/prepare_maven.py)"
           python - <<'PY'
           from pathlib import Path
 
           path = Path("src/main/java/neqsim/mcp/runners/Validator.java")
           source = path.read_text(encoding="utf-8")
-          old = '''    } else if (!fluidDef.has("characterizedComponents") && !fluidDef.has("e300FilePath")) {
-            issues.add(Issue.error("MISSING_COMPONENTS",
-                "Fluid block has no 'components', 'characterizedComponents' or 'e300FilePath'",
-                "Add a components map, characterizedComponents array, or an e300FilePath " + "to the fluid definition"));
+          replacements = {
+              '} else if (!fluidDef.has("characterizedComponents") && !fluidDef.has("e300FilePath")) {':
+                  '} else if (!fluidDef.has("characterizedComponents") && !fluidDef.has("e300FilePath")\\n'
+                  '        && !fluidDef.has("e300")) {',
+              '"Fluid block has no \'components\', \'characterizedComponents\' or \'e300FilePath\'"':
+                  '"Fluid block has no \'components\', \'characterizedComponents\', \'e300FilePath\' or \'e300\'"',
+              '"Add a components map, characterizedComponents array, or an e300FilePath " + "to the fluid definition"':
+                  '"Add a components map, characterizedComponents array, an e300FilePath, or a checksum-verified e300 "'
+                  ' + "object to the fluid definition"',
           }
-          '''
-          new = '''    } else if (!fluidDef.has("characterizedComponents") && !fluidDef.has("e300FilePath")
-              && !fluidDef.has("e300")) {
-            issues.add(Issue.error("MISSING_COMPONENTS",
-                "Fluid block has no 'components', 'characterizedComponents', 'e300FilePath' or 'e300'",
-                "Add a components map, characterizedComponents array, an e300FilePath, or a checksum-verified e300 "
-                    + "object to the fluid definition"));
-          }
-          '''
-          if source.count(old) != 1:
-              raise SystemExit("Expected exactly one stale MCP fluid preflight block")
-          path.write_text(source.replace(old, new), encoding="utf-8")
+          for old, new in replacements.items():
+              if source.count(old) != 1:
+                  raise SystemExit(f"Expected exactly one stale MCP preflight fragment: {old}")
+              source = source.replace(old, new)
+          path.write_text(source, encoding="utf-8")
           PY
           python devtools/run_spotless.py apply
           python devtools/run_spotless.py check
@@ -70,7 +67,6 @@ jobs:
       - name: Build exact core candidate and independent MCP runner
         working-directory: neqsim-core
         run: |
-          eval "$(python devtools/prepare_maven.py)"
           ./mvnw -B install -DskipTests -Dmaven.javadoc.skip=true
           cd neqsim-mcp-server
           ../mvnw -B package -DskipTests -Dmaven.javadoc.skip=true -Plocal-dev
