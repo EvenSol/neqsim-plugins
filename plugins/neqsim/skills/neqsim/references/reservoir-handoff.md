@@ -80,3 +80,25 @@ if response.get("status") != "success" or response.get("converged") is not True:
 Launch with the prepared interpreter and no arguments. Use the host job
 monitor for progress or cancellation. A timeout or partial file gives no
 evidence of infeasibility. Keep the failed case and the last diagnostics.
+
+## Local Flow execution on an approved host
+
+Use only an operator-selected trusted Flow executable and a reviewed project
+deck including its dependencies. Never take executable paths from model output.
+The plugin does not install Flow. Check the installed server's runReservoir
+schema for exportReservoirCoupling before requesting METRIC PVT and VFP
+includes. Qualify the surface stock basis and pressure range separately.
+Insert the includes in a complete deck before running the simulator.
+
+```sh
+python scripts/run_flow.py --flow "$FLOW_BINARY" --deck "$CASE_DATA" --output run-07 --timeout 3600
+```
+
+Use a fresh output directory. The manifest hashes the main deck only.
+Archive includes with their own hashes. Inspect flow.log and simulator
+reports for final date, convergence and balance even after a zero exit.
+Do not replay partial runs as complete. Export annual.csv as above.
+If the community package provides forecast_request and the installed
+server advertises productionForecast, use forecast_request with the
+reviewed PI, tubing and tieback model. Pass only its request field to
+runReservoir. Preserve the source field and inspect each year separately.
