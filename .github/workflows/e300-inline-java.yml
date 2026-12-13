@@ -63,14 +63,25 @@ jobs:
 
           def run(command):
               start = time.perf_counter()
-              raw = subprocess.check_output(
+              completed = subprocess.run(
                   [sys.executable, "-PS", script, *command],
                   env=os.environ,
                   text=True,
+                  capture_output=True,
+                  check=False,
               )
-              return raw, time.perf_counter() - start
+              return (
+                  completed.stdout,
+                  time.perf_counter() - start,
+                  completed.returncode,
+                  completed.stderr,
+              )
 
-          def result(raw):
+          def result(raw, label, returncode, stderr):
+              if not raw.strip():
+                  raise AssertionError(
+                      {"label": label, "returncode": returncode, "stderr": stderr}
+                  )
               envelope = json.loads(raw)
               payloads = [
                   json.loads(item["text"])
@@ -80,12 +91,20 @@ jobs:
               if not payloads:
                   raise AssertionError("MCP response had no JSON text payload")
               value = payloads[-1]
-              if value.get("status") != "success":
-                  raise AssertionError(value)
-              if value.get("provenance", {}).get("converged") is not True:
-                  raise AssertionError("Process did not converge")
-              if value.get("warnings"):
-                  raise AssertionError(value["warnings"])
+              if (
+                  returncode
+                  or value.get("status") != "success"
+                  or value.get("provenance", {}).get("converged") is not True
+                  or value.get("warnings")
+              ):
+                  raise AssertionError(
+                      {
+                          "label": label,
+                          "returncode": returncode,
+                          "stderr": stderr,
+                          "payload": value,
+                      }
+                  )
               return value
 
           with tempfile.TemporaryDirectory() as folder:
@@ -102,10 +121,19 @@ jobs:
                   ],
                   env=os.environ,
               )
-              path_raw, path_seconds = run(["run", case_file])
-              inline_raw, inline_seconds = run(["run", case_file, "--inline-e300"])
-              path_result = result(path_raw)
-              inline_result = result(inline_raw)
+              path_raw, path_seconds, path_code, path_stderr = run(
+                  ["run", case_file]
+              )
+              inline_raw, inline_seconds, inline_code, inline_stderr = run(
+                  ["run", case_file, "--inline-e300"]
+              )
+              path_result = result(path_raw, "path", path_code, path_stderr)
+              inline_result = result(
+                  inline_raw,
+                  "inline",
+                  inline_code,
+                  inline_stderr,
+              )
 
           if path_result["report"] != inline_result["report"]:
               raise AssertionError("Inline E300 changed the complete process report")
