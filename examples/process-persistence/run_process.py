@@ -8,6 +8,11 @@ from pathlib import Path
 
 
 def build(case):
+    """Build the flowsheet. Returns (process, feed, gas_streams, last_liquid, graph).
+
+    graph = {"nodes": [{id,type,label}], "streams": [{label,src,dst,obj}]};
+    src/dst are node ids, or None for a boundary (feed in, product out).
+    """
     from neqsim import jneqsim
     eq = jneqsim.process.equipment
     f = case["feed"]
@@ -19,25 +24,34 @@ def build(case):
     feed = eq.stream.Stream("feed", fluid)
     feed.setFlowRate(f["flow_kg_hr"], "kg/hr")
     ps.add(feed)
+    nodes, streams = [], []
+    pending = {"label": "Feed", "src": None, "dst": None, "obj": feed}
+    streams.append(pending)
     cur = feed
-    gas, liq = [], []
+    gas = []
     for u in case["units"]:
+        nodes.append({"id": u["name"], "type": u["type"], "label": u["name"]})
+        pending["dst"] = u["name"]
         if u["type"] == "separator":
             s = eq.separator.Separator(u["name"], cur)
             ps.add(s)
             g = eq.stream.Stream(u["name"] + " gas", s.getGasOutStream())
             ps.add(g)
             gas.append(g)
+            streams.append({"label": u["name"] + " gas", "src": u["name"], "dst": None, "obj": g})
             cur = eq.stream.Stream(u["name"] + " liquid", s.getLiquidOutStream())
             ps.add(cur)
+            pending = {"label": u["name"] + " liquid", "src": u["name"], "dst": None, "obj": cur}
         elif u["type"] == "valve":
             v = eq.valve.ThrottlingValve(u["name"], cur)
             v.setOutletPressure(u["outlet_pressure_bara"])
             ps.add(v)
             cur = v.getOutletStream()
+            pending = {"label": u["name"] + " out", "src": u["name"], "dst": None, "obj": cur}
         else:
             raise ValueError("unsupported unit type " + u["type"])
-    return ps, feed, gas, cur
+        streams.append(pending)
+    return ps, feed, gas, cur, {"nodes": nodes, "streams": streams}
 
 
 def summarize(case, ps, feed, gas, last_liq):
@@ -62,7 +76,7 @@ def main():
     cmd = sys.argv[1]
     if cmd == "run":
         case = json.load(open(sys.argv[2]))
-        ps, feed, gas, liq = build(case)
+        ps, feed, gas, liq, _graph = build(case)
         ps.run()
         res = summarize(case, ps, feed, gas, liq)
         if "--save-native" in sys.argv:
@@ -82,4 +96,5 @@ def main():
         sys.exit(1 if bad else 0)
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,407 @@
+{
+  "meta": {
+    "title": "Two stage separation",
+    "run": 2,
+    "generated": "2026-12-13 10:07 UTC",
+    "model": "SRK",
+    "engine": "NeqSim 3.31.0 (local JPype)",
+    "python": "3.13.18",
+    "case_sha": "73b96befabf48ac94498858dbe2d941e019cbcb99c801484ef916882d05933fd",
+    "source": "neqsim-case-two-stage-separation.json",
+    "note": "LP pressure 10 to 5 bara"
+  },
+  "status": "solved",
+  "checks": [
+    {
+      "name": "Solver finished",
+      "ok": true,
+      "value": "yes"
+    },
+    {
+      "name": "Mass balance",
+      "ok": true,
+      "value": "1.0e-15 relative"
+    },
+    {
+      "name": "Energy balance (adiabatic)",
+      "ok": true,
+      "value": "7.5e-13 relative"
+    },
+    {
+      "name": "Warnings",
+      "ok": true,
+      "value": "0"
+    }
+  ],
+  "warnings": [],
+  "case": {
+    "name": "two-stage-separation",
+    "model": "SRK",
+    "feed": {
+      "temperature_C": 50.0,
+      "pressure_bara": 60.0,
+      "flow_kg_hr": 100000.0,
+      "composition_mol": {
+        "nitrogen": 0.5,
+        "CO2": 1.5,
+        "methane": 70.0,
+        "ethane": 8.0,
+        "propane": 5.0,
+        "i-butane": 1.5,
+        "n-butane": 2.5,
+        "n-pentane": 1.5,
+        "n-hexane": 2.0,
+        "nC10": 7.5
+      }
+    },
+    "units": [
+      {
+        "type": "separator",
+        "name": "HP separator"
+      },
+      {
+        "type": "valve",
+        "name": "LP valve",
+        "outlet_pressure_bara": 5.0
+      },
+      {
+        "type": "separator",
+        "name": "LP separator"
+      }
+    ]
+  },
+  "components": [
+    "nitrogen",
+    "CO2",
+    "methane",
+    "ethane",
+    "propane",
+    "i-butane",
+    "n-butane",
+    "n-pentane",
+    "n-hexane",
+    "nC10"
+  ],
+  "streams": [
+    {
+      "label": "Feed",
+      "T_C": 50.0,
+      "P_bara": 60.0,
+      "mass_kg_hr": 99999.99999999999,
+      "vapour_frac": 0.7993264581573114,
+      "comp_mol_pct": {
+        "nitrogen": 0.49999999999999994,
+        "CO2": 1.5,
+        "methane": 70.0,
+        "ethane": 7.999999999999999,
+        "propane": 5.0,
+        "i-butane": 1.5,
+        "n-butane": 2.5,
+        "n-pentane": 1.5,
+        "n-hexane": 1.9999999999999998,
+        "nC10": 7.5
+      }
+    },
+    {
+      "label": "HP separator gas",
+      "T_C": 50.0,
+      "P_bara": 60.0,
+      "mass_kg_hr": 50167.03324083193,
+      "vapour_frac": 1.0,
+      "comp_mol_pct": {
+        "nitrogen": 0.609430519769272,
+        "CO2": 1.6722838329666412,
+        "methane": 82.44247582189662,
+        "ethane": 8.147626905106145,
+        "propane": 4.0288581692693635,
+        "i-butane": 0.92746006991101,
+        "n-butane": 1.3411343467111312,
+        "n-pentane": 0.4601969234322893,
+        "n-hexane": 0.3131375482639017,
+        "nC10": 0.05739586267361343
+      }
+    },
+    {
+      "label": "HP separator liquid",
+      "T_C": 50.0,
+      "P_bara": 60.0,
+      "mass_kg_hr": 49832.96675916816,
+      "vapour_frac": 0.0,
+      "comp_mol_pct": {
+        "nitrogen": 0.06411438708718346,
+        "CO2": 0.8137559404271376,
+        "methane": 20.438906703400043,
+        "ethane": 7.411969858588904,
+        "propane": 8.868269592484955,
+        "i-butane": 3.7805513386035967,
+        "n-butane": 7.116014496069964,
+        "n-pentane": 5.641762300809404,
+        "n-hexane": 8.719140832236743,
+        "nC10": 37.14551455029206
+      }
+    },
+    {
+      "label": "LP valve out",
+      "T_C": 36.06683515105135,
+      "P_bara": 5.0,
+      "mass_kg_hr": 49832.96675916816,
+      "vapour_frac": 0.3554134832278375,
+      "comp_mol_pct": {
+        "nitrogen": 0.06411438708718346,
+        "CO2": 0.8137559404271376,
+        "methane": 20.438906703400043,
+        "ethane": 7.411969858588904,
+        "propane": 8.868269592484955,
+        "i-butane": 3.7805513386035967,
+        "n-butane": 7.116014496069964,
+        "n-pentane": 5.641762300809404,
+        "n-hexane": 8.719140832236743,
+        "nC10": 37.14551455029206
+      }
+    },
+    {
+      "label": "LP separator gas",
+      "T_C": 36.06683515105135,
+      "P_bara": 5.0,
+      "mass_kg_hr": 6262.9065641611805,
+      "vapour_frac": 1.0,
+      "comp_mol_pct": {
+        "nitrogen": 0.1778298407993293,
+        "CO2": 2.070768121961442,
+        "methane": 55.11672827190265,
+        "ethane": 16.775662161433093,
+        "propane": 13.86655823071691,
+        "i-butane": 3.7231729047869595,
+        "n-butane": 5.535494807199699,
+        "n-pentane": 1.7312035955694023,
+        "n-hexane": 0.9466190727374846,
+        "nC10": 0.05596299289306829
+      }
+    },
+    {
+      "label": "LP separator liquid",
+      "T_C": 36.06683515105135,
+      "P_bara": 5.0,
+      "mass_kg_hr": 43570.06019500698,
+      "vapour_frac": 2.313482738713901e-12,
+      "comp_mol_pct": {
+        "nitrogen": 0.0014137185980949523,
+        "CO2": 0.12066189288775608,
+        "methane": 1.3181757639234546,
+        "ethane": 2.2489973007811828,
+        "propane": 6.112302582830528,
+        "i-butane": 3.81218878135845,
+        "n-butane": 7.987484800389274,
+        "n-pentane": 7.797974468814707,
+        "n-hexane": 13.004770394954107,
+        "nC10": 57.59603029546244
+      }
+    }
+  ],
+  "stream_meta": [
+    {
+      "label": "Feed",
+      "src": null,
+      "dst": "HP separator"
+    },
+    {
+      "label": "HP separator gas",
+      "src": "HP separator",
+      "dst": null
+    },
+    {
+      "label": "HP separator liquid",
+      "src": "HP separator",
+      "dst": "LP valve"
+    },
+    {
+      "label": "LP valve out",
+      "src": "LP valve",
+      "dst": "LP separator"
+    },
+    {
+      "label": "LP separator gas",
+      "src": "LP separator",
+      "dst": null
+    },
+    {
+      "label": "LP separator liquid",
+      "src": "LP separator",
+      "dst": null
+    }
+  ],
+  "equipment": [
+    {
+      "name": "HP separator",
+      "type": "separator",
+      "in": "Feed",
+      "outs": [
+        "HP separator gas",
+        "HP separator liquid"
+      ],
+      "dP_bar": 0.0,
+      "dT_C": 0.0
+    },
+    {
+      "name": "LP valve",
+      "type": "valve",
+      "in": "HP separator liquid",
+      "outs": [
+        "LP valve out"
+      ],
+      "dP_bar": 55.0,
+      "dT_C": -13.93316484894865
+    },
+    {
+      "name": "LP separator",
+      "type": "separator",
+      "in": "LP valve out",
+      "outs": [
+        "LP separator gas",
+        "LP separator liquid"
+      ],
+      "dP_bar": 0.0,
+      "dT_C": 0.0
+    }
+  ],
+  "changes": [
+    "units[LP valve].outlet_pressure_bara: 10.0 \u2192 5.0"
+  ],
+  "prev_streams": {
+    "Feed": {
+      "label": "Feed",
+      "T_C": 50.0,
+      "P_bara": 60.0,
+      "mass_kg_hr": 99999.99999999999,
+      "vapour_frac": 0.7993264581573114,
+      "comp_mol_pct": {
+        "nitrogen": 0.49999999999999994,
+        "CO2": 1.5,
+        "methane": 70.0,
+        "ethane": 7.999999999999999,
+        "propane": 5.0,
+        "i-butane": 1.5,
+        "n-butane": 2.5,
+        "n-pentane": 1.5,
+        "n-hexane": 1.9999999999999998,
+        "nC10": 7.5
+      }
+    },
+    "HP separator gas": {
+      "label": "HP separator gas",
+      "T_C": 50.0,
+      "P_bara": 60.0,
+      "mass_kg_hr": 50167.03324083193,
+      "vapour_frac": 1.0,
+      "comp_mol_pct": {
+        "nitrogen": 0.609430519769272,
+        "CO2": 1.6722838329666412,
+        "methane": 82.44247582189662,
+        "ethane": 8.147626905106145,
+        "propane": 4.0288581692693635,
+        "i-butane": 0.92746006991101,
+        "n-butane": 1.3411343467111312,
+        "n-pentane": 0.4601969234322893,
+        "n-hexane": 0.3131375482639017,
+        "nC10": 0.05739586267361343
+      }
+    },
+    "HP separator liquid": {
+      "label": "HP separator liquid",
+      "T_C": 50.0,
+      "P_bara": 60.0,
+      "mass_kg_hr": 49832.96675916816,
+      "vapour_frac": 0.0,
+      "comp_mol_pct": {
+        "nitrogen": 0.06411438708718346,
+        "CO2": 0.8137559404271376,
+        "methane": 20.438906703400043,
+        "ethane": 7.411969858588904,
+        "propane": 8.868269592484955,
+        "i-butane": 3.7805513386035967,
+        "n-butane": 7.116014496069964,
+        "n-pentane": 5.641762300809404,
+        "n-hexane": 8.719140832236743,
+        "nC10": 37.14551455029206
+      }
+    },
+    "LP valve out": {
+      "label": "LP valve out",
+      "T_C": 41.13936415677341,
+      "P_bara": 10.0,
+      "mass_kg_hr": 49832.96675916816,
+      "vapour_frac": 0.29259909470476364,
+      "comp_mol_pct": {
+        "nitrogen": 0.06411438708718346,
+        "CO2": 0.8137559404271376,
+        "methane": 20.438906703400043,
+        "ethane": 7.411969858588904,
+        "propane": 8.868269592484955,
+        "i-butane": 3.7805513386035967,
+        "n-butane": 7.116014496069964,
+        "n-pentane": 5.641762300809404,
+        "n-hexane": 8.719140832236743,
+        "nC10": 37.14551455029206
+      }
+    },
+    "LP separator gas": {
+      "label": "LP separator gas",
+      "T_C": 41.13936415677341,
+      "P_bara": 10.0,
+      "mass_kg_hr": 4649.48538937685,
+      "vapour_frac": 1.0,
+      "comp_mol_pct": {
+        "nitrogen": 0.2108442520036018,
+        "CO2": 2.203667472907369,
+        "methane": 62.77444372531764,
+        "ethane": 16.013391657429015,
+        "propane": 10.791160491751224,
+        "i-butane": 2.565134513753328,
+        "n-butane": 3.68671031939855,
+        "n-pentane": 1.0999506973705548,
+        "n-hexane": 0.6108067136839606,
+        "nC10": 0.043890156384758405
+      }
+    },
+    "LP separator liquid": {
+      "label": "LP separator liquid",
+      "T_C": 41.13936415677341,
+      "P_bara": 10.0,
+      "mass_kg_hr": 45183.48136974613,
+      "vapour_frac": 0.0,
+      "comp_mol_pct": {
+        "nitrogen": 0.0034231647275259174,
+        "CO2": 0.23885300620811223,
+        "methane": 2.92784654822087,
+        "ethane": 3.854201961099358,
+        "propane": 8.072912769883036,
+        "i-butane": 4.283278801882292,
+        "n-butane": 8.53446235222947,
+        "n-pentane": 7.5203716629661645,
+        "n-hexane": 12.072955062460444,
+        "nC10": 52.49169467032273
+      }
+    }
+  },
+  "prev_run": 1,
+  "history": [
+    {
+      "run": 1,
+      "time": "2026-12-13 10:07 UTC",
+      "note": "Initial case",
+      "case_sha": "b388e649",
+      "status": "solved",
+      "final_liquid_kg_hr": 45183.48136974613,
+      "mass_err": 4.5081833377480513e-13
+    },
+    {
+      "run": 2,
+      "time": "2026-12-13 10:07 UTC",
+      "note": "LP pressure 10 to 5 bara",
+      "case_sha": "73b96bef",
+      "status": "solved",
+      "final_liquid_kg_hr": 43570.06019500698,
+      "mass_err": 1.0186340659856797e-15
+    }
+  ]
+}
