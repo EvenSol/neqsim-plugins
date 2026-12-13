@@ -1,7 +1,7 @@
 {
   "name": "neqsim",
   "displayName": "NeqSim",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "description": "Run NeqSim thermodynamics and process studies locally in a session with Java and Python. Search engineering workflows and generate checked field reports.",
   "license": "Apache-2.0",
   "author": {

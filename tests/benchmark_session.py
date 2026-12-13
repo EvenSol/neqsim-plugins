@@ -55,10 +55,10 @@ async def benchmark(folder):
         # Replay the published attachment with its own release only. Use
         # numerical tolerances for results, not a hash of a new simulation.
         version = capture["case"]["plugin_version"]
-        if version == "0.1.12":
-            public = ROOT / "benchmarks" / "wet-gas-0.1.12-aecd55b6.json"
+        if version == "0.1.13":
+            public = ROOT / "benchmarks" / "wet-gas-0.1.13.json"
             checksum = (
-                "6619d1976a5bc621b2a86dcf9a357fb933b28241ddcad37fee60da2ea59a3d69"
+                "5951f53307d2f7e3045a0a63b945868bb150aecde44cd9d6ec130df885e132e1"
             )
             assert checksum in (ROOT / "benchmarks/README.md").read_text(
                 encoding="utf-8"
@@ -74,13 +74,19 @@ async def benchmark(folder):
             )
             raw = archived.read_bytes()
             assert hashlib.sha256(raw).hexdigest() == old_digest
-            failed = subprocess.run(
-                [*command, "--verify", archived, "--sha256", old_digest],
-                capture_output=True,
-                text=True,
-            )
-            assert failed.returncode != 0 and not failed.stdout
-            assert "Incompatible public case" in failed.stderr, failed.stderr
+            mismatch = Path(retrieval) / "different-catalog.json"
+            altered = json.loads(public.read_bytes())
+            altered["case"]["source_revisions"] = json.loads(raw)["case"]["source_revisions"]
+            mismatch.write_text(json.dumps(altered), encoding="utf-8")
+            for incompatible in (archived, mismatch):
+                incompatible_digest = hashlib.sha256(incompatible.read_bytes()).hexdigest()
+                failed = subprocess.run(
+                    [*command, "--verify", incompatible, "--sha256", incompatible_digest],
+                    capture_output=True,
+                    text=True,
+                )
+                assert failed.returncode != 0 and not failed.stdout
+                assert "Incompatible public case" in failed.stderr, failed.stderr
             compare(capture["results"], json.loads(raw)["results"])
         handoff = capture["case"]["workflow"][0]
         assert handoff["id"] == "pvt-agent"

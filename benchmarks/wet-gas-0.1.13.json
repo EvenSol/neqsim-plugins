@@ -1,0 +1,177 @@
+{
+  "case": {
+    "schema": "neqsim.wet-gas.v1",
+    "plugin_version": "0.1.13",
+    "source_revisions": {
+      "neqsim": "d9957c3fe5cad6a209326be03cb62c761425e4e7",
+      "neqsim-community-agents": "011fc3d112b094c9ee5b8778422544a60a995dd8",
+      "neqsim-community-skills": "aecd55b6735a9339c48219e8b81ebf5548623842"
+    },
+    "workflow": [
+      {
+        "id": "pvt-agent",
+        "revision": "011fc3d112b094c9ee5b8778422544a60a995dd8",
+        "calculation_basis": null,
+        "source": "neqsim-community-agents/agents/pvt-agent/AGENT.md",
+        "requires": [],
+        "handoff": "checked fluid",
+        "skills": [
+          {
+            "id": "neqsim-fluid-quality-check",
+            "revision": "aecd55b6735a9339c48219e8b81ebf5548623842",
+            "calculation_basis": "screening",
+            "source": "neqsim-community-skills/skills/pvt/neqsim-fluid-quality-check/SKILL.md"
+          }
+        ]
+      }
+    ],
+    "engine": "3.31.0",
+    "runner_sha256": "937959d051ab3689289839fc59e5f1d0595b6515d9966d9588220efc4141f20e",
+    "route": "local-stdio",
+    "tool": "runFlash",
+    "composition_basis": "mole fraction",
+    "solver_settings": "pinned runner defaults",
+    "requests": [
+      {
+        "components": "{\"methane\":0.9,\"water\":0.1}",
+        "temperature": 293.15,
+        "temperatureUnit": "K",
+        "pressure": 40.0,
+        "pressureUnit": "bara",
+        "eos": "CPA",
+        "flashType": "TP"
+      },
+      {
+        "components": "{\"methane\":0.9,\"water\":0.1}",
+        "temperature": 298.15,
+        "temperatureUnit": "K",
+        "pressure": 40.0,
+        "pressureUnit": "bara",
+        "eos": "CPA",
+        "flashType": "TP"
+      },
+      {
+        "components": "{\"methane\":0.9,\"water\":0.1}",
+        "temperature": 303.15,
+        "temperatureUnit": "K",
+        "pressure": 40.0,
+        "pressureUnit": "bara",
+        "eos": "CPA",
+        "flashType": "TP"
+      }
+    ]
+  },
+  "results": [
+    {
+      "temperature_K": 293.15,
+      "pressure_bara": 40.0,
+      "feed_mole_fraction": {
+        "methane": 0.9,
+        "water": 0.1
+      },
+      "phases": [
+        {
+          "phase": "gas",
+          "mole_fraction": 0.9005182348181208,
+          "composition": {
+            "methane": 0.9993131856206233,
+            "water": 0.0006868143793766841
+          }
+        },
+        {
+          "phase": "aqueous",
+          "mole_fraction": 0.09948176518187923,
+          "composition": {
+            "methane": 0.0010077631238245446,
+            "water": 0.9989922368761754
+          }
+        }
+      ],
+      "model": "CPAs-SRK-EOS-statoil",
+      "mixing_rule": "CLASSIC_TX_CPA",
+      "status": "success",
+      "converged": true,
+      "quality_gate": "passed",
+      "warnings": [],
+      "applicability_warnings": [],
+      "component_residual_mol_per_mol_feed": {
+        "methane": 0.0,
+        "water": -5.551115123125783e-17
+      }
+    },
+    {
+      "temperature_K": 298.15,
+      "pressure_bara": 40.0,
+      "feed_mole_fraction": {
+        "methane": 0.9,
+        "water": 0.1
+      },
+      "phases": [
+        {
+          "phase": "gas",
+          "mole_fraction": 0.9007355597885957,
+          "composition": {
+            "methane": 0.9990804624185591,
+            "water": 0.0009195375814409255
+          }
+        },
+        {
+          "phase": "aqueous",
+          "mole_fraction": 0.09926444021140435,
+          "composition": {
+            "methane": 0.0009338732921151489,
+            "water": 0.9990661267078849
+          }
+        }
+      ],
+      "model": "CPAs-SRK-EOS-statoil",
+      "mixing_rule": "CLASSIC_TX_CPA",
+      "status": "success",
+      "converged": true,
+      "quality_gate": "passed",
+      "warnings": [],
+      "applicability_warnings": [],
+      "component_residual_mol_per_mol_feed": {
+        "methane": 0.0,
+        "water": 0.0
+      }
+    },
+    {
+      "temperature_K": 303.15,
+      "pressure_bara": 40.0,
+      "feed_mole_fraction": {
+        "methane": 0.9,
+        "water": 0.1
+      },
+      "phases": [
+        {
+          "phase": "gas",
+          "mole_fraction": 0.9010119138230159,
+          "composition": {
+            "methane": 0.9987812917311759,
+            "water": 0.0012187082688240325
+          }
+        },
+        {
+          "phase": "aqueous",
+          "mole_fraction": 0.09898808617698407,
+          "composition": {
+            "methane": 0.0008703759209479525,
+            "water": 0.999129624079052
+          }
+        }
+      ],
+      "model": "CPAs-SRK-EOS-statoil",
+      "mixing_rule": "CLASSIC_TX_CPA",
+      "status": "success",
+      "converged": true,
+      "quality_gate": "passed",
+      "warnings": [],
+      "applicability_warnings": [],
+      "component_residual_mol_per_mol_feed": {
+        "methane": -1.1102230246251565e-16,
+        "water": -2.7755575615628914e-17
+      }
+    }
+  ]
+}
