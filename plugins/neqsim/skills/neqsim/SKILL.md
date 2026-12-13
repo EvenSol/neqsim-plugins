@@ -118,6 +118,32 @@ Transfer only that file to a compatible session with the same release, then use 
 The file stores the case definition without solved state or results. To change conditions, edit the case
 fields in a copy. The synthetic regression deck comes from equinor/neqsim#5532.
 
+### Exchange native NeqSim process JSON
+
+Use `save` with an existing canonical E300 runProcess definition or use the
+[example](references/e300-native.json). Supply each deck explicitly. The
+`e300FilePath` fields must match those basenames. Never fetch a path from the
+model. Use `unpack` only in approved storage because it writes all fluid data.
+
+```sh
+python scripts/e300_case.py save references/e300-native.json references/e300-train.e300 plant.case.json --bind oil=references/e300-mix.e300
+python scripts/e300_case.py unpack plant.case.json plant
+python scripts/e300_case.py export plant.case.json editable.xml --format xml
+```
+
+Run Java from the new plant directory so the relative paths in process.json
+resolve there. Edit process.json and use
+`python scripts/e300_case.py revise plant.case.json plant/process.json revised.case.json`
+from the skill directory to keep the verified decks. Changes to unpacked deck
+files do not change the embedded fluids. To use changed fluid data, save a new
+case with explicit deck bindings.
+
+Only the seven supported types and properties can round-trip. Use numeric K
+and bara on fluid blocks, and [value, unit] properties in K, bara or kg/hr.
+Use a numeric isentropicEfficiency fraction. Named fluids must share the
+default conditions. Change individual feed conditions on Stream instead.
+Stop if the definition cannot be preserved. Never drop a rejected setting.
+
 ## Engineering history (opt-in)
 
 For an engineering study where the user wants persistent history, first agree on an approved project storage path and classification. Read `references/engineering-history.md`. Use `scripts/engineering_history.py --db PATH` to create a study, record candidate, actual simulation, validation, decision and gap events, search earlier studies and export a versioned manifest. Record actual engine provenance, units, failed runs and warnings. Never claim a completed event is independently validated. Do not automatically publish history, execute stored code or transfer private records across projects. If storage is ephemeral, tell the user and offer an export to approved persistent storage. For full reports and core task workflows, continue using the existing pinned upstream skills.

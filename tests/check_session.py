@@ -93,14 +93,16 @@ def main():
         archive.extractall(tmp)
         scripts = Path(tmp) / "skills/neqsim/scripts"
         check_catalog(scripts)
-        subprocess.check_call(
-            [sys.executable, ROOT / "tests/test_e300_case.py"],
-            env={
-                **os.environ,
-                "NEQSIM_CASE_SCRIPTS": str(scripts),
-                "NEQSIM_CASE_NATIVE": "1",
-            },
-        )
+        for suite in ("test_e300_case.py", "test_e300_native.py"):
+            subprocess.check_call(
+                [sys.executable, ROOT / "tests" / suite],
+                env={
+                    **os.environ,
+                    "NEQSIM_CASE_SCRIPTS": str(scripts.resolve()),
+                    "NEQSIM_CASE_NATIVE": "1",
+                    "NEQSIM_CASE_STDIO": "1",
+                },
+            )
         assert (scripts.parent / "references/engineering-history.md").is_file()
         with TemporaryDirectory() as project:
             history = [

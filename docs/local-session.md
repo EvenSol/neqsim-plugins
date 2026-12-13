@@ -109,6 +109,61 @@ differences elsewhere are rejected. This conservative check prevents implicit
 pseudo-component or EOS changes. Recycles, cross-EOS mapping and solver
 restart remain outside this local workflow.
 
+### Exchange a native runProcess definition
+
+The [native two-feed example](../plugins/neqsim/skills/neqsim/references/e300-native.json)
+describes the same mixer as the compact examples above. Start in the extracted
+skill directory with an approved local workspace.
+
+```sh
+python scripts/e300_case.py save references/e300-native.json references/e300-train.e300 plant.case.json --bind oil=references/e300-mix.e300
+python scripts/e300_case.py unpack plant.case.json plant
+```
+
+The new directory contains process.json, default.e300 and fluid-oil.e300.
+Keep them together and run the following Java code from that directory with
+NeqSim 3.31.0 on the classpath. The JVM resolves relative deck paths from
+its working directory. Use the self-contained case for transfer to a plugin.
+
+```java
+String json = java.nio.file.Files.readString(java.nio.file.Paths.get("process.json"));
+var result = neqsim.process.processmodel.ProcessSystem.fromJsonAndRun(json);
+if (!result.isSuccess()) {
+  throw new IllegalStateException(result.getErrors().toString());
+}
+var process = result.getProcessSystem();
+```
+
+From the skill directory, use these independent commands for different purposes.
+
+```sh
+# Export only operating data and topology.
+python scripts/e300_case.py export plant.case.json editable.xml --format xml
+# After editing process.json, reuse the original verified fluid data.
+python scripts/e300_case.py revise plant.case.json plant/process.json revised.case.json
+# After editing deck files, explicitly supply the new fluid data.
+python scripts/e300_case.py save plant/process.json plant/default.e300 replacement.case.json --bind oil=plant/fluid-oil.e300
+```
+
+| Native field | Required representation |
+|---|---|
+| fluid and each named fluids entry | e300FilePath, numeric temperature in K and pressure in bara |
+| e300FilePath | A distinct basename matching a supplied deck. Use ASCII letters, digits, underscores, dots and hyphens, starting with a letter, digit or underscore |
+| process | Ordered array of the seven supported unit types, with the same inlet and fluidRef rules as compact cases |
+| properties | Numeric pairs with K, bara or kg/hr and a scalar fractional isentropicEfficiency where applicable |
+| Feed-only calculation | A single Stream named feed without properties |
+
+Named fluid defaults must match the primary fluid. Set feed-specific conditions on
+the stream. Save compares the reconstructed native definition with the input before
+writing. Extra fields, unrepresented controls, unsupported unit conversions and
+EOS overrides are rejected. The importer does not resolve model-supplied paths.
+Unpack requires a new directory and writes the verified deck bytes with generated
+names. This operation includes private data, unlike a specification-only export.
+
+The [native tests](../tests/test_e300_native.py) move both example projects,
+run ProcessSystem and ProcessRunner, then check the repacked reports. Packaged CI
+also removes the unpacked project before replaying through the STDIO server.
+
 ## Study handoff
 
 The planner selects roles from a supported vocabulary, resolves pinned

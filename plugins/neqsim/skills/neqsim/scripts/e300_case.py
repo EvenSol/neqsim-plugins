@@ -353,6 +353,139 @@ def export_spec(spec, kind):
     return encoded
 
 
+def native_spec(model, default_name, named):
+    """Translate the canonical runProcess E300 subset without opening model paths."""
+    if set(model) - {"fluid", "fluids", "process"}:
+        raise ValueError(
+            "Unsupported native fields: "
+            + str(sorted(set(model) - {"fluid", "fluids", "process"}))
+        )
+    if not isinstance(model.get("process"), list) or not model["process"]:
+        raise ValueError("Native process must be a nonempty array")
+    fluids = model.get("fluids", {})
+    if not isinstance(fluids, dict) or set(fluids) != set(named):
+        raise ValueError("Native fluids must match the explicit --bind aliases")
+
+    def number(value, field):
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or abs(value) > sys.float_info.max
+            or not math.isfinite(value)
+        ):
+            raise ValueError(f"{field} requires a finite JSON number")
+        return value
+
+    def conditions(fluid, filename, label):
+        fields = {"temperature", "pressure", "e300FilePath"}
+        if not isinstance(fluid, dict) or set(fluid) != fields:
+            raise ValueError(
+                f"{label} requires only temperature (K), pressure (bara) and e300FilePath"
+            )
+        if (
+            not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", filename)
+            or fluid["e300FilePath"] != filename
+        ):
+            raise ValueError(
+                f"{label}.e300FilePath must match the explicitly supplied deck basename"
+            )
+        return {
+            "temperature": f"{number(fluid['temperature'], label + '.temperature')} K",
+            "pressure": f"{number(fluid['pressure'], label + '.pressure')} bara",
+        }
+
+    spec = conditions(model.get("fluid"), default_name, "fluid")
+    for alias, filename in named.items():
+        validate_alias(alias)
+        conditions(fluids[alias], filename, f"fluids.{alias}")
+        if any(
+            fluids[alias][k] != model["fluid"][k] for k in ("temperature", "pressure")
+        ):
+            raise ValueError(f"fluids.{alias} conditions differ from the feed defaults")
+    if (
+        len({name.casefold() for name in (default_name, *named.values())})
+        != len(named) + 1
+    ):
+        raise ValueError("Use a distinct deck basename per native binding")
+
+    units = model["process"]
+    if units != [{"type": "Stream", "name": "feed"}]:
+        spec["process"] = []
+        for index, unit in enumerate(units):
+            label = f"process[{index}]"
+            if not isinstance(unit, dict) or set(unit) - {
+                "type",
+                "name",
+                "inlet",
+                "inlets",
+                "fluidRef",
+                "properties",
+            }:
+                raise ValueError(f"{label} has unsupported native fields")
+            item = dict(unit)
+            props = item.pop("properties", {})
+            if not isinstance(props, dict) or ("properties" in unit and not props):
+                raise ValueError(f"{label}.properties must be a nonempty object")
+            for key, value in props.items():
+                field = f"{label}.properties.{key}"
+                if key == "isentropicEfficiency":
+                    item[key] = number(value, field)
+                elif key in (
+                    "flowRate",
+                    "pressure",
+                    "temperature",
+                    "outletPressure",
+                    "outletTemperature",
+                ):
+                    if (
+                        not isinstance(value, list)
+                        or len(value) != 2
+                        or not isinstance(value[1], str)
+                    ):
+                        raise ValueError(f"{field} requires [number, unit]")
+                    item[key] = f"{number(value[0], field)} {value[1]}"
+                else:
+                    raise ValueError(f"Unsupported {field}")
+            spec["process"].append(item)
+    # Exact reconstruction catches properties that the compact representation
+    # cannot express. Do not permit normalization to hide a model change.
+    if definition(spec, default_name, named) != model:
+        raise ValueError(
+            "Native definition cannot round-trip exactly. Use canonical K, bara and kg/hr properties"
+        )
+    return spec
+
+
+def unpack(record, target):
+    """Create a new, self-contained native working directory for a trusted case."""
+    data, bindings = verified_assets(record)
+    default = "default.e300"
+    named = {alias: f"fluid-{alias}.e300" for alias in bindings}
+    model = definition(record["case"], default, named)
+    native_spec(model, default, named)
+    encoded = json.dumps(model, indent=2, allow_nan=False).encode() + b"\n"
+    target.mkdir(mode=0o700)
+    created = []
+    try:
+        # Publish process.json last so consumers never see an incomplete deck set.
+        for name, raw in [
+            (default, data),
+            *((named[k], v) for k, v in bindings.items()),
+            ("process.json", encoded),
+        ]:
+            if len(raw) > LIMIT:
+                raise ValueError("Native output exceeds 2 MiB")
+            path = target / name
+            with path.open("xb") as stream:
+                created.append(path)
+                stream.write(raw)
+    except (OSError, ValueError):
+        for path in created:
+            path.unlink(missing_ok=True)
+        target.rmdir()
+        raise
+
+
 def write_new(path, encoded):
     if len(encoded) > LIMIT:
         raise ValueError("Output exceeds 2 MiB")
@@ -377,9 +510,17 @@ def main():
     revise.add_argument("project", type=Path)
     revise.add_argument("spec", type=Path)
     revise.add_argument("output", type=Path)
+    native = commands.add_parser(
+        "unpack", help="write process.json and private E300 decks to a new directory"
+    )
+    native.add_argument("project", type=Path)
+    native.add_argument("directory", type=Path)
     args = cli.parse_args()
     if args.action != "save":
         record = load_record(read(args.project).decode("utf-8"))
+    if args.action == "unpack":
+        unpack(record, args.directory)
+        return 0
     if args.action == "export":
         verified_assets(record)
         write_new(args.output, export_spec(record["case"], args.format))
@@ -388,6 +529,7 @@ def main():
         if args.action == "save":
             data, bindings = read(args.fluid), {}
             size = len(data)
+            filenames = {}
             for pair in args.bind:
                 alias, _, source = pair.partition("=")
                 validate_alias(alias)
@@ -395,13 +537,22 @@ def main():
                     raise ValueError(
                         "Use a unique --bind alias=deck for each named fluid"
                     )
+                filenames[alias] = Path(source).name
                 bindings[alias] = read(Path(source))
                 size += len(bindings[alias])
                 if size > LIMIT:
                     raise ValueError("E300 assets exceed 2 MiB")
         else:
             data, bindings = verified_assets(record)
-        saved = pack(parse(read(args.spec)), data, bindings)
+        spec = parse(read(args.spec))
+        if isinstance(spec, dict) and "fluid" in spec:
+            if args.action == "save":
+                spec = native_spec(spec, args.fluid.name, filenames)
+            else:
+                spec = native_spec(
+                    spec, "default.e300", {k: f"fluid-{k}.e300" for k in bindings}
+                )
+        saved = pack(spec, data, bindings)
         write_new(args.output, json.dumps(saved, indent=2).encode() + b"\n")
         return 0
 
