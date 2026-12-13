@@ -285,6 +285,24 @@ def run(root):
     return data
 
 
+def check_observations(report):
+    """Validate run-specific observations even when they can differ on replay."""
+    elapsed = report.get("mcp_elapsed_s")
+    if type(elapsed) not in (int, float) or not math.isfinite(elapsed) or elapsed <= 0:
+        raise ValueError("Invalid MCP elapsed time")
+    peak = report["runner_peak_rss_bytes"]
+    if peak is not None and (type(peak) is not int or peak <= 0):
+        raise ValueError("Invalid runner peak RSS")
+    for field, limit in (
+        ("max_phase_difference", 1e-8),
+        ("max_abs_component_residual", 1e-8),
+        ("max_relative_fugacity_gap", 1e-5),
+    ):
+        value = report.get(field)
+        if type(value) not in (int, float) or not 0 <= value <= limit:
+            raise ValueError(f"Invalid numerical check: {field}")
+
+
 def read_report(path, expected):
     """Check the retrieved bytes before resolving the runner. Never run saved inputs."""
     from mcp_session import load_record
@@ -317,6 +335,7 @@ def read_report(path, expected):
         or report.get("converged_flashes") != len(BINARY) + 4
     ):
         raise ValueError("Incomplete or flagged study")
+    check_observations(report)
     return report
 
 
@@ -367,6 +386,7 @@ def main():
         ]
         saved = read_report(args.verify, args.sha256) if args.verify else None
         data = run(root)
+        check_observations(data)
         if saved is not None:
             verify_report(data, saved)
             print("Verified transfer and numerical replay", file=sys.stderr)

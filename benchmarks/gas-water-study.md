@@ -1,0 +1,58 @@
+# How much water stays in methane gas?
+
+You have a synthetic feed of 90 mol% methane and 10 mol% water. At 283 K,
+what should happen to the wet gas water concentration as pressure rises
+from 28.22 to 43.74 bara while liquid water remains? Write down your
+prediction before running the study.
+
+## Run in a local executor
+
+Extract the entire study ZIP into a new folder and keep the two ZIPs in
+`dist/` intact. From that folder use Python 3.12 and JDK 21 with `java`
+on PATH. No checkout, Python packages or hosted service are needed.
+
+The first run can download the pinned public NeqSim MCP runner if allowed.
+For offline use set `NEQSIM_OFFLINE=1` and supply the verified release
+through the local cache or `NEQSIM_MCP_JAR`. If no permitted runner is
+available, leave the calculation unexecuted. The study includes no runtime
+binary or precomputed result. Use a new output filename each time.
+
+```sh
+python -I -S benchmarks/gas_water.py gas-water.json --require-targets
+```
+
+Save the `artifact_sha256` printed on stderr separately. The script starts
+local Java MCP, then checks each flash in another JVM against the same
+runner. Both use SRK-CPA with the Statoil implementation and mixing rule
+10. One run covers the 22 binary measurements in [Chapoy et al., Table 5](https://doi.org/10.1021/je049615s)
+and four temperature and pressure sensitivity trials. No case is submitted
+to a remote solver.
+
+## Check a downloaded result
+
+Transfer the report unchanged. In another copy of this study, replace
+DIGEST below with the original receipt, supplied independently of the JSON.
+
+```sh
+python -I -S benchmarks/gas_water.py --verify gas-water.json --sha256 DIGEST --require-targets
+```
+
+Require the explicit transfer and numerical replay confirmation on stderr.
+A digest alone cannot authenticate the sender. The verifier uses its own
+study inputs. It checks the saved numerical results and repeats the accuracy
+decision. Timings, memory and direct reference implementation can differ.
+
+## Interpret the measurements
+
+In `rows`, multiply the measured and modeled water mole fractions by one
+million for wet molar ppm. Calculate 100 × (model − experiment) / experiment.
+Compare the sign at each pressure and explain why the mean absolute error
+alone can hide a poor prediction. Use the separate sensitivity points to
+check how much the prediction moves with ±0.02 K and ±0.01 bar.
+
+The comparison targets are 3.1% mean and 8.6% maximum absolute percentage
+deviation, based on the published comparison models. Combined experimental
+uncertainty is unavailable. Treat a missed target as a reason for review.
+With valid arguments, strict mode returns 2 after a completed comparison
+that misses a target. A failed calculation or replay cannot count as a
+verified study. Check the messages and report as well as the exit code.

@@ -89,10 +89,14 @@ Before running the study, predict the direction of the change in water
 mole fraction when compressing saturated methane at 283 K. Assume liquid
 water remains present. Compare the points at 28.22 and 43.74 bara.
 
-Build both archives or place the matching CI archives in `dist/` in the
-same checkout. The benchmark uses `tests/FlashReference.java` for its
-Java-only reference path. Use a new output path. For offline testing,
-first cache the pinned Java runner and set `NEQSIM_OFFLINE=1`.
+Download and extract `neqsim-gas-water-study.zip` from the CI artifact
+and run the commands below from the extracted folder. Leave both ZIPs
+in its `dist/` intact. The [standalone instructions](gas-water-study.md)
+include a prediction exercise. Alternatively, build the two plugin ZIPs
+in a checkout and run the same commands there. The benchmark uses
+`tests/FlashReference.java` for its Java-only reference path. Use a new
+output path. For offline testing, first cache the pinned Java runner
+and set `NEQSIM_OFFLINE=1`.
 
 ```sh
 python benchmarks/gas_water.py gas-water.json --require-targets
@@ -108,11 +112,14 @@ python -I -S benchmarks/gas_water.py --verify gas-water.json --sha256 DIGEST --r
 ```
 
 The verifier checks the original bytes and pins before resolving the
-runner. It executes only the installed benchmark inputs and compares
-the entire numerical report, including the worst point and the two
-accuracy decisions. The reference route, elapsed time and peak memory
-can vary across machines. A digest detects changes in transit when
-obtained separately. It does not authenticate a sender.
+runner. It executes only the installed benchmark inputs and compares the
+entire numerical report, including the worst point and the two accuracy
+decisions. Elapsed time must be positive and peak RSS must be a positive
+integer byte count or null on platforms without this measurement. These
+observations and the direct reference route can differ across machines.
+Negative or out-of-tolerance absolute residuals invalidate a report before
+execution. A digest detects changes in transit when obtained separately.
+It does not authenticate a sender.
 
 The direct check uses the matching wheel via JPype when available.
 If the wheel is absent, the JDK executes the reference against the

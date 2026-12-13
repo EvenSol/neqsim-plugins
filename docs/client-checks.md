@@ -150,3 +150,18 @@ Require the verifier's explicit transfer and numerical replay confirmation.
 An exit code alone cannot establish file delivery. The local trial covers
 file storage and execution. Conversational plugin discovery, invocation
 and attachment download in each client remain unverified.
+
+### Clean executor check for the portable study
+
+Download the CI artifact for the revision being tested. Copy only
+`neqsim-gas-water-study.zip` and a separately captured report to a clean
+executor. Use [the study instructions](../benchmarks/gas-water-study.md)
+with the digest from the sender. No checkout or ambient Python packages
+should be needed. The study includes the two unmodified plugin archives.
+It needs a permitted Java runtime and access to the verified release JAR.
+
+On 13 December 2026 the isolated replay matched all 26 states using
+local Java MCP and the JDK reference. The negative offline test used
+an empty cache and produced no result or receipt. The study ZIP is an
+exercise for a code executor. For plugin installation use `neqsim.zip`
+and collect separate evidence of conversational selection and delivery.

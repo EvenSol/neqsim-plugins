@@ -91,6 +91,69 @@ class GasWaterTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 gas_water.direct_check(row, {"gas": same, "aqueous": bad})
 
+    def test_observation_bounds(self):
+        valid = {
+            "mcp_elapsed_s": 2.5,
+            "runner_peak_rss_bytes": None,
+            "max_phase_difference": 1e-8,
+            "max_abs_component_residual": 1e-8,
+            "max_relative_fugacity_gap": 1e-5,
+        }
+        gas_water.check_observations(valid)
+        for field, bad_values in (
+            ("mcp_elapsed_s", [-1, 0, True, math.inf]),
+            ("runner_peak_rss_bytes", [False, 0, -1, 0.5]),
+            ("max_phase_difference", [None, -1e-12, 1.01e-8]),
+            ("max_abs_component_residual", [-1e-10, True, math.nan]),
+            ("max_relative_fugacity_gap", [1.0001e-5, -1e-9]),
+        ):
+            for value in bad_values:
+                with self.subTest(field=field, value=value), self.assertRaises(
+                    ValueError
+                ):
+                    gas_water.check_observations({**valid, field: value})
+
+    def extract_study(self, directory):
+        # No local cache, study output, enterprise overlay or extra file may ship.
+        with ZipFile(ROOT / "dist/neqsim-gas-water-study.zip") as kit:
+            self.assertCountEqual(
+                kit.namelist(),
+                [
+                    "README.md",
+                    "LICENSE",
+                    "benchmarks/gas_water.py",
+                    "tests/FlashReference.java",
+                    "dist/neqsim.zip",
+                    "dist/neqsim-public-packs.zip",
+                ],
+            )
+            for name in kit.namelist():
+                path = "benchmarks/gas-water-study.md" if name == "README.md" else name
+                self.assertEqual(kit.read(name), (ROOT / path).read_bytes())
+            kit.extractall(directory)
+
+    def test_study_without_local_runner(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.extract_study(root)
+            env = {
+                **os.environ,
+                "NEQSIM_OFFLINE": "1",
+                "NEQSIM_MCP_CACHE": str(root / "empty"),
+            }
+            env.pop("NEQSIM_MCP_JAR", None)
+            process = subprocess.run(
+                [sys.executable, "-I", "-S", "benchmarks/gas_water.py", "result.json"],
+                env=env,
+                cwd=root,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(process.returncode, 1)
+            self.assertIn("Offline mode requires", process.stderr)
+            self.assertFalse((root / "result.json").exists())
+            self.assertNotIn("artifact_sha256=", process.stderr)
+
     def test_extracted_packages(self):
         with TemporaryDirectory() as folder:
             output = Path(folder) / "report.json"
@@ -108,20 +171,24 @@ class GasWaterTest(unittest.TestCase):
             self.assertEqual(report["reference_route"], "wheel-jpype")
             digest = hashlib.sha256(output.read_bytes()).hexdigest()
             self.assertIn(f"artifact_sha256={digest}", run.stderr)
-            # Transfer outside the package and replay without Python site packages.
+            # The recipient has only the downloaded study ZIP and report.
+            recipient = Path(folder) / "clean executor"
+            self.extract_study(recipient)
             copy = Path(folder) / "retrieved copy.json"
             copy.write_bytes(output.read_bytes())
             replay = [
                 sys.executable,
                 "-I",
                 "-S",
-                gas_water.__file__,
+                str(recipient / "benchmarks/gas_water.py"),
                 "--require-targets",
                 "--verify",
                 str(copy),
                 "--sha256",
             ]
-            other = subprocess.run([*replay, digest], capture_output=True, text=True)
+            other = subprocess.run(
+                [*replay, digest], cwd=recipient, capture_output=True, text=True
+            )
             self.assertEqual(other.returncode, run.returncode, other.stderr)
             self.assertIn("Verified transfer and numerical replay", other.stderr)
             self.assertEqual(json.loads(other.stdout)["reference_route"], "runner-java")
@@ -140,6 +207,16 @@ class GasWaterTest(unittest.TestCase):
                 self.assertEqual(failed.returncode, 1, failed.stderr)
                 self.assertIn(message, failed.stderr)
                 self.assertNotIn("Verified transfer", failed.stderr)
+            copy.write_text(json.dumps({**report, "mcp_elapsed_s": -100}))
+            invalid = subprocess.run(
+                [*replay, hashlib.sha256(copy.read_bytes()).hexdigest()],
+                env={**os.environ, "NEQSIM_MCP_JAR": str(copy)},
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(invalid.returncode, 1)
+            self.assertIn("Invalid MCP elapsed time", invalid.stderr)
+            self.assertNotIn("Verified transfer", invalid.stderr)
             copy.write_text(json.dumps({**report, "engine": "stale"}))
             stale = subprocess.run(
                 [*replay, hashlib.sha256(copy.read_bytes()).hexdigest()],
