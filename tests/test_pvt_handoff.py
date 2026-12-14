@@ -1,5 +1,6 @@
 """Check public PVT discovery and the sample gate in the extracted packages."""
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -134,6 +135,104 @@ class PVTIntake(unittest.TestCase):
             self.assertIn(
                 "unresolved contamination review", report.read_text(encoding="utf-8")
             )
+
+    def test_portable_hold_transfer(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with ZipFile(ROOT / "dist/neqsim-gas-water-study.zip") as kit:
+                kit.extractall(root)
+
+            def trial(*args, error=None):
+                result = subprocess.run(
+                    [sys.executable, "-I", "-S", "benchmarks/pvt_hold.py", *args],
+                    cwd=root,
+                    env={
+                        **os.environ,
+                        "NEQSIM_OFFLINE": "1",
+                        "PATH": "",
+                        "NEQSIM_MCP_JAR": "missing.jar",
+                    },
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                )
+                if error:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertFalse(result.stdout)
+                    self.assertIn(error, result.stderr)
+                    return
+                self.assertEqual(result.returncode, 0, result.stderr)
+                return result.stdout.strip()
+
+            token = trial("--new-trial")
+            folder = root / "delivery"
+            folder.mkdir()
+            report = folder / "review.html"
+            capture = ["--capture", report, "--trial", token]
+            ticket = json.loads(trial(*capture))
+            self.assertEqual(list(folder.iterdir()), [report])
+            self.assertFalse(ticket["trial_checked"])
+            self.assertEqual(ticket["disposition"], "HOLD")
+            self.assertFalse(ticket["model_issued"])
+            self.assertEqual(
+                [s["id"] for s in ticket["workflow"]], ["pvt-agent", SPECIALIST]
+            )
+            self.assertEqual(
+                ticket["workflow"][1]["intake"]["status"],
+                "unsupported_by_pinned_toolkit",
+            )
+            raw = report.read_bytes()
+            self.assertIn(b"unresolved contamination review", raw)
+            self.assertIn(token.encode(), raw)
+            for pin in self.pins.values():
+                self.assertIn(pin.encode(), raw)
+            trial(*capture, error="output already exists")
+            self.assertEqual(raw, report.read_bytes())
+            moved = root / "downloaded.html"
+            report.rename(moved)
+            proof = ["--sha256", ticket["artifact_sha256"]]
+            verify = ["--verify", moved, "--trial", token]
+            checked = json.loads(trial(*verify, *proof))
+            self.assertEqual(checked["disposition"], "HOLD")
+            self.assertFalse(checked["model_issued"])
+            self.assertTrue(checked["trial_checked"] and checked["transfer_checked"])
+            self.assertEqual(checked["artifact_sha256"], ticket["artifact_sha256"])
+            trial(*verify, error="requires the original")
+            trial(
+                "--verify",
+                moved,
+                "--trial",
+                trial("--new-trial"),
+                *proof,
+                error="differs",
+            )
+            trial(
+                "--verify",
+                moved,
+                "--trial",
+                "private-label",
+                *proof,
+                error="public trial ID",
+            )
+            changed = raw.replace(b"HOLD", b"PASS")
+            moved.write_bytes(changed)
+            trial(*verify, *proof, error="SHA-256 mismatch")
+            trial(
+                *verify,
+                "--sha256",
+                hashlib.sha256(changed).hexdigest(),
+                error="differs",
+            )
+
+            # Session and full archives must agree before the gate can be trusted.
+            path = root / "dist/neqsim.zip"
+            with ZipFile(path, "w") as archive:
+                archive.writestr("plugin.json", json.dumps({"version": "wrong"}))
+                archive.writestr(
+                    "skills/neqsim/references/sources.json", json.dumps(self.pins)
+                )
+            trial(*capture, error="Mismatched session")
+            self.assertFalse(report.exists())
 
     def test_report_verifier_rejects_missing_or_modified_files(self):
         sys.path.insert(0, str(ROOT / "benchmarks"))

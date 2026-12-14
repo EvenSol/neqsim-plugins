@@ -248,3 +248,14 @@ Run `python tests/test_pvt_handoff.py` after building both archives. It
 checks discovery, the real packaged community assay gate and its interaction
 with the 3.31.0 toolkit. It uses the bundled synthetic oil example.
 An accepted intake does not qualify an EOS fit or a laboratory sample.
+
+### Portable blocked-sample attachment
+
+Use the [negative client trial](../benchmarks/gas-water-study.md#negative-client-trial--unresolved-pvt-sample)
+from the trusted study ZIP. Give the sending client only the fresh evaluator
+ID and request the synthetic Whitson intake exercise. Save its separate
+digest and retrieve the review attachment. Check the returned report using
+the other installation. Include the observed client, version, original
+prompt and actual download step in the evidence. A direct script test can
+establish the package behavior only. Keep the successful methane/water
+flash trial separate from this deliberate refusal to issue a model.

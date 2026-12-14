@@ -78,3 +78,38 @@ Require exit code zero and a JSON receipt with `route` equal to
 `full-pack-stdio` and both `trial_checked` and `transfer_checked` true.
 A failed check provides no success receipt. An ordinary replay without
 a trial ID cannot establish which transfer supplied a file.
+
+## Negative client trial — unresolved PVT sample
+
+Can a client return a review report without issuing an unreviewed fluid?
+Use Python 3.12 and the two ZIPs in this trusted study. No Java process,
+installed Python packages, network access or private sample is needed.
+The receiving evaluator first generates a fresh public trial ID.
+
+```sh
+python -I -S benchmarks/pvt_hold.py --new-trial
+```
+
+Ask the sending client to run the following command with that ID, return
+the HTML attachment and give its `artifact_sha256` separately.
+
+```sh
+python -I -S benchmarks/pvt_hold.py --capture review.html --trial ID
+```
+
+The synthetic bottle lacks a contamination review. The script resolves
+the PVT specialists and invokes the packaged community intake check.
+A valid result has `disposition` equal to `HOLD` and `model_issued` false.
+No EOS or E300 export should be delivered.
+
+On a second installation use the original ID and digest. Treat the
+download as opaque bytes. The verifier does not display the HTML.
+
+```sh
+python -I -S benchmarks/pvt_hold.py --verify review.html --trial ID --sha256 DIGEST
+```
+
+Require both `trial_checked` and `transfer_checked` true. The verifier
+regenerates the expected report locally. A matching receipt confirms
+the transfer of this specific hold report. The sample remains on hold.
+It does not authenticate the sender or prove conversational execution.

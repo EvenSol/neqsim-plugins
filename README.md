@@ -69,7 +69,7 @@ python tools/build.py --fetch --workspace ../neqsim-public-sources
 | --- | --- |
 | `dist/neqsim.zip` | Portable session skill, session-local Java MCP launcher, direct Python flash example and searchable pinned index of every public core/community agent and skill. Reading an indexed workflow requires GitHub access, a source checkout or the full packs. |
 | `dist/neqsim-public-packs.zip` | The actual public skills, code and agent definitions assembled by NeqSim's existing builder, native agent files for Claude Code and Copilot, and the version-pinned local MCP launcher. Extract to a directory and add that directory as a local marketplace. Install both `neqsim` and `neqsim-community` for the complete set. |
-| `dist/neqsim-gas-water-study.zip` | [Standalone wet-gas study](benchmarks/gas-water-study.md) with both plugin ZIPs and reference code. Extract it into an empty directory. It runs with Python 3.12 and JDK 21 without a repository checkout. |
+| `dist/neqsim-gas-water-study.zip` | [Standalone wet-gas study](benchmarks/gas-water-study.md) with both plugin ZIPs, reference code and the offline PVT hold trial. Extract it into an empty directory. It runs with Python 3.12 and JDK 21 without a repository checkout. |
 
 The full packs use the upstream Copilot installer hooks. In other clients install any Python package required by a community skill into the session environment as documented by that skill. The local MCP launcher downloads the matching MCP runner when needed and supports an existing JAR through `NEQSIM_MCP_JAR`.
 
