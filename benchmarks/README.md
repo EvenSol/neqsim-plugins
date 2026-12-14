@@ -336,10 +336,23 @@ acceptance checks. It audits the split, calibrates against constant
 composition expansion data, checks five synthetic holdout metrics and
 reimports the exported fluid in a fresh process. Read the warnings in
 the receipt. The second command checks the local manifest, report files
-and saved numerical status without loading any serialized models or
-rerunning calculations. Compare the manifest digest with the original
-receipt kept separately. Reports record local paths. Review them before
-sharing.
+and numerical evidence without loading serialized models or rerunning
+calculations. It checks the six errors against the original observations
+and limits, reconciles the report snapshot with the final dataset and
+compares the E300 audit with the separate replay record.
+
+For a transfer, keep the original `manifest_sha256` outside the study
+directory. On the receiving machine, set `DIGEST` to that trusted value
+and use the verifier from your own checkout.
+
+```sh
+python -I -S benchmarks/pvt_package.py --verify --sha256 "$DIGEST" oil-study
+```
+
+Require `transfer_checked: true` for this step. Without the digest the
+check covers local consistency only. Matching bytes do not establish
+authorship, visual quality, experimental accuracy or simulator compatibility.
+Review local paths in the generated reports before sharing.
 
 The assumed clean disposition is limited to the bundled synthetic fixture.
 It cannot be applied to a real bottle. No laboratory measurement or external

@@ -262,6 +262,198 @@ class PVTIntake(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Study file mismatch"):
                 verify(root)
 
+    def test_report_receipt_and_rehashed_contradictions(self):
+        # Minimal structural fixture for the reader. No simulated solver run.
+        for path in (self.src, self.toolkit, ROOT / "benchmarks"):
+            sys.path.insert(0, str(path))
+            self.addCleanup(sys.path.remove, str(path))
+        import pvt_package as package
+        from pseudocomponent_split import prepare_lab_study
+
+        original = package.review_fixture(
+            yaml.safe_load(
+                (self.toolkit / "pvt_examples/oil.yaml").read_text(encoding="utf-8")
+            ),
+            prepare_lab_study,
+        )
+        roles = {e["id"]: e["role"] for e in original["experiments"]}
+        observations, metrics = [], []
+        for obs in original["observations"]:
+            role = roles[obs["experiment_id"]]
+            count = len(obs["values"])
+            observations.append(
+                dict(
+                    obs,
+                    role=role,
+                    predicted_values=obs["values"],
+                    residuals=[0] * count,
+                )
+            )
+            metrics.append(
+                dict(
+                    observation_id=obs["id"],
+                    role=role,
+                    count=count,
+                    max_absolute_error=0,
+                    status="PASS",
+                    **{
+                        k: obs[k]
+                        for k in (
+                            "unit",
+                            "property",
+                            "source_kind",
+                            "acceptance_max_absolute_error",
+                        )
+                    },
+                )
+            )
+        audit = dict(
+            pressuresBara=[300, 100, 50],
+            passed=True,
+            fresh_process=True,
+            process_exit_code=0,
+            differences=[],
+        )
+        validation = dict(
+            metrics=metrics,
+            findings=[],
+            consistency=[dict(status="PASS")],
+            status="PASS",
+        )
+        common = dict(
+            completed_stages=package.STAGES,
+            input_identity=package.INPUT_ID,
+            code_identity="a" * 64,
+        )
+        data = dict(
+            **common,
+            **validation,
+            study=original["study"],
+            samples=original["samples"],
+            software=dict(engine_and_workflow_identity=common["code_identity"]),
+            observations=observations,
+            evidence_level=package.LEVEL,
+            qc=[dict(status="PASS")],
+            characterization=dict(
+                mole_mass_status="PASS", settings=dict(plus_fraction_model="Pedersen")
+            ),
+            exports=[
+                dict(
+                    audit=audit,
+                    status="PASS",
+                    target_simulator_compatibility="UNVERIFIED",
+                )
+            ],
+        )
+        snapshot = dict(data, completed_stages=package.STAGES[:-1])
+        report = dict(
+            figures=[dict(id="test")],
+            physical_acceptance="NOT INFERRED",
+            pdf_status=dict(status="GENERATED"),
+            dataset_sha256=hashlib.sha256(
+                json.dumps(snapshot, sort_keys=True, ensure_ascii=False).encode()
+            ).hexdigest(),
+        )
+        data["report"] = report
+        summary = dict(
+            status="PASS",
+            failure_count=0,
+            study_id=package.STUDY,
+            completed_stages=package.STAGES,
+            evidence_level=package.LEVEL,
+            experimental_validation="NOT CLAIMED",
+            exports=[dict(status="PASS")],
+            report=report,
+        )
+        docs = {
+            package.RAW: original,
+            "dataset/pvt_study.json": data,
+            "dataset/summary.json": summary,
+            "dataset/report_input.json": snapshot,
+            "report/report_manifest.json": report,
+            "report/figure_register.json": report["figures"],
+            "validation/validation.json": validation,
+            "validation/e300_fresh_replay.json": audit,
+        }
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+
+            def write():
+                files = {}
+                for name in [
+                    *docs,
+                    "models/final_fluid.e300",
+                    *(
+                        f"report/{package.STUDY}.{ext}"
+                        for ext in ("pdf", "html", "docx")
+                    ),
+                    *(f"report/figures/test.{ext}" for ext in ("svg", "png", "pdf")),
+                ]:
+                    path = root / name
+                    path.parent.mkdir(exist_ok=True)
+                    raw = json.dumps(docs[name]).encode() if name in docs else b"test"
+                    path.write_bytes(raw)
+                    files[name] = hashlib.sha256(raw).hexdigest()
+                raw = json.dumps(dict(common, files=files)).encode()
+                (root / "manifest.json").write_bytes(raw)
+                return hashlib.sha256(raw).hexdigest()
+
+            receipt = write()
+            self.assertFalse(package.verify(root)["transfer_checked"])
+            self.assertTrue(package.verify(root, receipt)["transfer_checked"])
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                package.verify(root, "0" * 64)
+            # Windows separators are portable. Ambiguous paths and a missing
+            # registered figure must still fail after the manifest is rewritten.
+            manifest = root / "manifest.json"
+            changed = json.loads(manifest.read_bytes())
+            files = changed["files"]
+            changed["files"] = {k.replace("/", "\\"): v for k, v in files.items()}
+            manifest.write_text(json.dumps(changed))
+            self.assertEqual(package.verify(root)["holdout_metrics"], 5)
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                package.verify(root, receipt)
+            changed["files"].update(files)
+            manifest.write_text(json.dumps(changed))
+            with self.assertRaisesRegex(ValueError, "Duplicate study path"):
+                package.verify(root)
+            changed["files"] = files
+            del files["report/figures/test.svg"]
+            manifest.write_text(json.dumps(changed))
+            with self.assertRaisesRegex(ValueError, "missing figures"):
+                package.verify(root)
+            for record, key, value, reason in (
+                (data, "status", "FAIL", "study"),
+                (summary, "experimental_validation", "CLAIMED", "study"),
+                (common, "code_identity", "b" * 64, "study"),
+                (snapshot, "status", "FAIL", "snapshot"),
+                (report, "dataset_sha256", "0" * 64, "snapshot"),
+                (metrics[1], "max_absolute_error", 100, "metric"),
+                (metrics[1], "observation_id", metrics[2]["observation_id"], "metric"),
+                (metrics[1], "role", "calibration", "metric"),
+                (
+                    data["exports"][0],
+                    "target_simulator_compatibility",
+                    "VALIDATED",
+                    "E300",
+                ),
+                (audit, "process_exit_code", False, "E300"),
+            ):
+                with self.subTest(field=key):
+                    old = record[key]
+                    record[key] = value
+                    changed = write()
+                    with self.assertRaisesRegex(ValueError, reason):
+                        package.verify(root, changed)
+                    record[key] = old
+            for raw in (
+                b'{"status":"FAIL","status":"PASS"}',
+                b'{"value":1e999}',
+                b'{"value":NaN}',
+            ):
+                with self.assertRaises(ValueError):
+                    package.decode(raw)
+
     def test_assay_gate_in_packaged_toolkit(self):
         # Import both packages from the distribution. No mock engine or lab data.
         for path in (self.src, self.toolkit):
