@@ -27,13 +27,36 @@ from mcp_session import (
 
 
 def client_version():
-    # A host may install only the skill directory without plugin metadata.
+    """Prefer an installed manifest, retaining ZIP identity in a detached skill."""
     root = Path(__file__).resolve().parent.parent
+    refs = root / "references"
+    marker = refs / "session.json"
+    manifest = root.parent.parent / "plugin.json"
+    paths = [marker]
     if root.parent.name == "skills":
-        manifest = root.parent.parent / "plugin.json"
-        if manifest.is_file():
-            return json.loads(manifest.read_text(encoding="utf-8"))["version"]
-    return "standalone"
+        paths.append(manifest)
+    versions = set()
+    for path in paths:
+        if not path.exists():
+            continue
+        info = load_record(path.read_text(encoding="utf-8"))
+        if not isinstance(info, dict) or info.get("name") != "neqsim":
+            raise ValueError("Unexpected NeqSim session identity")
+        version = info.get("version")
+        if (
+            not isinstance(version, str)
+            or not version.strip()
+            or version == "standalone"
+        ):
+            raise ValueError("Invalid NeqSim session version")
+        if path == marker and info.get("source_revisions") != load_record(
+            (refs / "sources.json").read_text(encoding="utf-8")
+        ):
+            raise ValueError("Session identity disagrees with source pins")
+        versions.add(version)
+    if len(versions) > 1:
+        raise ValueError("Conflicting NeqSim session versions")
+    return versions.pop() if versions else "standalone"
 
 
 def runtime_path():

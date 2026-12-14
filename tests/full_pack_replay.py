@@ -85,9 +85,22 @@ def verify(session_root, attachment, sha256, trial):
         full = Path(tmp)
         with ZipFile(ROOT / "dist/neqsim-public-packs.zip") as archive:
             archive.extractall(full)
-        assert (
-            json.loads((full / "sources.json").read_text()) == case["source_revisions"]
-        )
+        from mcp_session import load_record
+
+        if (
+            load_record((full / "sources.json").read_text(encoding="utf-8"))
+            != case["source_revisions"]
+        ):
+            raise ValueError("Full pack source pins disagree with session")
+        for name in ("neqsim", "neqsim-community"):
+            manifest = load_record(
+                (full / name / "plugin.json").read_text(encoding="utf-8")
+            )
+            if (
+                manifest["name"] != name
+                or manifest["version"] != case["plugin_version"]
+            ):
+                raise ValueError(f"Incompatible full pack release for {name}")
         community = full / "neqsim-community"
         sys.path.insert(0, str(community / "skills/neqsim-fluid-quality-check/src"))
         from fluid_quality_check import FluidQualityChecker

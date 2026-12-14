@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import os
+import shutil
 import statistics
 import subprocess
 import sys
@@ -15,6 +16,62 @@ from zipfile import ZipFile
 from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def check_release_boundaries(detached, sender, kit, full_command, saved, trial, proof):
+    """A correct receipt must not override conflicting or absent release information."""
+
+    def reject(command, message):
+        failed = subprocess.run(
+            [*command, "--trial", trial, *proof],
+            env={**os.environ, "NEQSIM_MCP_JAR": str(saved)},
+            capture_output=True,
+            text=True,
+        )
+        assert (
+            failed.returncode and not failed.stdout and message in failed.stderr
+        ), failed.stderr
+
+    check = [*sender, "--verify", saved]
+    marker = detached / "references/session.json"
+    identity = json.loads(marker.read_bytes())
+    for field, value, message in (
+        ("source_revisions", {}, "disagrees with source pins"),
+        ("version", "", "Invalid NeqSim session version"),
+        ("version", "0.0.1", "Incompatible public case"),
+        ("name", "unrelated", "Unexpected NeqSim session identity"),
+    ):
+        marker.write_text(json.dumps({**identity, field: value}))
+        reject(check, message)
+    marker.unlink()
+    reject(check, "Incompatible public case")
+
+    # Use disposable copies in the extracted study kit only.
+    with ZipFile(kit / "dist/neqsim.zip") as bundle:
+        bundle.extractall(kit / "session")
+    session = kit / "session"
+    (session / "plugin.json").write_text(
+        json.dumps({"name": "neqsim", "version": "0.0.1"})
+    )
+    reject(
+        [
+            *sender[:3],
+            session / "skills/neqsim/scripts/replay_water.py",
+            "--verify",
+            saved,
+        ],
+        "Conflicting NeqSim session versions",
+    )
+    for wrong in ("neqsim", "neqsim-community"):
+        with ZipFile(kit / "dist/neqsim-public-packs.zip", "w") as bundle:
+            bundle.writestr("sources.json", json.dumps(identity["source_revisions"]))
+            for name in ("neqsim", "neqsim-community"):
+                version = "0.0.1" if name == wrong else identity["version"]
+                bundle.writestr(
+                    f"{name}/plugin.json",
+                    json.dumps({"name": name, "version": version}),
+                )
+        reject(full_command, f"Incompatible full pack release for {wrong}")
 
 
 async def benchmark(folder):
@@ -37,8 +94,8 @@ async def benchmark(folder):
         saved = Path(retrieval) / "retrieved.json"
         original = output / "capture.json"
 
-        def receipt(*args):
-            result = json.loads(subprocess.check_output([*command, *args]))
+        def receipt(*args, sender=command):
+            result = json.loads(subprocess.check_output([*sender, *args]))
             if sys.platform == "linux":
                 assert result["runner_peak_rss_bytes"] > 0
             print(json.dumps(result))
@@ -176,7 +233,14 @@ async def benchmark(folder):
             **invalid,
         )
         tagged = output / "trial.json"
-        ticket = receipt("--capture", tagged, "--trial", trial)
+        # Some hosts expose only the imported skill, without the parent manifest.
+        # Issue the trial there, then replay it in both complete installations.
+        detached = Path(retrieval) / "skill only"
+        shutil.copytree(
+            scripts.parent, detached, ignore=shutil.ignore_patterns("__pycache__")
+        )
+        sender = [sys.executable, "-I", "-S", detached / "scripts/replay_water.py"]
+        ticket = receipt("--capture", tagged, "--trial", trial, sender=sender)
         assert ticket["trial"] == trial and not ticket["trial_checked"]
         saved.write_bytes(tagged.read_bytes())
         assert json.loads(saved.read_bytes())["case"] == capture["case"]
@@ -262,6 +326,8 @@ async def benchmark(folder):
             [*command, "--capture", saved], capture_output=True
         ).returncode
         assert json.loads(saved.read_text()) == capture
+        saved.write_bytes(tagged.read_bytes())
+        check_release_boundaries(detached, sender, kit, full_command, saved, trial, proof)
     broken = json.loads(json.dumps(cases[0]))
     for phase in broken["phases"]:
         phase["mole_fraction"] *= 2

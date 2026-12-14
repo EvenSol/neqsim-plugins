@@ -98,6 +98,25 @@ or credentials. Ask the sending client in a new conversation
 > trial ID to the capture command. Return the JSON attachment and report
 > its SHA-256 separately. If execution fails, report the failure.
 
+### Hosts that expose only the skill directory
+
+On 14 December 2026, a local Java MCP trial using files exposed by the
+ChatGPT installation matched the published 0.1.13 case at all three
+temperatures. The detached copy recorded `standalone`. The complete
+0.1.13 receiver correctly rejected that version mismatch. This was an
+executor check with a manually selected workflow. Conversational routing
+and user download remain open.
+
+From the 0.1.14 candidate ZIP, keep `references/session.json` with the
+skill. The builder derives the release and source revisions from the
+package. A detached capture must have the same `case.plugin_version` as
+the original ZIP. If it says `standalone`, retrieve the complete skill
+from the trusted build and start a fresh trial. Never edit the capture or
+copy metadata from another installation. The version check does not
+authenticate the sender.
+
+### Capture and replay
+
 The sending client uses a new writable output path.
 
 ```sh
