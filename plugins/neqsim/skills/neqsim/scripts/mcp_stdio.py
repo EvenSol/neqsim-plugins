@@ -20,6 +20,8 @@ from mcp_session import (
     java_environment,
     load_record,
     payloads_failed,
+    read_arguments,
+    validate_arguments,
     resolve_jar,
     sdk_supported,
     verified,
@@ -231,6 +233,7 @@ def start(java, *, jar=None):
 
 
 def call(name, arguments, *, before_invoke=None):
+    validate_arguments(name, arguments)
     java = shutil.which("java")
     if not java:
         raise FileNotFoundError("Java 21+ not found on PATH")
@@ -265,6 +268,8 @@ def main():
         "one Java process; print one response per line in input order",
     )
     args = parser.parse_args()
+    if args.call or args.batch:
+        arguments = read_arguments(args.call or args.batch, batch=bool(args.batch))
     java = shutil.which("java")
     if args.doctor:
         path, trusted = runtime_path()
@@ -296,19 +301,14 @@ def main():
             print(json.dumps(tools[name]["inputSchema"], indent=2))
             return 0
         if args.batch:
-            cases = json.load(sys.stdin)
-            if not isinstance(cases, list) or not all(
-                isinstance(case, dict) for case in cases
-            ):
-                raise ValueError("--batch expects a JSON array of argument objects")
             failed = False
             # Each case is sent once. A transport error stops the batch unreplayed.
-            for case in cases:
+            for case in arguments:
                 response = invoke(session, name, case)
                 print(json.dumps(response, ensure_ascii=False, allow_nan=False))
                 failed = failed or engineering_failed(response)
             return int(failed)
-        response = invoke(session, name, json.load(sys.stdin))
+        response = invoke(session, name, arguments)
         print(json.dumps(response, ensure_ascii=False, allow_nan=False))
         return int(engineering_failed(response))
 

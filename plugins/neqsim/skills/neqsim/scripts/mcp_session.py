@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+import math
 import os
 import shutil
 import sys
@@ -146,6 +147,11 @@ async def main():
     action.add_argument("--describe", metavar="TOOL")
     action.add_argument("--call", metavar="TOOL", help="read JSON arguments from stdin")
     args = parser.parse_args()
+    if args.call:
+        try:
+            arguments = read_arguments(args.call)
+        except ValueError as exc:
+            parser.error(str(exc))
     async with open_session() as session:
         tools = await available_tools(session)
         if args.list:
@@ -158,7 +164,7 @@ async def main():
         if args.describe:
             print(json.dumps(tools[name].inputSchema, indent=2))
             return 0
-        response = await session.call_tool(name, json.load(sys.stdin))
+        response = await session.call_tool(name, arguments)
         print(response.model_dump_json(by_alias=True, exclude_none=True))
         return int(response_failed(response))
 
@@ -177,7 +183,46 @@ def load_record(text):
     def invalid(_):
         raise ValueError("Nonfinite JSON constant")
 
-    return json.loads(text, object_pairs_hook=unique, parse_constant=invalid)
+    def finite(raw):
+        number = float(raw)
+        if not math.isfinite(number):
+            invalid(raw)
+        return number
+
+    return json.loads(
+        text, object_pairs_hook=unique, parse_constant=invalid, parse_float=finite
+    )
+
+
+def validate_arguments(name, arguments):
+    """Preserve wire values. Never choose between two competing flash inputs."""
+    if not isinstance(arguments, dict):
+        raise ValueError("Expected JSON object arguments")
+    if name == "runFlash" and "components" in arguments:
+        # The runner permits an object or its JSON string representation.
+        feed = arguments["components"]
+        if isinstance(feed, str):
+            feed = load_record(feed)
+        if not isinstance(feed, dict):
+            raise ValueError("Expected a JSON object for runFlash components")
+
+
+def read_arguments(name, *, batch=False):
+    """Check all stdin arguments before starting a server or dispatching case one."""
+    data = load_record(sys.stdin.read())
+    if batch:
+        if not isinstance(data, list) or not data:
+            raise ValueError(
+                "--batch expects a nonempty JSON array of argument objects"
+            )
+        for index, case in enumerate(data, start=1):
+            try:
+                validate_arguments(name, case)
+            except ValueError as exc:
+                raise ValueError(f"Invalid case {index}: {exc}") from exc
+    else:
+        validate_arguments(name, data)
+    return data
 
 
 def response_failed(response):

@@ -94,6 +94,91 @@ class StatusTest(unittest.TestCase):
                 )
                 self.assertEqual(done.returncode, 0, done.stderr)
 
+    def test_reject_ambiguous_arguments_before_any_local_route(self):
+        scripts = Path(local_first.__file__).resolve().parent
+        fixture = (scripts.parent / "references/methane-water.json").read_text()
+        repeated = '{"methane":0.9,"water":0.1,"methane":0.7,"water":0.3}'
+        bad_feed = json.dumps({**json.loads(fixture), "components": repeated})
+        # No SDK, Java, cached runner or credentials should be needed to diagnose
+        # a malformed request. A bad second case must not execute the first.
+        for script, option in (
+            ("local_first.py", []),
+            ("mcp_session.py", ["--call"]),
+            ("mcp_stdio.py", ["--call"]),
+            ("mcp_stdio.py", ["--batch"]),
+        ):
+            for raw, message in (
+                ('{"eos":"CPA","eos":"PR"}', "Duplicate JSON field"),
+                (
+                    '{"pressureUnit":"bara","pressureUnit":"barg"}',
+                    "Duplicate JSON field",
+                ),
+                ('{"components":' + repeated + "}", "Duplicate JSON field"),
+                (bad_feed, "Duplicate JSON field"),
+                ('{"temperature":1e999}', "Nonfinite JSON constant"),
+                ('{"pressure":NaN}', "Nonfinite JSON constant"),
+                (
+                    json.dumps({"components": '{"methane":-1e999}'}),
+                    "Nonfinite JSON constant",
+                ),
+                ('{"components":"[]"}', "Expected a JSON object"),
+            ):
+                with self.subTest(script=script, option=option, raw=raw):
+                    data = f"[{fixture},{raw}]" if option == ["--batch"] else raw
+                    done = subprocess.run(
+                        [
+                            sys.executable,
+                            "-I",
+                            "-S",
+                            scripts / script,
+                            *option,
+                            "runFlash",
+                        ],
+                        input=data,
+                        text=True,
+                        capture_output=True,
+                        env={**os.environ, "PATH": "", "NEQSIM_OFFLINE": "1"},
+                    )
+                    self.assertNotEqual(done.returncode, 0)
+                    self.assertFalse(done.stdout)
+                    self.assertIn(message, done.stderr)
+                    self.assertNotIn("Traceback", done.stderr)
+
+    def test_embedded_composition_checked_before_sdk_or_fallback(self):
+        from mcp_stdio import call
+
+        bad = {"components": '{"water":0.1,"water":0.3}'}
+        with (
+            patch("mcp_session.sdk_supported") as sdk,
+            patch("mcp_stdio.start") as start,
+            patch.object(local_first, "direct_lab") as fallback,
+        ):
+            with self.assertRaisesRegex(ValueError, "Duplicate JSON field"):
+                asyncio.run(local_first.execute("runFlash", bad))
+            with self.assertRaisesRegex(ValueError, "Duplicate JSON field"):
+                call("runFlash", bad)
+            sdk.assert_not_called()
+            start.assert_not_called()
+            fallback.assert_not_called()
+
+    def test_flash_input_preserves_both_wire_forms(self):
+        import io
+        from mcp_session import read_arguments
+
+        feed = {"methane": 0.9, "water": 0.1}
+        cases = [
+            {"components": feed, "pressure": 40.0, "eos": "CPA"},
+            {"components": json.dumps(feed), "pressure": 40.0, "eos": "PR"},
+        ]
+        with patch("sys.stdin", io.StringIO(json.dumps(cases))):
+            self.assertEqual(read_arguments("runFlash", batch=True), cases)
+        # This field in unrelated tools need not be a flash composition.
+        with patch("sys.stdin", io.StringIO('{"components":"methane,water"}')):
+            self.assertEqual(read_arguments("other"), {"components": "methane,water"})
+        with patch("sys.stdin", io.StringIO("[]")):
+            with self.assertRaisesRegex(ValueError, "nonempty"):
+                read_arguments("runFlash", batch=True)
+
     def test_batch_reuses_one_server(self):
         import io
         import mcp_stdio
@@ -123,6 +208,7 @@ class StatusTest(unittest.TestCase):
             ('{"status":"failed","status":"success"}', True),
             ('{"provenance":{"converged":false,"converged":true}}', True),
             ('{"status":"success","value":NaN}', True),
+            ('{"status":"success","value":1e999}', True),
             ("Ordinary text", False),
         ):
             with self.subTest(text=text):

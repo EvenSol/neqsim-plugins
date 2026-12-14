@@ -29,6 +29,27 @@ python scripts/local_first.py runFlash --require-mcp < references/methane-water.
 
 The first run downloads and verifies the NeqSim 3.31.0 runner. The bundled client works without the Python MCP SDK and is also used when the host has a different major SDK version preinstalled. Use `python scripts/mcp_stdio.py --batch TOOL` with a JSON array of cases to run a sweep in one Java process. Run `python scripts/mcp_stdio.py --doctor` to inspect Java discovery and runner availability. For offline use, cache the verified runner first and set `NEQSIM_OFFLINE=1`. For multi-call SDK sessions and direct Java calculations through Python, install `mcp==1.29.0` and `neqsim==3.31.0` in a virtual environment.
 
+### Check the request before a sweep
+
+Use one value per JSON field. For example, for 90 mol% methane and
+10 mol% water at 40 bara, keep the single `"eos": "CPA"` in the supplied
+example. To compare CPA and PR at the same conditions, send two cases
+from the skill directory.
+
+```sh
+python -c 'import json; case=json.load(open("references/methane-water.json")); print(json.dumps([case, dict(case, eos="PR")]))' | python scripts/mcp_stdio.py --batch runFlash
+```
+
+With the pinned 3.31.0 runner at 20 °C, CPA returns about 687 ppm mol
+water in gas. PR returns about 526 ppm mol and flags this mixture for
+engineering review. Preserve that warning. These are model predictions.
+
+The local command-line clients reject duplicate fields and nonfinite
+JSON numbers before execution. For `runFlash` this includes a composition
+encoded as a JSON string. A malformed request anywhere in the batch
+stops the entire batch before the first call. Solver errors during a
+valid sweep are reported per case. Check each response before using it.
+
 ## Process models
 
 Build a process, change it, sweep an input and save it for a later session by asking in plain language, for example: "Use NeqSim to build a two-stage separation with this feed, then lower the LP pressure to 5 bara and show what changed." The session is temporary, so ask for the process file and keep it in your own storage (Google Drive, project files or a download). See [working with process models](https://github.com/equinor/neqsim-plugins/blob/main/docs/process-models.md) for prompts, saving, resuming and what to check.

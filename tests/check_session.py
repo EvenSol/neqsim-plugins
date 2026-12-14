@@ -21,6 +21,42 @@ def run(*args):
     return subprocess.check_output(args, text=True)
 
 
+def check_flash_batch(scripts, example):
+    """Compare deliberate model choices and keep an invalid batch atomic at input."""
+    command = [
+        sys.executable,
+        "-I",
+        "-S",
+        scripts / "mcp_stdio.py",
+        "--batch",
+        "runFlash",
+    ]
+    case = json.loads(example.read_text(encoding="utf-8"))
+    feed = json.loads(case["components"])
+    cases = [dict(case, components=feed), dict(case, eos="PR")]
+    output = subprocess.check_output(command, input=json.dumps(cases), text=True)
+    cpa, pr = [
+        json.loads(json.loads(line)["content"][0]["text"])
+        for line in output.splitlines()
+    ]
+    for response, request in zip((cpa, pr), cases):
+        assert response["status"] == "success" and response["provenance"]["converged"]
+        assert response["data"]["flash"]["model"] == request["eos"]
+        overall = response["data"]["fluid"]["composition"]["overall"]
+        assert {k: float(v["value"]) for k, v in overall.items()} == feed
+    assert cpa["qualityGate"]["verdict"] == "passed"
+    assert pr["qualityGate"]["verdict"] == "warning"
+    assert pr["qualityGate"]["engineeringReviewRequired"] is True
+    assert pr["provenance"]["applicabilityWarnings"]
+
+    cases[1]["components"] = '{"methane":0.9,"water":0.1,"water":0.3}'
+    failed = subprocess.run(
+        command, input=json.dumps(cases), capture_output=True, text=True
+    )
+    assert failed.returncode and not failed.stdout, "A partial result escaped"
+    assert "Invalid case 2: Duplicate JSON field" in failed.stderr, failed.stderr
+
+
 def check_catalog(scripts):
     """Check workflow discovery from the extracted package without starting Java."""
 
@@ -159,6 +195,7 @@ def main():
         stdio_payload = json.loads(stdio_response["content"][0]["text"])
         assert stdio_payload["status"] == "success"
         assert stdio_payload["provenance"]["converged"]
+        check_flash_batch(scripts, example)
         advertised = json.loads(
             run(sys.executable, "-S", scripts / "mcp_stdio.py", "--list")
         )

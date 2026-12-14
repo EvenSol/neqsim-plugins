@@ -10,12 +10,14 @@ import sys
 # Hosts that set PYTHONSAFEPATH=1 (or run python -P) omit the script directory.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from mcp_session import load_record, read_arguments, validate_arguments
+
 REF = Path(__file__).resolve().parent.parent / "references"
 
 
 def direct_lab(arguments, reason):
     # An explicit narrow adapter avoids silently dropping arbitrary tool settings.
-    fixture = json.loads((REF / "methane-water.json").read_text())
+    fixture = load_record((REF / "methane-water.json").read_text(encoding="utf-8"))
     t = arguments.get("temperature")
     if (
         type(t) not in (int, float)
@@ -36,8 +38,7 @@ def direct_lab(arguments, reason):
 
 
 async def execute(name, arguments, *, allow_lab=True):
-    if not isinstance(arguments, dict):
-        raise ValueError("Expected JSON object arguments")
+    validate_arguments(name, arguments)
     invoked = False
     try:
         from mcp_session import (
@@ -103,8 +104,10 @@ if __name__ == "__main__":
     parser.add_argument("tool")
     parser.add_argument("--require-mcp", action="store_true")
     args = parser.parse_args()
-    result = asyncio.run(
-        execute(args.tool, json.load(sys.stdin), allow_lab=not args.require_mcp)
-    )
+    try:
+        arguments = read_arguments(args.tool)
+    except ValueError as exc:
+        parser.error(str(exc))
+    result = asyncio.run(execute(args.tool, arguments, allow_lab=not args.require_mcp))
     print(json.dumps(result, allow_nan=False))
     sys.exit(int(result.get("failed", False)))
