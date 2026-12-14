@@ -29,6 +29,28 @@ python scripts/local_first.py runFlash --require-mcp < references/methane-water.
 
 The first run downloads and verifies the NeqSim 3.31.0 runner. The bundled client works without the Python MCP SDK and is also used when the host has a different major SDK version preinstalled. Use `python scripts/mcp_stdio.py --batch TOOL` with a JSON array of cases to run a sweep in one Java process. Run `python scripts/mcp_stdio.py --doctor` to inspect Java discovery and runner availability. For offline use, cache the verified runner first and set `NEQSIM_OFFLINE=1`. For multi-call SDK sessions and direct Java calculations through Python, install `mcp==1.29.0` and `neqsim==3.31.0` in a virtual environment.
 
+### Check a local fallback
+
+Use the following public example from the skill directory when testing
+with an empty offline runner cache and the pinned Python wheel installed.
+
+```sh
+echo '{"components":{"water":0.1,"methane":0.9},"temperature":293.15,"temperatureUnit":"K","pressure":40,"pressureUnit":"bara","eos":"CPA","flashType":"TP"}' | python scripts/local_first.py runFlash
+```
+
+The router tries local Java MCP first. If startup is unavailable and
+local fallback is permitted, expect `local-jpype`, about 687 ppm mol
+water in gas and a `loaded_runtime_sha256` in the result. The direct
+adapter accepts only this feed, model, units, pressure and TP flash
+with temperatures from 293.15 to 303.15 K. JSON objects and JSON strings
+can both specify the feed. Editing the example file cannot authorize
+another case. Use `--require-mcp` when testing the MCP route alone.
+
+The direct check compares the loaded model and flash classes with the
+Java library in the 3.31.0 wheel. Its checksum differs from the server
+runner's checksum. If a notebook already loaded another JAR, use a fresh
+process with the pinned wheel. A failed invocation is never retried.
+
 ### Check the request before a sweep
 
 Use one value per JSON field. For example, for 90 mol% methane and

@@ -10,25 +10,14 @@ import sys
 # Hosts that set PYTHONSAFEPATH=1 (or run python -P) omit the script directory.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from mcp_session import load_record, read_arguments, validate_arguments
-
-REF = Path(__file__).resolve().parent.parent / "references"
+from mcp_session import read_arguments, validate_arguments
 
 
 def direct_lab(arguments, reason):
-    # An explicit narrow adapter avoids silently dropping arbitrary tool settings.
-    fixture = load_record((REF / "methane-water.json").read_text(encoding="utf-8"))
-    t = arguments.get("temperature")
-    if (
-        type(t) not in (int, float)
-        or not 293.15 <= t <= 303.15
-        or arguments != {**fixture, "temperature": t}
-    ):
-        raise ValueError("Direct fallback only supports the public CPA lab at 20–30 °C")
-    from flash import methane_water_flash
+    from flash import lab_temperature, methane_water_flash
     from water_lab import check
 
-    result = methane_water_flash(t)
+    result = methane_water_flash(lab_temperature(arguments))
     return {
         "route": "local-jpype",
         "fallback_reason": reason,

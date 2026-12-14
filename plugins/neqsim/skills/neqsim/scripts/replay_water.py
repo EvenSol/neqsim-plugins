@@ -14,6 +14,7 @@ from time import perf_counter
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mcp_stdio
+from flash import lab_temperature
 from mcp_session import (
     RELEASE,
     SHA256,
@@ -29,6 +30,7 @@ from water_lab import material_balance
 def contract():
     fixture = load_record((REFS / "methane-water.json").read_text(encoding="utf-8"))
     validate_arguments("runFlash", fixture)
+    lab_temperature(fixture)
     return {
         "schema": "neqsim.wet-gas.v1",
         "plugin_version": mcp_stdio.client_version(),
@@ -88,7 +90,8 @@ def extract(response, request):
         }
 
     feed = composition("overall")
-    if feed != load_record(request["components"]):
+    requested = request["components"]
+    if feed != (load_record(requested) if isinstance(requested, str) else requested):
         raise ValueError("Returned feed differs from request")
     total = quantity(overall["molar flow"], "mole/hr")
     if total <= 0:

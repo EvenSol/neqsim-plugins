@@ -24,6 +24,53 @@ from mcp_session import available_tools
 
 
 class StatusTest(unittest.TestCase):
+
+    def test_public_fallback_matches_physics_not_json_format(self):
+        import flash
+
+        fixture = (
+            Path(local_first.__file__).resolve().parents[1]
+            / "references/methane-water.json"
+        )
+        case = json.loads(fixture.read_text())
+        for feed in (
+            case["components"],
+            {"water": 0.1, "methane": 0.9},
+            '{"water": 0.1, "methane": 0.9}',
+        ):
+            for t in (293.15, 298.15, 303.15):
+                self.assertEqual(
+                    flash.lab_temperature(dict(case, components=feed, temperature=t)), t
+                )
+        for change in (
+            {"components": {"methane": 0.7, "water": 0.3}},
+            {"components": {"methane": 0.9, "water": 0.1, "ethane": 0.0}},
+            {"components": '{"water":0.2,"water":0.1,"methane":0.9}'},
+            {"temperature": True},
+            {"temperature": 293.14},
+            {"temperature": 303.16},
+            {"temperatureUnit": "C"},
+            {"pressure": 55},
+            {"pressureUnit": "barg"},
+            {"flashType": "PH"},
+            {"eos": "PR"},
+            {"mixingRule": 1},
+        ):
+            with (
+                self.subTest(change=change),
+                patch.object(flash, "verified_engine") as engine,
+            ):
+                with self.assertRaises(ValueError):
+                    local_first.direct_lab({**case, **change}, "startup unavailable")
+                engine.assert_not_called()
+
+    def test_wrong_wheel_rejected_before_engine_start(self):
+        import flash
+
+        with patch.object(flash, "version", return_value="3.30.0"):
+            with self.assertRaisesRegex(ValueError, "pinned neqsim"):
+                flash.verified_engine()
+
     def test_hosted_secrets_stay_out_of_local_server(self):
         with patch.dict(
             "os.environ", {"NEQSIM_HOSTED_TOKEN": "dummy", "NEQSIM_OFFLINE": "1"}
