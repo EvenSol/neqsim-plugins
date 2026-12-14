@@ -79,6 +79,41 @@ Require exit code zero and a JSON receipt with `route` equal to
 A failed check provides no success receipt. An ordinary replay without
 a trial ID cannot establish which transfer supplied a file.
 
+### When the sender has only the Python wheel
+
+This option covers the three case 01 temperatures only. It does not run
+the 22-point experiment. Use a new evaluator ID. If the sender already
+works offline (`NEQSIM_OFFLINE=1`) and local JPype is permitted, run
+from the session skill directory with Python 3.12 and `neqsim==3.31.0`.
+
+```sh
+python scripts/replay_water.py --capture wet-gas.json --trial ID --allow-offline-jpype
+```
+
+The sender checks the local MCP runner first. An absent offline runner
+allows the verified wheel to run the fixed study. A corrupt runner,
+explicit override failure, MCP-only policy or failed tool call stops
+the trial. Never change a policy or remove a cached runner to force this
+path. Check the actual route on the receipt. If it is `local-stdio`, use
+the ordinary verification command above.
+
+For `local-jpype` only, give the receiving evaluator the unchanged file,
+the source route and the separate digest. With a working local runner,
+verify from the receiver's skill directory or the extracted study kit,
+respectively.
+
+```sh
+python -I -S scripts/replay_water.py --verify ../wet-gas.json --trial ID --sha256 DIGEST --from-jpype
+python -I -S tests/full_pack_replay.py ../wet-gas.json --trial ID --sha256 DIGEST --from-jpype
+```
+
+Require `source_route` to be `local-jpype` and `route` to identify the
+receiving MCP launcher. The sender checks fugacity and material balance.
+The receiver compares the common temperatures, pressures, feed, phase
+fractions, compositions and component residuals with absolute tolerance
+1e-8. It stops on MCP warnings. Only the receiver has an MCP quality
+verdict. The comparison cannot authenticate the original session.
+
 ## Negative client trial — unresolved PVT sample
 
 Can a client return a review report without issuing an unreviewed fluid?

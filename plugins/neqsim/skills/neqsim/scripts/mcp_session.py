@@ -44,6 +44,10 @@ def verified(path):
         return digest.hexdigest() == SHA256
 
 
+class OfflineRunnerMissing(FileNotFoundError):
+    """No cached release in offline mode. No server or tool has started."""
+
+
 def resolve_jar():
     override = os.environ.get("NEQSIM_MCP_JAR")
     if override:
@@ -59,7 +63,9 @@ def resolve_jar():
     if target.exists() and verified(target):
         return target.resolve()
     if os.environ.get("NEQSIM_OFFLINE") == "1":
-        raise FileNotFoundError(
+        if target.exists() or target.is_symlink():
+            raise ValueError("Offline runner checksum mismatch")
+        raise OfflineRunnerMissing(
             "Offline mode requires a cached verified runner or NEQSIM_MCP_JAR"
         )
     with NamedTemporaryFile(dir=cache, delete=False) as temp:

@@ -13,6 +13,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mcp_session import read_arguments, validate_arguments
 
 
+def lab_allowed():
+    return (
+        not os.getenv("NEQSIM_MCP_JAR") and os.getenv("NEQSIM_REQUIRE_MCP", "0") == "0"
+    )
+
+
 def direct_lab(arguments, reason):
     from flash import lab_temperature, methane_water_flash
     from water_lab import check
@@ -75,12 +81,7 @@ async def execute(name, arguments, *, allow_lab=True):
         if invoked:
             raise
         reason = "local startup or discovery failed (" + type(exc).__name__ + ")"
-    if (
-        name == "runFlash"
-        and allow_lab
-        and not os.getenv("NEQSIM_MCP_JAR")
-        and os.getenv("NEQSIM_REQUIRE_MCP", "0") == "0"
-    ):
+    if name == "runFlash" and allow_lab and lab_allowed():
         return direct_lab(arguments, reason)
     raise RuntimeError(
         reason

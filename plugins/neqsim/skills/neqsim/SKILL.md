@@ -53,6 +53,17 @@ warnings, phase fractions, compositions and component residuals. Treat
 a failed verification as a discrepancy. Never substitute this exercise
 for different inputs. The workflow links describe discovery only.
 
+For a tagged trial where local Python/JPype is permitted, the sender
+may add `--allow-offline-jpype` to the capture command. This applies
+only when already offline (`NEQSIM_OFFLINE=1`) with no cached runner.
+Keep the configured cache and policy. Use the verified MCP runner
+whenever available. Never switch routes after a call or a policy denial.
+If the receipt says `local-jpype`, report that route explicitly. The
+receiver must add `--from-jpype` to verification with the evaluator's
+trial ID and the sender's digest. Only the receiving session runs MCP
+in that case. Report numerical agreement separately from client or
+experimental qualification.
+
 ## Use the public NeqSim workflows
 
 Search `references/catalog.tsv` for the relevant agent or skill. It contains both core and community entries. With Python, run `python scripts/catalog.py pvt` from this skill directory to print immutable source links. The `--kind agent` and `--kind skill` filters narrow the search. Use quoted terms in any order, e.g. `python scripts/catalog.py "separator train" --kind skill`. The same ID can occur in multiple repositories. Compare their inputs and dependencies and select by pinned path. Use `--source core` or `--source community` to narrow the results. Without Python, use the relative path from the index and the corresponding repository revision in `references/sources.json` to read the file on GitHub.

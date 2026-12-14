@@ -14,8 +14,10 @@ from time import perf_counter
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mcp_stdio
-from flash import lab_temperature
+from flash import WHEEL_JAR_SHA256, lab_temperature
+from local_first import direct_lab, lab_allowed
 from mcp_session import (
+    OfflineRunnerMissing,
     RELEASE,
     SHA256,
     load_record,
@@ -46,6 +48,60 @@ def contract():
         "solver_settings": "pinned runner defaults",
         "requests": [{**fixture, "temperature": 273.15 + c} for c in (20, 25, 30)],
     }
+
+
+def direct_contract(case):
+    """Use the same fixed inputs without claiming a server call or MCP verdict."""
+    source = dict(case)
+    del source["runner_sha256"], source["tool"]
+    source.update(
+        route="local-jpype",
+        loaded_runtime_sha256=WHEEL_JAR_SHA256,
+        fallback_reason="offline runner absent",
+        solver_settings="SystemSrkCPAstatoil, rule 10, multiphase TPflash",
+    )
+    return source
+
+
+def physical_result(row):
+    """Only state, phase split and closure are comparable across these routes."""
+    return {
+        "temperature_K": row["temperature_K"],
+        "pressure_bara": row["pressure_bara"],
+        "feed_mole_fraction": row["feed_mole_fraction"],
+        "phases": [
+            {key: phase[key] for key in ("phase", "mole_fraction", "composition")}
+            for phase in sorted(row["phases"], key=lambda p: p["phase"] != "gas")
+        ],
+        "component_residual_mol_per_mol_feed": material_balance(row),
+    }
+
+
+def direct_results(case):
+    rows = []
+    for request in case["requests"]:
+        attempt = direct_lab(request, case["fallback_reason"])
+        result = attempt["result"]
+        if not (
+            attempt["route"] == case["route"]
+            and result["loaded_runtime_sha256"] == case["loaded_runtime_sha256"]
+            and result["neqsim_python_version"] == case["engine"]
+            and result["eos"] == "SRK-CPA (Statoil)"
+            and result["mixing_rule"] == 10
+            and result["temperature_K"] == request["temperature"]
+        ):
+            raise ValueError("Unexpected direct flash basis")
+        # direct_lab already checked balance and fugacity. No MCP status exists.
+        rows.append(physical_result(result))
+    return rows
+
+
+def compare_replay(results, saved, from_jpype):
+    if from_jpype:
+        if any(r["warnings"] or r["applicability_warnings"] for r in results):
+            raise ValueError("Review MCP warnings before accepting direct parity")
+        results = [physical_result(row) for row in results]
+    compare(results, saved)
 
 
 def quantity(entry, unit):
@@ -164,6 +220,9 @@ def validate_trial(trial):
 def read_replay(replay, case, expected_sha256=None, trial=None):
     """Validate a retrieved attachment before either launcher resolves Java."""
     validate_trial(trial)
+    direct = case["route"] == "local-jpype"
+    if direct and trial is None:
+        raise ValueError("Direct replay requires --trial and --sha256")
     if trial is not None and expected_sha256 is None:
         raise ValueError("Trial verification requires --sha256")
     # Hash and parse the same bytes, before any runner resolution or download.
@@ -187,7 +246,13 @@ def read_replay(replay, case, expected_sha256=None, trial=None):
         case["requests"]
     ):
         raise ValueError("Incomplete temperature sweep")
-    for row in saved["results"]:
+    for row, request in zip(saved["results"], case["requests"]):
+        if direct:
+            if row["temperature_K"] != request["temperature"]:
+                raise ValueError("Incorrect direct replay temperature")
+            row["phases"].sort(key=lambda phase: phase["phase"] != "gas")
+            compare(physical_result(row), row)
+            continue
         if (
             row["status"] != "success"
             or row["converged"] is not True
@@ -200,32 +265,59 @@ def read_replay(replay, case, expected_sha256=None, trial=None):
     return saved["results"], digest
 
 
-def run(output, replay, expected_sha256=None, trial=None):
+def run(
+    output,
+    replay,
+    expected_sha256=None,
+    trial=None,
+    *,
+    allow_offline_jpype=False,
+    from_jpype=False,
+):
     case = contract()
+    if allow_offline_jpype and (not output or replay or not trial):
+        raise ValueError("--allow-offline-jpype requires --capture and --trial")
+    if from_jpype and not replay:
+        raise ValueError("--from-jpype requires --verify")
+    source = direct_contract(case) if from_jpype else case
     if replay:
-        saved, digest = read_replay(replay, case, expected_sha256, trial)
+        saved, digest = read_replay(replay, source, expected_sha256, trial)
     else:
         validate_trial(trial)
         if output.exists():
             raise FileExistsError(output)
 
-    java = shutil.which("java")
-    jar = resolve_jar()
-    if not java or not verified(jar):
-        raise ValueError("Qualification requires Java and the pinned release runner")
-    started = perf_counter()
-    results = []
-    with mcp_stdio.start(java, jar=jar) as session:
-        tools = session.tools()
-        if "runFlash" not in tools:
-            raise ValueError("runFlash unavailable or restricted")
-        for request in case["requests"]:
-            response = mcp_stdio.invoke(session, "runFlash", request)
-            results.append(extract(response, request))
-    if replay:
-        compare(results, saved)
+    try:
+        jar = resolve_jar()
+    except OfflineRunnerMissing:
+        # This exception is raised only before startup. Never retry a tool call,
+        # discovery failure, policy refusal or integrity failure via JPype.
+        if not allow_offline_jpype or not lab_allowed():
+            raise
+        started = perf_counter()
+        source = direct_contract(case)
+        results = direct_results(source)
+        tool_count = None
     else:
-        record = {"case": case, "results": results}
+        java = shutil.which("java")
+        if not java or not verified(jar):
+            raise ValueError(
+                "Qualification requires Java and the pinned release runner"
+            )
+        started = perf_counter()
+        results = []
+        with mcp_stdio.start(java, jar=jar) as session:
+            tools = session.tools()
+            tool_count = len(tools)
+            if "runFlash" not in tools:
+                raise ValueError("runFlash unavailable or restricted")
+            for request in case["requests"]:
+                response = mcp_stdio.invoke(session, "runFlash", request)
+                results.append(extract(response, request))
+    if replay:
+        compare_replay(results, saved, from_jpype)
+    else:
+        record = {"case": source, "results": results}
         if trial is not None:
             record["trial"] = trial
         encoded = json.dumps(record, indent=2, allow_nan=False)
@@ -237,13 +329,17 @@ def run(output, replay, expected_sha256=None, trial=None):
         json.dumps(
             {
                 "operation": "verified" if replay else "captured",
-                "route": case["route"],
+                "route": case["route"] if replay else source["route"],
+                "source_route": source["route"],
+                "fallback_reason": source.get("fallback_reason"),
                 "artifact_sha256": digest,
                 "transfer_checked": expected_sha256 is not None,
                 "trial": trial,
                 "trial_checked": replay is not None and trial is not None,
-                "runner_peak_rss_bytes": runner_peak_rss_bytes(),
-                "tools": len(tools),
+                "runner_peak_rss_bytes": (
+                    runner_peak_rss_bytes() if tool_count else None
+                ),
+                "tools": tool_count,
                 "elapsed_s": perf_counter() - started,
                 "wet_gas_water_ppm_mol": [
                     r["phases"][0]["composition"]["water"] * 1e6 for r in results
@@ -254,7 +350,7 @@ def run(output, replay, expected_sha256=None, trial=None):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument(
         "--new-trial",
@@ -269,7 +365,19 @@ if __name__ == "__main__":
     parser.add_argument(
         "--sha256", help="expected file digest from the capture receipt"
     )
+    parser.add_argument(
+        "--allow-offline-jpype",
+        action="store_true",
+        help="allow a tagged capture with the pinned wheel only when the offline runner is absent",
+    )
+    parser.add_argument(
+        "--from-jpype",
+        action="store_true",
+        help="expect a tagged direct capture and verify it with local Java MCP",
+    )
     args = parser.parse_args()
+    if args.new_trial and (args.allow_offline_jpype or args.from_jpype):
+        parser.error("Generate the trial ID separately")
     if args.sha256 is not None and not args.verify:
         parser.error("--sha256 requires --verify")
     if args.new_trial:
@@ -278,9 +386,17 @@ if __name__ == "__main__":
         print(secrets.token_hex(16))
         sys.exit(0)
     try:
-        run(args.capture, args.verify, args.sha256, args.trial)
+        run(
+            args.capture,
+            args.verify,
+            args.sha256,
+            args.trial,
+            allow_offline_jpype=args.allow_offline_jpype,
+            from_jpype=args.from_jpype,
+        )
     except (
         ValueError,
+        ImportError,
         OSError,
         RuntimeError,
         KeyError,

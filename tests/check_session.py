@@ -382,6 +382,7 @@ def main():
         "test_flow_runner.py",
         "test_reservoir_pack.py",
         "test_mcp_status.py",
+        "test_offline_replay.py",
         "benchmark_session.py",
         "test_gas_water.py",
         "enterprise_example.py",
