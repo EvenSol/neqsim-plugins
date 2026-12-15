@@ -1,0 +1,30 @@
+{
+  "fluid": {
+    "model": "SRK",
+    "temperature": 318.15,
+    "pressure": 90.0,
+    "mixingRule": "classic",
+    "components": {
+      "nitrogen": 0.005,
+      "CO2": 0.020,
+      "methane": 0.800,
+      "ethane": 0.080,
+      "propane": 0.045,
+      "i-butane": 0.010,
+      "n-butane": 0.015,
+      "i-pentane": 0.007,
+      "n-pentane": 0.008,
+      "n-hexane": 0.010
+    }
+  },
+  "process": [
+    {"type": "Stream", "name": "wellstream", "properties": {"flowRate": [400000.0, "kg/hr"]}},
+    {"type": "Separator", "name": "HP Sep", "inlet": "wellstream"},
+    {"type": "ThrottlingValve", "name": "LP Valve", "inlet": "HP Sep.liquidOut", "properties": {"outletPressure": [10.0, "bara"]}},
+    {"type": "Separator", "name": "LP Sep", "inlet": "LP Valve.out"},
+    {"type": "Cooler", "name": "Dewpoint Cooler", "inlet": "HP Sep.gasOut", "properties": {"outTemperature": [5.0, "C"]}},
+    {"type": "Separator", "name": "Cold Sep", "inlet": "Dewpoint Cooler.out"},
+    {"type": "Compressor", "name": "Export Comp", "inlet": "Cold Sep.gasOut", "properties": {"outletPressure": [180.0, "bara"], "isentropicEfficiency": 0.78}},
+    {"type": "Cooler", "name": "Export Cooler", "inlet": "Export Comp.out", "properties": {"outTemperature": [30.0, "C"]}}
+  ]
+}
