@@ -1,6 +1,7 @@
 """Verify the installable ZIP, upstream PVT composition check and Python/Java parity."""
 
 import csv
+import hashlib
 import json
 import math
 import os
@@ -143,6 +144,72 @@ def check_native_batch(scripts, example):
     assert failed["status"] == "partial"
     assert failed["summary"]["failedCaseIndices"] == [1]
     assert [r["status"] for r in failed["results"]] == ["success", "error", "success"]
+
+    # The 3.31.0 default response limit trims this study when sent as
+    # one call. Plan groups up front, including a short final group.
+    with TemporaryDirectory() as tmp:
+        output = Path(tmp) / "study.jsonl"
+        sweep = rows[:3] * 10 + [rows[3]]
+        request = json.dumps(dict(batch, cases=json.dumps(sweep)))
+        receipt = json.loads(
+            subprocess.check_output(
+                [*command, "--chunk-size", "6", "--output", output],
+                input=request,
+                text=True,
+            )
+        )
+        assert receipt["cases"] == 31 and receipt["chunks"] == 6
+        raw = output.read_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        assert receipt["artifact_sha256"] == digest
+        records = [json.loads(line) for line in raw.splitlines()]
+        assert [r["offset"] for r in records] == list(range(0, 31, 6))
+        seen = []
+        for record in records:
+            part = json.loads(record["response"]["content"][0]["text"])
+            for row in part["results"]:
+                index = record["offset"] + row["caseIndex"]
+                seen.append(index)
+                expected = results[index % 3 if index < 30 else 3]
+                assert row["flash"] == expected["flash"]
+                assert row["qualityGate"] == expected["qualityGate"]
+                assert row["fluid"]["composition"] == expected["fluid"]["composition"]
+        assert seen == list(range(31))
+        verify = [
+            *command[:4],
+            "--verify-chunks",
+            output,
+            "--chunk-size",
+            "6",
+            "--sha256",
+        ]
+        offline = {**os.environ, "PATH": "", "NEQSIM_MCP_JAR": "missing.jar"}
+        checked = json.loads(
+            subprocess.check_output(
+                [*verify, digest], input=request, text=True, env=offline
+            )
+        )
+        assert (
+            checked["operation"] == "transfer_checked" and checked["executed"] is False
+        )
+        lines = raw.splitlines(keepends=True)
+        for changed, proof in (
+            (raw, "0" * 64),
+            (b"".join(lines[:-1]), None),
+            (raw + lines[0], None),
+            (b"".join(reversed(lines)), None),
+            (raw.replace(b'"offset": 0', b'"offset": false', 1), None),
+            (raw.replace(b'"eos": "CPA"', b'"eos": "PR"', 1), None),
+        ):
+            output.write_bytes(changed)
+            bad = subprocess.run(
+                [*verify, proof or hashlib.sha256(changed).hexdigest()],
+                input=request,
+                text=True,
+                env=offline,
+                capture_output=True,
+            )
+            assert bad.returncode and not bad.stdout, bad
 
 
 def check_catalog(scripts):

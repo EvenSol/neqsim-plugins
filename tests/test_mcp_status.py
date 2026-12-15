@@ -121,6 +121,8 @@ class BatchTest(unittest.TestCase):
 
         check(False)
         check(True, status="partial")
+        check(True, truncation={"truncated": True})
+        check(True, results=[dict(rows[0], truncation={"truncated": True}), rows[1]])
         check(True, summary=dict(summary, failed=1))
         check(True, results=rows[:1])
         check(True, results=rows[::-1])
@@ -137,6 +139,96 @@ class BatchTest(unittest.TestCase):
         ):
             with self.subTest(change=change):
                 check(True, results=[rows[0], {**rows[1], **change}])
+
+    def test_chunk_failure_stops_without_replay_or_publication(self):
+        from tempfile import TemporaryDirectory
+        import mcp_stdio
+
+        batch = dict(self.batch, cases=[self.case] * 3)
+        schema = {"inputSchema": {"properties": {k: {} for k in batch}}}
+        ok = {
+            "structuredContent": {
+                "status": "success",
+                "summary": {"totalCases": 1, "succeeded": 1, "failed": 0},
+                "results": [
+                    {
+                        "caseIndex": 0,
+                        "status": "success",
+                        "flash": {"model": "CPA", "flashType": "TP"},
+                        "qualityGate": {"verdict": "passed"},
+                        "provenance": {"model": "CPA", "converged": True},
+                    }
+                ],
+            }
+        }
+        for failure in (
+            {"isError": True},
+            {
+                "structuredContent": {
+                    "status": "success",
+                    "truncation": {"truncated": True},
+                }
+            },
+            TimeoutError("lost reply"),
+        ):
+            with (
+                self.subTest(failure=failure),
+                TemporaryDirectory() as tmp,
+                patch("mcp_stdio.resolve_jar", return_value=Path(__file__)),
+                patch("mcp_stdio.start") as start,
+            ):
+                output = Path(tmp) / "study.jsonl"
+                session = start.return_value.__enter__.return_value
+                session.tools.return_value = {"runBatch": schema}
+                session.request.side_effect = [ok, failure, ok]
+                with self.assertRaises(RuntimeError):
+                    mcp_stdio.capture_chunks("java", batch, 1, output)
+                self.assertEqual(session.request.call_count, 2)
+                self.assertEqual(start.call_count, 1)
+                self.assertEqual(list(Path(tmp).iterdir()), [])
+                session.request.reset_mock()
+                session.request.side_effect = [ok] * 3
+                start.return_value.__exit__.side_effect = TimeoutError("cleanup")
+                with self.assertRaises(TimeoutError):
+                    mcp_stdio.capture_chunks("java", batch, 1, output)
+                self.assertEqual(session.request.call_count, 3)
+                self.assertFalse(output.exists())
+
+    def test_chunk_cli_validates_every_case_before_startup(self):
+        from tempfile import TemporaryDirectory
+        import io
+        import mcp_stdio
+
+        with TemporaryDirectory() as tmp, patch("mcp_stdio.start") as start:
+            output = Path(tmp) / "study.jsonl"
+            bad = dict(
+                self.batch, cases=[self.case, dict(self.case, temperatureUnit="C")]
+            )
+            for size, request in (("0", self.batch), ("501", self.batch), ("1", bad)):
+                with (
+                    patch(
+                        "sys.argv",
+                        [
+                            "mcp_stdio.py",
+                            "--call",
+                            "runBatch",
+                            "--output",
+                            str(output),
+                            "--chunk-size",
+                            size,
+                        ],
+                    ),
+                    patch("sys.stdin", io.StringIO(json.dumps(request))),
+                    patch("sys.stderr", io.StringIO()),
+                    self.assertRaises((SystemExit, ValueError)),
+                ):
+                    mcp_stdio.main()
+            start.assert_not_called()
+            self.assertFalse(output.exists())
+            output.write_text("keep")
+            with self.assertRaises(FileExistsError):
+                mcp_stdio.capture_chunks("java", self.batch, 1, output)
+            self.assertEqual(output.read_text(), "keep")
 
 
 class StatusTest(unittest.TestCase):

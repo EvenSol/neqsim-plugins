@@ -36,12 +36,16 @@ def sdk_supported():
     return installed.split(".")[0] == SDK_VERSION.split(".")[0]
 
 
-def verified(path):
+def file_sha256(path):
     with path.open("rb") as file:
         digest = hashlib.sha256()
         for chunk in iter(lambda: file.read(1024 * 1024), b""):
             digest.update(chunk)
-        return digest.hexdigest() == SHA256
+        return digest.hexdigest()
+
+
+def verified(path):
+    return file_sha256(path) == SHA256
 
 
 class OfflineRunnerMissing(FileNotFoundError):
@@ -374,6 +378,10 @@ def _batch_failed(payload, batch):
     turn a missing row or a different model into a successful sensitivity.
     """
     cases = _decode(batch["cases"])
+    # The server can report solver success while trimming rows or fluid
+    # details to stay below the MCP transport limit.
+    if payload.get("truncation", {}).get("truncated"):
+        return True
     data = payload.get("data", payload)
     if not isinstance(data, dict) or payload.get("status") != "success":
         return True
@@ -399,6 +407,8 @@ def _batch_failed(payload, batch):
             or type(row.get("caseIndex")) is not int
             or row["caseIndex"] != index
         ):
+            return True
+        if row.get("truncation", {}).get("truncated"):
             return True
         if row.get("status") != "success" or payloads_failed([row]):
             return True

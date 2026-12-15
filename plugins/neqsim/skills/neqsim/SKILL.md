@@ -32,6 +32,16 @@ the entire composition for a feed override. Retain every row's warnings
 and zero-based `caseIndex`. Check exit status, the router's `failed`
 flag and the summary. Stop on partial, missing or inconsistent results.
 
+For a large new native sweep, plan small groups up front with
+`python scripts/mcp_stdio.py --call runBatch --chunk-size 6 --output study.jsonl < cases.json`.
+This takes one runBatch object. Choose a new writable file. Inspect
+`offset + caseIndex` for each row and preserve all review warnings.
+Return the complete file only with permission and provide the receipt
+separately. Check a download with the original input and digest using
+`python scripts/mcp_stdio.py --verify-chunks study.jsonl --chunk-size 6 --sha256 DIGEST < cases.json`.
+This is an offline transfer check. Never automatically split and retry an
+already failed or trimmed request.
+
 The local router returns the execution route and preserves the MCP envelope.
 It can fall back automatically only for the exact public CPA exercise at 20–30 °C
 when startup is unavailable. After initialization, stop on discovery,

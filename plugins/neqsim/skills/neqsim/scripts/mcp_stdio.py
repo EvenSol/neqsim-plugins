@@ -1,6 +1,7 @@
 """Dependency-free CLI for the pinned NeqSim MCP stdio server (Python 3.10+)."""
 
 import argparse
+import hashlib
 import json
 import os
 import queue
@@ -10,12 +11,15 @@ import sys
 import threading
 import time
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 # Hosts that set PYTHONSAFEPATH=1 (or run python -P) omit the script directory.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mcp_session import (
     RELEASE,
+    SHA256,
+    file_sha256,
     JAR_NAME,
     check_flash_fields,
     java_environment,
@@ -261,6 +265,106 @@ def invoke(session, name, arguments):
         ) from exc
 
 
+def batch_chunks(arguments, size):
+    """Plan disjoint calls before dispatch. Never split in response to failure."""
+    encoded = isinstance(arguments["cases"], str)
+    cases = load_record(arguments["cases"]) if encoded else arguments["cases"]
+    for offset in range(0, len(cases), size):
+        rows = cases[offset : offset + size]
+        yield {
+            "schema": "neqsim.runBatch.chunk.v1",
+            # NeqSim 3.31.0 BatchRunner numbers rows from zero on each call.
+            # Keep that response intact and record where the call started.
+            "offset": offset,
+            "total": len(cases),
+            "arguments": dict(
+                arguments, cases=json.dumps(rows, allow_nan=False) if encoded else rows
+            ),
+        }
+
+
+def chunk_bytes(record):
+    return (json.dumps(record, allow_nan=False, sort_keys=True) + "\n").encode("utf-8")
+
+
+def capture_chunks(java, arguments, size, output):
+    """One local server, one attempt per group, no partial output on failure."""
+    if output.exists() or output.is_symlink():
+        raise FileExistsError(output)
+    version = client_version()
+    jar = resolve_jar()
+    # resolve_jar already checked the cached release. Fingerprint a
+    # trusted override separately instead of claiming the release digest.
+    runner_digest = file_sha256(jar) if os.environ.get("NEQSIM_MCP_JAR") else SHA256
+    digest = hashlib.sha256()
+    with TemporaryDirectory(dir=output.parent) as tmp:
+        staged = Path(tmp) / "sweep.jsonl"
+        with staged.open("xb") as stream, start(java, jar=jar) as session:
+            tools = session.tools()
+            if "runBatch" not in tools:
+                raise RuntimeError("MCP tool not advertised: runBatch")
+            check_flash_fields("runBatch", arguments, tools["runBatch"])
+            for count, record in enumerate(batch_chunks(arguments, size), 1):
+                part = record["arguments"]
+                response = invoke(session, "runBatch", part)
+                if engineering_failed(response, batch=part):
+                    raise RuntimeError(
+                        f"Failed or incomplete runBatch at offset {record['offset']}. "
+                        "Stopped without retry. No complete sweep saved."
+                    )
+                raw = chunk_bytes(dict(record, response=response))
+                stream.write(raw)
+                digest.update(raw)
+        # Publish only after the server and file have both closed. A link
+        # in the destination filesystem cannot replace a concurrent writer.
+        os.link(staged, output)
+    return {
+        "operation": "captured",
+        "route": "local-stdio",
+        "plugin_version": version,
+        "runner_sha256": runner_digest,
+        "cases": record["total"],
+        "chunks": count,
+        "chunk_size": size,
+        "artifact_sha256": digest.hexdigest(),
+    }
+
+
+def check_chunks(arguments, size, path, expected):
+    """Check transfer and row coverage locally, without invoking a solver."""
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for count, record in enumerate(batch_chunks(arguments, size), 1):
+            raw = stream.readline()
+            if not raw:
+                raise ValueError("Incomplete sweep")
+            digest.update(raw)
+            saved = load_record(raw.decode("utf-8"))
+            if not isinstance(saved, dict):
+                raise ValueError("Expected a sweep record")
+            response = saved.pop("response", None)
+            # Unlike Python equality, canonical JSON distinguishes booleans
+            # from integer offsets and numeric inputs.
+            if chunk_bytes(saved) != chunk_bytes(record):
+                raise ValueError("Sweep request or offset mismatch")
+            if not isinstance(response, dict) or engineering_failed(
+                response, batch=record["arguments"]
+            ):
+                raise ValueError("Invalid saved runBatch response")
+        if stream.read(1):
+            raise ValueError("Unexpected trailing sweep data")
+    if digest.hexdigest() != expected.lower():
+        raise ValueError("Sweep SHA-256 mismatch")
+    return {
+        "operation": "transfer_checked",
+        "executed": False,
+        "cases": record["total"],
+        "chunks": count,
+        "chunk_size": size,
+        "artifact_sha256": digest.hexdigest(),
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)
@@ -274,7 +378,40 @@ def main():
         help="read a JSON array of argument objects from stdin and run them in "
         "one Java process; print one response per line in input order",
     )
+    group.add_argument(
+        "--verify-chunks",
+        type=Path,
+        help="check a downloaded runBatch JSONL against the original stdin request without Java",
+    )
+    parser.add_argument(
+        "--chunk-size", type=int, help="cases per planned runBatch call"
+    )
+    parser.add_argument(
+        "--output", type=Path, help="new local JSONL file for a chunked sweep"
+    )
+    parser.add_argument("--sha256", help="original digest for --verify-chunks")
     args = parser.parse_args()
+    if (
+        args.verify_chunks
+        or args.chunk_size is not None
+        or args.output
+        or args.sha256 is not None
+    ):
+        if args.chunk_size is None or not 1 <= args.chunk_size <= 500:
+            parser.error("Provide --chunk-size from 1 to 500")
+        if args.verify_chunks:
+            if not args.sha256 or args.output:
+                parser.error("--verify-chunks requires --sha256 and no --output")
+            receipt = check_chunks(
+                read_arguments("runBatch"),
+                args.chunk_size,
+                args.verify_chunks,
+                args.sha256,
+            )
+            print(json.dumps(receipt))
+            return 0
+        if args.call != "runBatch" or not args.output or args.sha256 is not None:
+            parser.error("Chunked capture requires --call runBatch and --output")
     if args.call or args.batch:
         arguments = read_arguments(args.call or args.batch, batch=bool(args.batch))
     java = shutil.which("java")
@@ -296,6 +433,10 @@ def main():
         return 0 if java and usable else 2
     if not java:
         raise RuntimeError("Java 21+ not found on PATH")
+    if args.chunk_size is not None:
+        receipt = capture_chunks(java, arguments, args.chunk_size, args.output)
+        print(json.dumps(receipt))
+        return 0
     with start(java) as session:
         tools = session.tools()
         if args.list:

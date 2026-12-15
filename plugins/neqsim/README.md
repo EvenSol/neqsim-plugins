@@ -145,6 +145,45 @@ response for diagnosis. A partial result uses zero-based
 before a new calculation. Do not treat the remaining rows as a complete
 sweep or silently retry through a different route.
 
+### Save a larger sweep without losing rows
+
+A 30-case wet-gas request can exceed the 3.31.0 runner's default response
+limit. The server may report 30 successful solves and omit all results.
+Plan smaller groups **before** execution. From the session skill directory,
+use the four-row `sweep.json` above to make a new 31-case test. Repeat
+the three CPA temperatures ten times and keep the last PR comparison.
+
+```sh
+python -c 'import json; b=json.load(open("sweep.json")); b["cases"]=b["cases"][:3]*10+b["cases"][3:]; print(json.dumps(b))' > large.json
+python -I -S scripts/mcp_stdio.py --call runBatch --chunk-size 6 --output study.jsonl < large.json
+```
+
+Use a new filename on a writable local filesystem supporting hard links.
+One Java session receives five groups of six and a final group of one.
+The client prechecks the entire request and keeps the 500-case limit.
+Each JSON line contains the group's arguments, original MCP response,
+zero-based `offset` and overall `total`. Add `offset` to each response's
+`caseIndex` to recover the original position. Row 30 should preserve the
+PR applicability warning. The example size is specific to these results.
+Larger fluids can need fewer cases per call.
+
+A failed, partial or trimmed reply stops the study. The client never
+retries or changes the server limit. Earlier calls may have executed.
+Only share a complete file after exit zero. It contains feed compositions
+and full results. Use approved storage and retain the request and printed
+receipt separately, including the runner hash and `artifact_sha256`.
+
+On a second installation, replace DIGEST with the sender's original
+`artifact_sha256`. Supply the original request and group size.
+
+```sh
+python -I -S scripts/mcp_stdio.py --verify-chunks study.jsonl --chunk-size 6 --sha256 DIGEST < large.json
+```
+
+Expect `transfer_checked`, 31 cases and six groups. This verifies the bytes,
+requested inputs, order and result coverage without Java. It cannot
+authenticate the sender or establish physical accuracy.
+
 ## Process models
 
 Build a process, change it, sweep an input and save it for a later session by asking in plain language, for example: "Use NeqSim to build a two-stage separation with this feed, then lower the LP pressure to 5 bara and show what changed." The session is temporary, so ask for the process file and keep it in your own storage (Google Drive, project files or a download). See [working with process models](https://github.com/equinor/neqsim-plugins/blob/main/docs/process-models.md) for prompts, saving, resuming and what to check.
