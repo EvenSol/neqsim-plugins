@@ -325,28 +325,23 @@ def run(
         with output.open("xb") as stream:
             stream.write(raw)
         digest = hashlib.sha256(raw).hexdigest()
-    print(
-        json.dumps(
-            {
-                "operation": "verified" if replay else "captured",
-                "route": case["route"] if replay else source["route"],
-                "source_route": source["route"],
-                "fallback_reason": source.get("fallback_reason"),
-                "artifact_sha256": digest,
-                "transfer_checked": expected_sha256 is not None,
-                "trial": trial,
-                "trial_checked": replay is not None and trial is not None,
-                "runner_peak_rss_bytes": (
-                    runner_peak_rss_bytes() if tool_count else None
-                ),
-                "tools": tool_count,
-                "elapsed_s": perf_counter() - started,
-                "wet_gas_water_ppm_mol": [
-                    r["phases"][0]["composition"]["water"] * 1e6 for r in results
-                ],
-            }
-        )
-    )
+    receipt = {
+        "operation": "verified" if replay else "captured",
+        "route": case["route"] if replay else source["route"],
+        "source_route": source["route"],
+        "fallback_reason": source.get("fallback_reason"),
+        "artifact_sha256": digest,
+        "transfer_checked": expected_sha256 is not None,
+        "trial": trial,
+        "trial_checked": replay is not None and trial is not None,
+        "runner_peak_rss_bytes": (runner_peak_rss_bytes() if tool_count else None),
+        "tools": tool_count,
+        "elapsed_s": perf_counter() - started,
+        "wet_gas_water_ppm_mol": [
+            r["phases"][0]["composition"]["water"] * 1e6 for r in results
+        ],
+    }
+    return receipt, results
 
 
 if __name__ == "__main__":
@@ -386,7 +381,7 @@ if __name__ == "__main__":
         print(secrets.token_hex(16))
         sys.exit(0)
     try:
-        run(
+        receipt, _ = run(
             args.capture,
             args.verify,
             args.sha256,
@@ -394,6 +389,7 @@ if __name__ == "__main__":
             allow_offline_jpype=args.allow_offline_jpype,
             from_jpype=args.from_jpype,
         )
+        print(json.dumps(receipt))
     except (
         ValueError,
         ImportError,

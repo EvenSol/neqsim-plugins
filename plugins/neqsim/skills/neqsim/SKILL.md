@@ -182,7 +182,10 @@ For engineering, state the decision, input basis and assumptions. Check converge
 
 For the public wet-gas exercise, read `references/water-lab.md` first. Run
 `python scripts/water_lab.py worked` in a writable directory using the script's
-resolved path and a new output directory. Share the generated files as requested.
+resolved path and a new output directory. Use the same local Java MCP and
+trial rules as case 01. Give learners the prediction exercise before the
+results and plot. Keep `solution.md` separate. Return `case.json` for replay
+with its receipt, keeping the original trial ID and digest for the receiver.
 
 Use `python scripts/catalog.py "characterization composition" --kind agent --details`
 in the extracted package to search workflow descriptions as well as IDs.

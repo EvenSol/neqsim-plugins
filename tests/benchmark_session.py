@@ -78,21 +78,38 @@ async def benchmark(folder):
     scripts = folder / "skills/neqsim/scripts"
     sys.path.insert(0, str(scripts))
     from mcp_session import available_tools, open_session, verified, resolve_jar
-    from water_lab import check
+    from water_lab import check, study
 
     assert verified(resolve_jar()), "Benchmark requires the pinned release JAR"
     output = folder / "worked"
-    subprocess.run([sys.executable, scripts / "water_lab.py", output], check=True)
-    cases = json.loads((output / "results.json").read_text())
-    assert [c["temperature_C"] for c in cases] == [20, 25, 30]
-    assert "Water balance" in (output / "solution.md").read_text(encoding="utf-8")
+    # The lesson must work in a host without the Python SDK, wheel or JPype.
+    issued = json.loads(
+        subprocess.check_output(
+            [sys.executable, "-I", "-S", scripts / "water_lab.py", output]
+        )
+    )
+    assert issued["route"] == "local-stdio" and issued["tools"] > 0
+    assert issued == json.loads((output / "receipt.json").read_bytes())
+    assert (output / "exercise.md").read_bytes() == (
+        scripts.parent / "references/water-lab.md"
+    ).read_bytes()
+    rows = json.loads((output / "results.json").read_bytes())
+    assert [r["temperature_C"] for r in rows] == [20, 25, 30]
+    assert [r["gas_water_ppm_mol_wet"] for r in rows] == issued["wet_gas_water_ppm_mol"]
+    key = (output / "solution.md").read_text(encoding="utf-8")
+    assert all(
+        term in key
+        for term in ("Water balance", "0.01030%", "53.19", issued["artifact_sha256"])
+    )
+    # Keep the fugacity and phase comparisons on a separate, direct JVM.
+    cases = study()
     ElementTree.parse(output / "water.svg")
     # Capture through the dependency-free session client and verify in a
     # separate process after moving the artifact outside the plugin tree.
     command = [sys.executable, "-I", "-S", scripts / "replay_water.py"]
     with TemporaryDirectory() as retrieval:
         saved = Path(retrieval) / "retrieved.json"
-        original = output / "capture.json"
+        original = output / "case.json"
 
         def receipt(*args, sender=command):
             result = json.loads(subprocess.check_output([*sender, *args]))
@@ -101,7 +118,6 @@ async def benchmark(folder):
             print(json.dumps(result))
             return result
 
-        issued = receipt("--capture", original)
         saved.write_bytes(original.read_bytes())
         digest = hashlib.sha256(saved.read_bytes()).hexdigest()
         assert issued["artifact_sha256"] == digest and not issued["transfer_checked"]
@@ -109,6 +125,8 @@ async def benchmark(folder):
         assert verified_file["artifact_sha256"] == digest
         assert verified_file["transfer_checked"]
         capture = json.loads(saved.read_text())
+        for row, raw in zip(rows, capture["results"], strict=True):
+            assert all(row[k] == v for k, v in raw.items())
         # Replay the published attachment with its own release only. Use
         # numerical tolerances for results, not a hash of a new simulation.
         version = capture["case"]["plugin_version"]

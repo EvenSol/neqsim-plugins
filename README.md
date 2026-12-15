@@ -114,7 +114,10 @@ and [client checks](docs/client-checks.md). In the extracted session skill,
 run `python scripts/catalog.py "characterization composition" --kind agent --details`
 to search descriptions and inspect declared dependencies as JSON lines.
 Try the [wet-gas lab](plugins/neqsim/skills/neqsim/references/water-lab.md)
-with `python scripts/water_lab.py worked`. Use a new output directory.
+with `python -I -S scripts/water_lab.py worked` in a new output directory.
+It runs case 01 via local Java MCP without Python packages. Keep the
+prediction exercise and solution separate. Replay the generated `case.json`
+with the original SHA-256 from the capture receipt.
 
 After building both packages and installing the CI dependencies, run
 `python tests/check_session.py`. It also runs the three-temperature replay,

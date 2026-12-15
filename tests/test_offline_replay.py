@@ -82,6 +82,50 @@ class OfflineReplay(unittest.TestCase):
         )
         self.assertFalse(path.exists())
 
+    def test_lab_keeps_fallback_explicit(self):
+        folder = self.root / "offline-lab"
+        lab = [
+            sys.executable,
+            self.scripts / "water_lab.py",
+            folder,
+            "--trial",
+            self.trial,
+        ]
+        self.reject(lab, "Offline mode requires")
+        lab.append("--allow-offline-jpype")
+        self.reject(lab, "Offline mode requires", NEQSIM_REQUIRE_MCP="1")
+        self.assertFalse(folder.exists())
+        receipt = json.loads(subprocess.check_output(lab, env=self.offline))
+        self.assertEqual(receipt["route"], "local-jpype")
+        self.assertEqual(receipt["trial"], self.trial)
+        self.assertIsNone(receipt["tools"])
+        raw = (folder / "case.json").read_bytes()
+        self.assertEqual(hashlib.sha256(raw).hexdigest(), receipt["artifact_sha256"])
+        self.assertNotIn("quality_gate", json.loads(raw)["results"][0])
+        key = (folder / "solution.md").read_text(encoding="utf-8")
+        self.assertIn("local-jpype", key)
+        self.assertIn("0.01030%", key)
+        self.reject(lab, "offline-lab")
+        self.assertEqual(raw, (folder / "case.json").read_bytes())
+
+    def test_lab_withholds_incomplete_or_warned_solution(self):
+        from water_lab import capture_lab
+
+        folder = self.root / "unissued"
+        with patch("replay_water.run") as capture:
+            for field in ("warnings", "applicability_warnings"):
+                capture.return_value = (
+                    {},
+                    [{"temperature_K": 293.15, field: ["review"]}],
+                )
+                with self.assertRaisesRegex(ValueError, "Review flash warnings"):
+                    capture_lab(folder)
+                self.assertFalse(folder.exists())
+            capture.return_value = ({}, [])
+            with self.assertRaises(ValueError):
+                capture_lab(folder)
+            self.assertFalse(folder.exists())
+
     def test_no_retry_after_startup(self):
         import replay_water as replay
 
