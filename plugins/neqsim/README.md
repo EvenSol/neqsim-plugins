@@ -184,6 +184,27 @@ Expect `transfer_checked`, 31 cases and six groups. This verifies the bytes,
 requested inputs, order and result coverage without Java. It cannot
 authenticate the sender or establish physical accuracy.
 
+To check whether a completed sweep reproduces, request a separate local
+Java MCP run. Use the original request, group size and both hashes from
+the sender's receipt. Do not compute replacement hashes from the download.
+Replace RUNNER_DIGEST with `runner_sha256`.
+
+```sh
+python -I -S scripts/mcp_stdio.py --replay-chunks study.jsonl --chunk-size 6 --sha256 DIGEST --runner-sha256 RUNNER_DIGEST < large.json
+```
+
+The client checks the entire transfer before starting the pinned runner.
+It executes only the supplied original request. Expect `replayed` for all
+31 cases in six groups. A failed call or difference stops the run. An
+offset of 6 means the first differing group begins at the seventh case.
+Keep the original file and investigate differences before using the results.
+
+This is a same-build reproducibility check. It compares the JSON values
+exactly, including units, compositions, warnings and review status. It
+ignores object key order, phase name order and provenance clock readings.
+Small numerical differences across machines can fail this check. Agreement
+does not establish independent physical accuracy.
+
 ## Process models
 
 Build a process, change it, sweep an input and save it for a later session by asking in plain language, for example: "Use NeqSim to build a two-stage separation with this feed, then lower the LP pressure to 5 bara and show what changed." The session is temporary, so ask for the process file and keep it in your own storage (Google Drive, project files or a download). See [working with process models](https://github.com/equinor/neqsim-plugins/blob/main/docs/process-models.md) for prompts, saving, resuming and what to check.

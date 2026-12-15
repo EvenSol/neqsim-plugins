@@ -192,7 +192,79 @@ def check_native_batch(scripts, example):
         assert (
             checked["operation"] == "transfer_checked" and checked["executed"] is False
         )
+        replay = [
+            *command[:4],
+            "--replay-chunks",
+            output,
+            "--chunk-size",
+            "6",
+            "--runner-sha256",
+            receipt["runner_sha256"],
+            "--sha256",
+        ]
+        repeated = json.loads(
+            subprocess.check_output([*replay, digest], input=request, text=True)
+        )
+        assert repeated["operation"] == "replayed" and repeated["executed"] is True
+        assert (
+            repeated["cases"] == 31
+            and repeated["runner_sha256"] == receipt["runner_sha256"]
+        )
+
+        # A recomputed digest can validate a transfer containing a stale
+        # state. Keep both compatibility copies coherent and independently
+        # re-run the original input to catch it.
+        first = records[0]["response"]["content"][0]
+        payload = json.loads(first["text"])
+        for block in (payload, payload["data"]):
+            row = block["results"][0]
+            for view in (row, row["data"]):
+                view["fluid"] = block["results"][1]["fluid"]
+        first["text"] = json.dumps(payload)
+        changed = b"".join((json.dumps(r) + "\n").encode() for r in records)
+        output.write_bytes(changed)
+        proof = hashlib.sha256(changed).hexdigest()
+        subprocess.run(
+            [*verify, proof],
+            input=request,
+            text=True,
+            env=offline,
+            capture_output=True,
+            check=True,
+        )
+        mismatch = subprocess.run(
+            [*replay, proof], input=request, text=True, capture_output=True
+        )
+        assert (
+            mismatch.returncode
+            and not mismatch.stdout
+            and "Replay mismatch at offset 0" in mismatch.stderr
+        ), mismatch.stderr
         lines = raw.splitlines(keepends=True)
+        output.write_bytes(b"".join(lines[:-1]))
+        incomplete = subprocess.run(
+            [*replay, digest],
+            input=request,
+            text=True,
+            env=offline,
+            capture_output=True,
+        )
+        assert (
+            incomplete.returncode
+            and not incomplete.stdout
+            and "Incomplete sweep" in incomplete.stderr
+        )
+        output.write_bytes(raw)
+        wrong = subprocess.run(
+            [*replay, "0" * 64],
+            input=request,
+            text=True,
+            env=offline,
+            capture_output=True,
+        )
+        assert (
+            wrong.returncode and not wrong.stdout and "SHA-256 mismatch" in wrong.stderr
+        )
         for changed, proof in (
             (raw, "0" * 64),
             (b"".join(lines[:-1]), None),

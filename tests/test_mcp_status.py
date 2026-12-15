@@ -33,6 +33,16 @@ class BatchTest(unittest.TestCase):
             "cases": [self.case, dict(self.case, model="PR")],
         }
 
+    @staticmethod
+    def fluid():
+        return {
+            "composition": {
+                "gas": {"water": {"value": "0.001", "unit": "mole fraction"}}
+            },
+            "conditions": {"overall": {"temperature": {"value": "20", "unit": "C"}}},
+            "properties": {"density_kgm3": 31.7},
+        }
+
     def test_batch_overrides_before_startup(self):
         for change in (
             {"eos": "PR"},
@@ -98,6 +108,7 @@ class BatchTest(unittest.TestCase):
         rows = [
             {
                 "caseIndex": i,
+                "fluid": self.fluid(),
                 "status": "success",
                 "flash": {"model": model, "flashType": "TP"},
                 "provenance": {"model": model, "converged": True},
@@ -121,6 +132,26 @@ class BatchTest(unittest.TestCase):
 
         check(False)
         check(True, status="partial")
+        check(
+            True, results=[{k: v for k, v in rows[0].items() if k != "fluid"}, rows[1]]
+        )
+        check(True, results=[dict(rows[0], fluid={}), rows[1]])
+        conflict = {
+            "flash": rows[0]["flash"],
+            "fluid": dict(self.fluid(), composition={"other": {}}),
+        }
+        check(True, results=[dict(rows[0], data=conflict), rows[1]])
+        original = {"summary": summary, "status": "success", "results": rows}
+        other = dict(original, results=[rows[0], dict(rows[1], warnings=["review"])])
+        self.assertTrue(
+            engineering_failed(
+                {
+                    "structuredContent": original,
+                    "content": [{"type": "text", "text": json.dumps(other)}],
+                },
+                batch=self.batch,
+            )
+        )
         check(True, truncation={"truncated": True})
         check(True, results=[dict(rows[0], truncation={"truncated": True}), rows[1]])
         check(True, summary=dict(summary, failed=1))
@@ -140,6 +171,67 @@ class BatchTest(unittest.TestCase):
             with self.subTest(change=change):
                 check(True, results=[rows[0], {**rows[1], **change}])
 
+    def test_chunk_signature_ignores_clock_and_phase_order_only(self):
+        from copy import deepcopy
+        from mcp_stdio import chunk_signature
+
+        row = {
+            "fluid": self.fluid(),
+            "flash": {"phases": ["gas", "aqueous"]},
+            "provenance": {
+                "timestamp": "before",
+                "computationTimeMs": 100,
+                "model": "CPA",
+            },
+            "warnings": ["check water"],
+        }
+        original = chunk_signature([{"results": [row]}])
+        repeat = deepcopy(row)
+        repeat["provenance"].update(timestamp="later", computationTimeMs=2)
+        repeat["flash"]["phases"].reverse()
+        self.assertEqual(original, chunk_signature([{"results": [repeat]}]))
+        hidden = dict(row, warnings=[], data={"warnings": row["warnings"]})
+        self.assertNotEqual(original, chunk_signature([{"results": [hidden]}]))
+        for path, value in (
+            (("warnings",), []),
+            (("provenance", "model"), "PR"),
+            (("fluid", "composition", "gas", "water", "value"), "0.002"),
+            (("fluid", "conditions", "overall", "temperature", "unit"), "K"),
+            (("fluid", "properties", "density_kgm3"), 31.8),
+        ):
+            altered = deepcopy(row)
+            parent = altered
+            for key in path[:-1]:
+                parent = parent[key]
+            parent[path[-1]] = value
+            self.assertNotEqual(original, chunk_signature([{"results": [altered]}]))
+
+    def test_replay_stops_at_first_failed_or_inconsistent_group(self):
+        import mcp_stdio
+
+        tool = {"inputSchema": {"properties": {k: {} for k in self.batch}}}
+        with (
+            patch("mcp_stdio.shutil.which", return_value="java"),
+            patch("mcp_stdio.resolve_jar"),
+            patch("mcp_stdio.verified", return_value=False) as verified,
+            patch("mcp_stdio.start") as start,
+        ):
+            with self.assertRaisesRegex(ValueError, "pinned"):
+                mcp_stdio.replay_chunks(self.batch, 1, [b"a", b"b"])
+            start.assert_not_called()
+            verified.return_value = True
+            session = start.return_value.__enter__.return_value
+            session.tools.return_value = {"runBatch": tool}
+            session.request.return_value = {"isError": True}
+            with self.assertRaisesRegex(RuntimeError, "offset 0"):
+                mcp_stdio.replay_chunks(self.batch, 1, [b"a", b"b"])
+            session.request.assert_called_once()
+            session.request.reset_mock()
+            session.request.side_effect = TimeoutError("lost reply")
+            with self.assertRaisesRegex(RuntimeError, "Do not retry"):
+                mcp_stdio.replay_chunks(self.batch, 1, [b"a", b"b"])
+            session.request.assert_called_once()
+
     def test_chunk_failure_stops_without_replay_or_publication(self):
         from tempfile import TemporaryDirectory
         import mcp_stdio
@@ -153,6 +245,7 @@ class BatchTest(unittest.TestCase):
                 "results": [
                     {
                         "caseIndex": 0,
+                        "fluid": self.fluid(),
                         "status": "success",
                         "flash": {"model": "CPA", "flashType": "TP"},
                         "qualityGate": {"verdict": "passed"},

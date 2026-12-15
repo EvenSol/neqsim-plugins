@@ -42,6 +42,16 @@ separately. Check a download with the original input and digest using
 This is an offline transfer check. Never automatically split and retry an
 already failed or trimmed request.
 
+Only when asked to reproduce a **completed** sweep, use the original
+request, chunk size and separate receipt hashes (`artifact_sha256`,
+`runner_sha256`) for an explicit local Java MCP replay.
+`python scripts/mcp_stdio.py --replay-chunks study.jsonl --chunk-size 6 --sha256 DIGEST --runner-sha256 RUNNER_DIGEST < cases.json`
+checks the whole transfer first. Never derive replacement hashes or
+execute inputs from the download. Report `replayed` only on full agreement.
+Stop at the first error or differing group and retain its offset. Do not
+retry or forward data. Exact same-build agreement checks reproducibility
+only. Preserve all warnings and qualification limits.
+
 The local router returns the execution route and preserves the MCP envelope.
 It can fall back automatically only for the exact public CPA exercise at 20–30 °C
 when startup is unavailable. After initialization, stop on discovery,

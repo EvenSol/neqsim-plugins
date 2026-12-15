@@ -203,9 +203,10 @@ class StdioSession:
             seen.add(cursor)
 
 
-def engineering_failed(response, *, batch=None):
+def checked_payloads(response, *, batch=None):
+    """Parse the envelope once for both status checks and optional replay."""
     if response.get("isError"):
-        return True
+        return None
     payloads = [response.get("structuredContent")]
     for item in response.get("content", []):
         if item.get("type") == "text":
@@ -214,8 +215,12 @@ def engineering_failed(response, *, batch=None):
             except (json.JSONDecodeError, KeyError):
                 continue
             except ValueError:
-                return True
-    return payloads_failed(payloads, batch=batch)
+                return None
+    return None if payloads_failed(payloads, batch=batch) else payloads
+
+
+def engineering_failed(response, *, batch=None):
+    return checked_payloads(response, batch=batch) is None
 
 
 def start(java, *, jar=None):
@@ -330,8 +335,73 @@ def capture_chunks(java, arguments, size, output):
     }
 
 
-def check_chunks(arguments, size, path, expected):
-    """Check transfer and row coverage locally, without invoking a solver."""
+def chunk_signature(payloads):
+    """Fingerprint stable 3.31.0 output after batch envelope checks.
+
+    BatchRunner and FlashRunner repeat data in compatibility fields.
+    The client has already reconciled those copies. Compare the canonical
+    rows including units, model provenance, review gates and warnings.
+    Only the clock readings and order of the phase name list may vary.
+    """
+    payload = next(p for p in payloads if isinstance(p, dict))
+
+    def stable(record):
+        # BatchRunner repeats results in data and at the top level.
+        # Keep a single checked copy, including legacy flat responses.
+        fields = dict(record)
+        data = dict(fields.pop("data", {}))
+        for key in ("results", "summary", "flash", "fluid"):
+            if key in data:
+                fields[key] = data.pop(key)
+        if data:
+            # Preserve any extra fields without overwriting review metadata.
+            fields["data"] = data
+        fields.pop("results", None)
+        if "flash" in fields:
+            flash = dict(fields["flash"])
+            if "phases" in flash:
+                flash["phases"] = sorted(flash["phases"])
+            fields["flash"] = flash
+        provenance = dict(fields.get("provenance", {}))
+        provenance.pop("timestamp", None)
+        provenance.pop("computationTimeMs", None)
+        fields["provenance"] = provenance
+        return fields
+
+    rows = payload.get("data", payload)["results"]
+    return hashlib.sha256(chunk_bytes([stable(payload), *map(stable, rows)])).digest()
+
+
+def replay_chunks(arguments, size, signatures):
+    """Use only caller-supplied inputs and a verified local release."""
+    java = shutil.which("java")
+    if not java:
+        raise RuntimeError("Java 21+ not found on PATH")
+    jar = resolve_jar()
+    if not verified(jar):
+        raise ValueError("Replay requires the pinned NeqSim runner")
+    with start(java, jar=jar) as session:
+        tools = session.tools()
+        if "runBatch" not in tools:
+            raise RuntimeError("MCP tool not advertised: runBatch")
+        check_flash_fields("runBatch", arguments, tools["runBatch"])
+        for record, expected in zip(
+            batch_chunks(arguments, size), signatures, strict=True
+        ):
+            part = record["arguments"]
+            response = invoke(session, "runBatch", part)
+            payloads = checked_payloads(response, batch=part)
+            if payloads is None:
+                raise RuntimeError(
+                    f"Failed runBatch replay at offset {record['offset']}"
+                )
+            if chunk_signature(payloads) != expected:
+                raise ValueError(f"Replay mismatch at offset {record['offset']}")
+
+
+def check_chunks(arguments, size, path, expected, *, replay=False):
+    """Check the whole transfer before any explicitly requested execution."""
+    signatures = []
     digest = hashlib.sha256()
     with path.open("rb") as stream:
         for count, record in enumerate(batch_chunks(arguments, size), 1):
@@ -347,15 +417,22 @@ def check_chunks(arguments, size, path, expected):
             # from integer offsets and numeric inputs.
             if chunk_bytes(saved) != chunk_bytes(record):
                 raise ValueError("Sweep request or offset mismatch")
-            if not isinstance(response, dict) or engineering_failed(
-                response, batch=record["arguments"]
-            ):
-                raise ValueError("Invalid saved runBatch response")
+            if not isinstance(response, dict):
+                raise ValueError("Expected an MCP response object")
+            payloads = checked_payloads(response, batch=record["arguments"])
+            if payloads is None:
+                raise ValueError(
+                    f"Invalid saved runBatch response at offset {record['offset']}"
+                )
+            if replay:
+                # Bind the comparison to these exact bytes. Never reopen
+                # the attachment or dispatch arguments taken from the file.
+                signatures.append(chunk_signature(payloads))
         if stream.read(1):
             raise ValueError("Unexpected trailing sweep data")
     if digest.hexdigest() != expected.lower():
         raise ValueError("Sweep SHA-256 mismatch")
-    return {
+    receipt = {
         "operation": "transfer_checked",
         "executed": False,
         "cases": record["total"],
@@ -363,10 +440,19 @@ def check_chunks(arguments, size, path, expected):
         "chunk_size": size,
         "artifact_sha256": digest.hexdigest(),
     }
+    if replay:
+        replay_chunks(arguments, size, signatures)
+        receipt.update(
+            operation="replayed",
+            executed=True,
+            route="local-stdio",
+            runner_sha256=SHA256,
+        )
+    return receipt
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--doctor", action="store_true")
     group.add_argument("--list", action="store_true")
@@ -383,30 +469,47 @@ def main():
         type=Path,
         help="check a downloaded runBatch JSONL against the original stdin request without Java",
     )
+    group.add_argument(
+        "--replay-chunks",
+        type=Path,
+        help="verify all groups, then explicitly repeat the original stdin sweep via local Java MCP",
+    )
+    parser.add_argument(
+        "--runner-sha256", help="original runner digest for --replay-chunks"
+    )
     parser.add_argument(
         "--chunk-size", type=int, help="cases per planned runBatch call"
     )
     parser.add_argument(
         "--output", type=Path, help="new local JSONL file for a chunked sweep"
     )
-    parser.add_argument("--sha256", help="original digest for --verify-chunks")
+    parser.add_argument(
+        "--sha256", help="original digest for sweep verification or replay"
+    )
     args = parser.parse_args()
+    if args.replay_chunks:
+        if not args.runner_sha256 or args.runner_sha256.lower() != SHA256:
+            parser.error("--replay-chunks requires the pinned sender --runner-sha256")
+    elif args.runner_sha256 is not None:
+        parser.error("--runner-sha256 requires --replay-chunks")
     if (
         args.verify_chunks
+        or args.replay_chunks
         or args.chunk_size is not None
         or args.output
         or args.sha256 is not None
     ):
         if args.chunk_size is None or not 1 <= args.chunk_size <= 500:
             parser.error("Provide --chunk-size from 1 to 500")
-        if args.verify_chunks:
+        if args.verify_chunks or args.replay_chunks:
             if not args.sha256 or args.output:
-                parser.error("--verify-chunks requires --sha256 and no --output")
+                parser.error("Sweep verification requires --sha256 and no --output")
             receipt = check_chunks(
                 read_arguments("runBatch"),
                 args.chunk_size,
-                args.verify_chunks,
+                args.verify_chunks or args.replay_chunks,
                 args.sha256,
+                replay=args.replay_chunks is not None,
             )
             print(json.dumps(receipt))
             return 0

@@ -416,6 +416,16 @@ def _batch_failed(payload, batch):
         flash = detail.get("flash") if isinstance(detail, dict) else None
         if not isinstance(flash, dict) or row.get("flash", flash) != flash:
             return True
+        # FlashRunner writes the fluid into data and also provides a
+        # compatibility copy. A successful summary or flash header alone
+        # cannot stand in for the state consumed by downstream clients.
+        fluid = detail.get("fluid")
+        if not isinstance(fluid, dict) or row.get("fluid", fluid) != fluid:
+            return True
+        for field in ("composition", "conditions", "properties"):
+            section = fluid.get(field)
+            if not isinstance(section, dict) or not section:
+                return True
         model = case.get("model", batch["eos"]).upper()
         provenance = row.get("provenance")
         gate = row.get("qualityGate")
@@ -446,6 +456,10 @@ def payloads_failed(payloads, *, batch=None):
     if batch is not None:
         records = [p for p in payloads if isinstance(p, dict)]
         if not records or any(_batch_failed(p, batch) for p in records):
+            return True
+        # An SDK may expose both the JSON text and structured results.
+        # Never select whichever copy happens to look more favorable.
+        if any(p != records[0] for p in records[1:]):
             return True
     for payload in payloads:
         if not isinstance(payload, dict):
