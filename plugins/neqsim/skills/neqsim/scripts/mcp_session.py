@@ -177,7 +177,9 @@ async def main():
             return 2
         response = await session.call_tool(name, arguments)
         print(response.model_dump_json(by_alias=True, exclude_none=True))
-        return int(response_failed(response))
+        return int(
+            response_failed(response, batch=arguments if name == "runBatch" else None)
+        )
 
 
 def load_record(text):
@@ -205,54 +207,119 @@ def load_record(text):
     )
 
 
+def _validate_feed(feed):
+    """A batch override replaces the whole feed, not individual fractions."""
+    if not isinstance(feed, dict):
+        raise ValueError("Expected a JSON object for flash components")
+    # NeqSimTools.runFlash advertises mole fractions. FlashRunner adds
+    # component amounts, so a partial feed can otherwise be silently
+    # rescaled. Match the total tolerance of the pinned community
+    # neqsim-fluid-quality-check (FluidQualityChecker.__init__). Leave
+    # species resolution and the engineering assessment to their owners.
+    if not feed or any(not isinstance(k, str) or not k.strip() for k in feed):
+        raise ValueError("Expected named flash components")
+    if any(type(x) not in (int, float) or not 0 <= x <= 1 for x in feed.values()):
+        raise ValueError("Expected numeric mole fractions from 0 to 1")
+    if abs(math.fsum(feed.values()) - 1.0) > 1e-6:
+        raise ValueError(
+            "Mole fractions must sum to 1 within 1e-6. Check the feed basis."
+        )
+
+
+def _decode(value):
+    return load_record(value) if isinstance(value, str) else value
+
+
+def _validate_batch_case(case, default_flash):
+    # NeqSim 3.31.0 NeqSimTools.runBatch passes cases through unchanged.
+    # BatchRunner.mergeJsonObjects overlays each object on the base flash.
+    # Only FlashRunner.run fields are consumed here. In particular a sibling
+    # temperatureUnit is ignored and a bare temperature is read as kelvin.
+    if not isinstance(case, dict):
+        raise ValueError("Expected a runBatch case object")
+    quantities = {"temperature", "pressure", "enthalpy", "entropy", "volume"}
+    extra = (
+        case.keys() - quantities - {"model", "mixingRule", "components", "flashType"}
+    )
+    if extra:
+        raise ValueError(
+            "Unsupported runBatch case fields: "
+            + ", ".join(sorted(extra))
+            + ". Use model inside a case and put units beside value in each quantity."
+        )
+    if "components" in case:
+        _validate_feed(case["components"])
+    for key in ("model", "flashType"):
+        if key in case and (not isinstance(case[key], str) or not case[key].strip()):
+            raise ValueError(f"Expected text for {key}")
+    if "mixingRule" in case:
+        rule = case["mixingRule"]
+        if type(rule) not in (str, int) or not str(rule).strip():
+            raise ValueError("Expected a mixing rule name or integer")
+    flash = case.get("flashType", default_flash)
+    spec = {"PH": "enthalpy", "PS": "entropy", "TV": "volume"}.get(flash)
+    if spec and spec not in case:
+        raise ValueError(f"{flash} requires {spec}")
+    for key in quantities.intersection(case):
+        if key not in ("temperature", "pressure", spec):
+            raise ValueError(f"{flash} does not use {key}")
+        value = case[key]
+        if isinstance(value, dict):
+            if (
+                set(value) != {"value", "unit"}
+                or not isinstance(value["unit"], str)
+                or not value["unit"].strip()
+            ):
+                raise ValueError(f"Expected value and unit for {key}")
+            value = value["value"]
+        if type(value) not in (int, float) or (
+            isinstance(value, float) and not math.isfinite(value)
+        ):
+            raise ValueError(f"Expected a finite number for {key}")
+
+
 def validate_arguments(name, arguments):
-    """Preserve wire values. Never choose between two competing flash inputs."""
+    """Check both MCP encodings without changing the submitted values."""
     if not isinstance(arguments, dict):
         raise ValueError("Expected JSON object arguments")
-    if name == "runFlash" and "components" in arguments:
-        # The runner permits an object or its JSON string representation.
-        feed = arguments["components"]
-        if isinstance(feed, str):
-            feed = load_record(feed)
-        if not isinstance(feed, dict):
-            raise ValueError("Expected a JSON object for runFlash components")
-        # NeqSimTools.runFlash advertises mole fractions. FlashRunner adds
-        # component amounts, so a partial feed can otherwise be silently
-        # rescaled. Match the total tolerance of the pinned community
-        # neqsim-fluid-quality-check (FluidQualityChecker.__init__). Leave
-        # species resolution and the engineering assessment to their owners.
-        if not feed or any(not isinstance(k, str) or not k.strip() for k in feed):
-            raise ValueError("Expected named runFlash components")
-        if any(type(x) not in (int, float) or not 0 <= x <= 1 for x in feed.values()):
-            raise ValueError("Expected numeric mole fractions from 0 to 1")
-        if abs(math.fsum(feed.values()) - 1.0) > 1e-6:
-            raise ValueError(
-                "Mole fractions must sum to 1 within 1e-6. Check the feed basis."
-            )
+    if name in ("runFlash", "runBatch") and "components" in arguments:
+        _validate_feed(_decode(arguments["components"]))
+    if name == "runBatch":
+        cases = _decode(arguments.get("cases"))
+        if not isinstance(cases, list) or not 1 <= len(cases) <= 500:
+            raise ValueError("runBatch requires 1 to 500 cases")
+        flash = arguments.get("flashType")
+        if not isinstance(flash, str) or not flash.strip():
+            raise ValueError("Expected a runBatch flashType")
+        for index, case in enumerate(cases):
+            try:
+                _validate_batch_case(case, flash)
+            except ValueError as exc:
+                raise ValueError(f"Invalid runBatch cases[{index}]: {exc}") from exc
 
 
 def check_flash_fields(name, arguments, tool):
-    """Check the discovered runFlash signature before sending any tool calls.
+    """Check the discovered flash tool signature before sending any tool calls.
 
     The 3.31.0 MCP binding can ignore extra fields such as mixingRule.
     Use the actual discovery result so a newer runner can advertise more
     options. Do not strip a field or silently substitute the server default.
     """
-    if name != "runFlash":
+    if name not in ("runFlash", "runBatch"):
         return
     schema = tool.get("inputSchema") if isinstance(tool, dict) else tool.inputSchema
     properties = schema.get("properties") if isinstance(schema, dict) else None
     if not isinstance(properties, dict) or not properties:
-        raise ValueError("Cannot check runFlash fields without an input schema")
+        raise ValueError(f"Cannot check {name} fields without an input schema")
     unknown = arguments.keys() - properties.keys()
     if unknown:
         raise ValueError(
-            "Fields not advertised by runFlash: " + ", ".join(sorted(unknown))
+            f"Fields not advertised by {name}: " + ", ".join(sorted(unknown))
         )
     missing = set(schema.get("required", ())) - arguments.keys()
     if missing:
         raise ValueError(
-            "Missing required runFlash fields: " + ", ".join(sorted(missing))
+            f"Missing required {name} fields: " + ", ".join(sorted(missing))
         )
     for key, value in arguments.items():
         kind = properties[key].get("type")
@@ -260,9 +327,9 @@ def check_flash_fields(name, arguments, tool):
             type(value) not in (int, float)
             or (isinstance(value, float) and not math.isfinite(value))
         ):
-            raise ValueError(f"Expected a finite number for runFlash field {key}")
+            raise ValueError(f"Expected a finite number for {name} field {key}")
         if kind == "string" and (not isinstance(value, str) or not value.strip()):
-            raise ValueError(f"Expected text for runFlash field {key}")
+            raise ValueError(f"Expected text for {name} field {key}")
 
 
 def read_arguments(name, *, batch=False):
@@ -283,7 +350,7 @@ def read_arguments(name, *, batch=False):
     return data
 
 
-def response_failed(response):
+def response_failed(response, *, batch=None):
     """Preserve the envelope but signal explicit engineering failures to callers."""
     if response.isError:
         return True
@@ -297,10 +364,79 @@ def response_failed(response):
                 continue
             except ValueError:
                 return True
-    return payloads_failed(payloads)
+    return payloads_failed(payloads, batch=batch)
 
 
-def payloads_failed(payloads):
+def _batch_failed(payload, batch):
+    """Reconcile the pinned BatchRunner summary and zero-based rows.
+
+    A warning (for example PR with water) still belongs to its row. Never
+    turn a missing row or a different model into a successful sensitivity.
+    """
+    cases = _decode(batch["cases"])
+    data = payload.get("data", payload)
+    if not isinstance(data, dict) or payload.get("status") != "success":
+        return True
+    summary, rows = data.get("summary"), data.get("results")
+    if not isinstance(summary, dict) or not isinstance(rows, list):
+        return True
+    # ApiEnvelope also exposes compatibility copies at the top level.
+    if (
+        payload.get("summary", summary) != summary
+        or payload.get("results", rows) != rows
+    ):
+        return True
+    if len(rows) != len(cases) or summary.get("failedCaseIndices"):
+        return True
+    counts = {"totalCases": len(cases), "succeeded": len(cases), "failed": 0}
+    if any(
+        type(summary.get(k)) is not int or summary[k] != v for k, v in counts.items()
+    ):
+        return True
+    for index, (row, case) in enumerate(zip(rows, cases)):
+        if (
+            not isinstance(row, dict)
+            or type(row.get("caseIndex")) is not int
+            or row["caseIndex"] != index
+        ):
+            return True
+        if row.get("status") != "success" or payloads_failed([row]):
+            return True
+        detail = row.get("data", row)
+        flash = detail.get("flash") if isinstance(detail, dict) else None
+        if not isinstance(flash, dict) or row.get("flash", flash) != flash:
+            return True
+        model = case.get("model", batch["eos"]).upper()
+        provenance = row.get("provenance")
+        gate = row.get("qualityGate")
+        if not isinstance(gate, dict) or gate.get("verdict") not in (
+            "passed",
+            "warning",
+        ):
+            return True
+        if not isinstance(provenance, dict) or provenance.get("converged") is not True:
+            return True
+        if flash.get("model") != model or provenance.get("model") != model:
+            return True
+        if (
+            "mixingRule" in case
+            and provenance.get("mixingRule") != str(case["mixingRule"]).strip()
+        ):
+            return True
+        # FlashRunner.normalizeFlashType shortens the long dew/bubble names.
+        kind = case.get("flashType", batch["flashType"])
+        if flash.get("flashType") != kind.replace("PointTemperature", "PointT").replace(
+            "PointPressure", "PointP"
+        ):
+            return True
+    return False
+
+
+def payloads_failed(payloads, *, batch=None):
+    if batch is not None:
+        records = [p for p in payloads if isinstance(p, dict)]
+        if not records or any(_batch_failed(p, batch) for p in records):
+            return True
     for payload in payloads:
         if not isinstance(payload, dict):
             continue

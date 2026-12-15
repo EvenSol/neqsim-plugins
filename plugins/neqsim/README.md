@@ -101,6 +101,50 @@ commands. The raw Java server and custom SDK calls retain their own
 behavior. Field names and required inputs come from the connected local
 runner. A batch checks all cases before sending the first calculation.
 
+### Compare wet-gas temperatures in one runBatch call
+
+The server tool `runBatch` takes **one** argument object. The CLI option
+`--batch runFlash` instead sends a list of individual flash requests.
+The two input formats differ. For the native tool, save this public case
+as `sweep.json` and run
+`python scripts/local_first.py runBatch --require-mcp < sweep.json`
+from the session skill directory.
+
+```json
+{
+  "components": {"methane": 0.9, "water": 0.1},
+  "eos": "CPA",
+  "flashType": "TP",
+  "cases": [
+    {"temperature": {"value": 20, "unit": "C"}, "pressure": {"value": 40, "unit": "bara"}},
+    {"temperature": {"value": 25, "unit": "C"}, "pressure": {"value": 40, "unit": "bara"}},
+    {"temperature": {"value": 30, "unit": "C"}, "pressure": {"value": 40, "unit": "bara"}},
+    {"temperature": {"value": 20, "unit": "C"}, "pressure": {"value": 40, "unit": "bara"}, "model": "PR"}
+  ]
+}
+```
+
+Expect about 687, 920 and 1219 wet molar ppm water for CPA. The final PR
+comparison at 20 °C gives about 526 ppm with an applicability warning.
+Inspect each row's `qualityGate`, even when the summary reports success.
+These are release-specific numerical checks.
+
+The [3.31.0 BatchRunner](https://github.com/equinor/neqsim/blob/d9957c3fe5cad6a209326be03cb62c761425e4e7/src/main/java/neqsim/mcp/runners/BatchRunner.java)
+overlays each case on the base flash. The [FlashRunner](https://github.com/equinor/neqsim/blob/d9957c3fe5cad6a209326be03cb62c761425e4e7/src/main/java/neqsim/mcp/runners/FlashRunner.java)
+reads `model` inside a case. A nested `eos` can silently leave the base
+model in effect. A bare temperature means kelvin and bare pressure means
+bara. Use the explicit quantity objects above. Separate `temperatureUnit`
+and `pressureUnit` fields belong to `runFlash` only. A case composition
+replaces the whole feed. For PH, PS or TV, give the corresponding
+`enthalpy`, `entropy` or `volume` in each applicable case.
+
+The client checks the entire input before dispatch. After a call, require
+a zero exit code and check the router's `failed` flag. Keep the original
+response for diagnosis. A partial result uses zero-based
+`summary.failedCaseIndices`. Identify the failed rows and review the cause
+before a new calculation. Do not treat the remaining rows as a complete
+sweep or silently retry through a different route.
+
 ## Process models
 
 Build a process, change it, sweep an input and save it for a later session by asking in plain language, for example: "Use NeqSim to build a two-stage separation with this feed, then lower the LP pressure to 5 bara and show what changed." The session is temporary, so ask for the process file and keep it in your own storage (Google Drive, project files or a download). See [working with process models](https://github.com/equinor/neqsim-plugins/blob/main/docs/process-models.md) for prompts, saving, resuming and what to check.

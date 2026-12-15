@@ -199,7 +199,7 @@ class StdioSession:
             seen.add(cursor)
 
 
-def engineering_failed(response):
+def engineering_failed(response, *, batch=None):
     if response.get("isError"):
         return True
     payloads = [response.get("structuredContent")]
@@ -211,7 +211,7 @@ def engineering_failed(response):
                 continue
             except ValueError:
                 return True
-    return payloads_failed(payloads)
+    return payloads_failed(payloads, batch=batch)
 
 
 def start(java, *, jar=None):
@@ -321,11 +321,20 @@ def main():
             for case in arguments:
                 response = invoke(session, name, case)
                 print(json.dumps(response, ensure_ascii=False, allow_nan=False))
-                failed = failed or engineering_failed(response)
+                failed = (
+                    engineering_failed(
+                        response, batch=case if name == "runBatch" else None
+                    )
+                    or failed
+                )
             return int(failed)
         response = invoke(session, name, arguments)
         print(json.dumps(response, ensure_ascii=False, allow_nan=False))
-        return int(engineering_failed(response))
+        return int(
+            engineering_failed(
+                response, batch=arguments if name == "runBatch" else None
+            )
+        )
 
 
 if __name__ == "__main__":

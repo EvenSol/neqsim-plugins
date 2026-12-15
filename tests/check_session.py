@@ -84,6 +84,67 @@ def check_flash_batch(scripts, example):
         assert "Traceback" not in rejected.stderr, rejected.stderr
 
 
+def check_native_batch(scripts, example):
+    """Compare runBatch to the fixed case and retain a model warning and partial failure."""
+    case = json.loads(example.read_bytes())
+    rows = [
+        {
+            "temperature": {"value": t, "unit": "C"},
+            "pressure": {"value": 40, "unit": "bara"},
+        }
+        for t in (20, 25, 30)
+    ]
+    rows.append(dict(rows[0], model="PR"))
+    batch = {
+        "components": json.loads(case["components"]),
+        "flashType": "TP",
+        "eos": "CPA",
+        "cases": rows,
+    }
+    command = [
+        sys.executable,
+        "-I",
+        "-S",
+        scripts / "mcp_stdio.py",
+        "--call",
+        "runBatch",
+    ]
+
+    def call(args, success):
+        result = subprocess.run(
+            command, input=json.dumps(args), capture_output=True, text=True
+        )
+        assert (result.returncode == 0) == success, result.stderr
+        return json.loads(json.loads(result.stdout)["content"][0]["text"])
+
+    response = call(batch, True)
+    results = response["data"]["results"]
+    # Same SRK-CPA release as case 01. Allow 1e-8 absolute mole fraction.
+    for row, ppm in zip(
+        results[:3], (686.814379, 919.537581, 1218.708269), strict=True
+    ):
+        gas = row["fluid"]["composition"]["gas"]
+        assert abs(float(gas["water"]["value"]) * 1e6 - ppm) <= 0.01
+    assert results[3]["qualityGate"]["verdict"] == "warning"
+    assert results[3]["flash"]["model"] == "PR"
+
+    invalid = dict(
+        batch,
+        cases=json.dumps([rows[0], dict(rows[1], temperature=25, temperatureUnit="C")]),
+    )
+    rejected = subprocess.run(
+        command, input=json.dumps(invalid), text=True, capture_output=True
+    )
+    assert rejected.returncode and not rejected.stdout and "cases[1]" in rejected.stderr
+    partial = [rows[0], dict(rows[1], components={"unknown_lab_species": 1}), rows[2]]
+    failed = call(
+        dict(batch, components=case["components"], cases=json.dumps(partial)), False
+    )
+    assert failed["status"] == "partial"
+    assert failed["summary"]["failedCaseIndices"] == [1]
+    assert [r["status"] for r in failed["results"]] == ["success", "error", "success"]
+
+
 def check_catalog(scripts):
     """Check workflow discovery from the extracted package without starting Java."""
 
@@ -223,6 +284,7 @@ def main():
         assert stdio_payload["status"] == "success"
         assert stdio_payload["provenance"]["converged"]
         check_flash_batch(scripts, example)
+        check_native_batch(scripts, example)
         advertised = json.loads(
             run(sys.executable, "-S", scripts / "mcp_stdio.py", "--list")
         )

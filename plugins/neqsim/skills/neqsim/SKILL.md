@@ -23,6 +23,15 @@ NeqSim 3.31.0 does not expose `mixingRule` through this tool. Never discard
 an unsupported option to obtain a successful response. Use a permitted
 direct API with the requested settings or report the limitation.
 
+For the separate native `runBatch` tool, use one object with base
+`components`, `eos`, `flashType` and 1–500 entries in `cases`. In each
+case write `"temperature":{"value":25,"unit":"C"}` and
+`"pressure":{"value":40,"unit":"bara"}`. Never reuse separate unit
+fields from `runFlash`. Use `model` for a per-case EOS override. Supply
+the entire composition for a feed override. Retain every row's warnings
+and zero-based `caseIndex`. Check exit status, the router's `failed`
+flag and the summary. Stop on partial, missing or inconsistent results.
+
 The local router returns the execution route and preserves the MCP envelope.
 It can fall back automatically only for the exact public CPA exercise at 20–30 °C
 when startup is unavailable. After initialization, stop on discovery,

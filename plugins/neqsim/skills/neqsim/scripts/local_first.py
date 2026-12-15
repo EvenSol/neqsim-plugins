@@ -34,6 +34,7 @@ def direct_lab(arguments, reason):
 
 async def execute(name, arguments, *, allow_lab=True):
     validate_arguments(name, arguments)
+    batch = arguments if name == "runBatch" else None
     startup = True
     try:
         from mcp_session import (
@@ -57,7 +58,7 @@ async def execute(name, arguments, *, allow_lab=True):
             )
             return {
                 "route": "local-stdio",
-                "failed": engineering_failed(response),
+                "failed": engineering_failed(response, batch=batch),
                 "response": response,
             }
 
@@ -79,7 +80,7 @@ async def execute(name, arguments, *, allow_lab=True):
                     response = await session.call_tool(name, arguments)
                     return {
                         "route": "local-stdio",
-                        "failed": response_failed(response),
+                        "failed": response_failed(response, batch=batch),
                         "response": response.model_dump(
                             mode="json", by_alias=True, exclude_none=True
                         ),

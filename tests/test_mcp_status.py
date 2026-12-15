@@ -23,6 +23,122 @@ import local_first
 from mcp_session import available_tools
 
 
+class BatchTest(unittest.TestCase):
+    def setUp(self):
+        self.case = {"temperature": {"value": 20, "unit": "C"}, "pressure": 40}
+        self.batch = {
+            "components": {"methane": 0.9, "water": 0.1},
+            "eos": "CPA",
+            "flashType": "TP",
+            "cases": [self.case, dict(self.case, model="PR")],
+        }
+
+    def test_batch_overrides_before_startup(self):
+        for change in (
+            {"eos": "PR"},
+            {"temperature": 25, "temperatureUnit": "C"},
+            {"pressure": 40, "pressureUnit": "barg"},
+            {"pressure": {"value": 40, "units": "barg"}},
+            {"components": {"methane": 0.9, "water": 0.01}},
+            {"components": {"methane": True}},
+            {"components": '{"methane":1}'},
+            {"flashType": "PH"},
+            {"entropy": 1},
+            {"temperature": {"value": True, "unit": "C"}},
+            {"mixingRule": ""},
+        ):
+            cases = [self.case, {**self.case, **change}]
+            for wire in (cases, json.dumps(cases)):
+                with (
+                    self.subTest(change=change),
+                    patch("mcp_session.sdk_supported") as sdk,
+                ):
+                    with self.assertRaisesRegex(ValueError, r"cases\[1\]"):
+                        asyncio.run(
+                            local_first.execute(
+                                "runBatch", dict(self.batch, cases=wire)
+                            )
+                        )
+                    sdk.assert_not_called()
+
+    def test_encoded_batch_and_feed(self):
+        from mcp_session import validate_arguments, check_flash_fields
+
+        for change in (
+            {"cases": '[{"model":"CPA","model":"PR"}]'},
+            {"cases": '[{"components":{"methane":1e999}}]'},
+            {"components": '{"methane":1,"methane":0}'},
+            {"cases": []},
+            {"cases": [self.case] * 501},
+            {"cases": "{}"},
+        ):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                validate_arguments("runBatch", {**self.batch, **change})
+        tool = {"inputSchema": {"properties": {k: {} for k in self.batch}}}
+        with self.assertRaisesRegex(ValueError, "runBatch: mixingRule"):
+            check_flash_fields("runBatch", dict(self.batch, mixingRule=1), tool)
+        cases = [
+            dict(self.case, flashType=k, **{q: {"value": 1, "unit": u}})
+            for k, q, u in (
+                ("PH", "enthalpy", "J/mol"),
+                ("PS", "entropy", "J/molK"),
+                ("TV", "volume", "m3/mol"),
+            )
+        ]
+        for wire in (cases, json.dumps(cases)):
+            args = dict(
+                self.batch, components=json.dumps(self.batch["components"]), cases=wire
+            )
+            before = json.dumps(args)
+            validate_arguments("runBatch", args)
+            self.assertEqual(json.dumps(args), before)
+        validate_arguments("runBatch", dict(self.batch, cases=[self.case] * 500))
+
+    def test_batch_receipt_must_account_for_each_requested_flash(self):
+        rows = [
+            {
+                "caseIndex": i,
+                "status": "success",
+                "flash": {"model": model, "flashType": "TP"},
+                "provenance": {"model": model, "converged": True},
+                "qualityGate": {"verdict": "warning" if i else "passed"},
+            }
+            for i, model in enumerate(("CPA", "PR"))
+        ]
+        summary = {"totalCases": 2, "failed": 0, "succeeded": 2}
+
+        def check(failed, **changes):
+            payload = {
+                "status": "success",
+                "summary": summary,
+                "results": rows,
+                **changes,
+            }
+            sdk = SimpleNamespace(isError=False, content=[], structuredContent=payload)
+            stdio = {"content": [{"type": "text", "text": json.dumps(payload)}]}
+            self.assertEqual(response_failed(sdk, batch=self.batch), failed)
+            self.assertEqual(engineering_failed(stdio, batch=self.batch), failed)
+
+        check(False)
+        check(True, status="partial")
+        check(True, summary=dict(summary, failed=1))
+        check(True, results=rows[:1])
+        check(True, results=rows[::-1])
+        check(True, data={"summary": summary, "results": []})
+        for change in (
+            {"caseIndex": True},
+            {"caseIndex": 0},
+            {"status": "error"},
+            {"flash": rows[0]["flash"]},
+            {"flash": {"model": "PR", "flashType": "PS"}},
+            {"qualityGate": {"verdict": "failed"}},
+            {"provenance": {"model": "PR", "converged": False}},
+            {"provenance": rows[0]["provenance"]},
+        ):
+            with self.subTest(change=change):
+                check(True, results=[rows[0], {**rows[1], **change}])
+
+
 class StatusTest(unittest.TestCase):
 
     def test_feed_basis_checked_before_discovery_or_fallback(self):
