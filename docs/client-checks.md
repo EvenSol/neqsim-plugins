@@ -33,6 +33,22 @@ no declared basis. Its required `neqsim-fluid-quality-check` screens the
 feed. Only a successful flash supplies the phase results. Keep each host's
 retrieved file and digest separate from local command output.
 
+## Case 01 without a solver
+
+Use a new ID from the evaluator and a Python-only session. Ask “Prepare
+the fixed wet-gas case at 40 bara for another local installation. Do not
+simulate. Return the unexecuted request and its checksum.” Record the
+client version, actual workflow selection, package checksum, answer and
+download separately from the later solver session.
+
+Follow the [request transfer exercise](../benchmarks/gas-water-study.md#prepare-case-01-without-a-solver).
+A prepared file must contain no results. Verify that both receivers reject
+it as a completed case. Change CPA to PR in a disposable copy and recompute
+the checksum. The authorized capture must still stop before starting Java.
+With the original request, record the executing installation and both replay
+receipts. Credit execution only to the host that ran Java. If the client
+can only display instructions, leave file preparation and retrieval open.
+
 ## Local marketplace replay, 12 December 2026
 
 Tested with fresh temporary user profiles on Linux, Python 3.12, Java 21 and

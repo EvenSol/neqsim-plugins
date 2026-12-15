@@ -73,11 +73,21 @@ def aqueous_screen(session, community, request):
     return score.to_dict()
 
 
-def verify(session_root, attachment, sha256, trial, *, from_jpype=False):
+def verify(
+    session_root,
+    attachment,
+    sha256,
+    trial,
+    *,
+    from_jpype=False,
+    request_path=None,
+    request_sha256=None,
+):
     # Run with python -I -S. Ambient installations must not mask missing files.
     sys.path.insert(0, str(session_root / "skills/neqsim/scripts"))
     from mcp_stdio import StdioSession, invoke, java_environment, resolve_jar, verified
     from replay_water import (
+        check_request,
         compare_replay,
         contract,
         direct_contract,
@@ -87,7 +97,10 @@ def verify(session_root, attachment, sha256, trial, *, from_jpype=False):
 
     case = contract()
     source = direct_contract(case) if from_jpype else case
-    saved, digest = read_replay(attachment, source, sha256, trial)
+    request_digest = check_request(source, trial, request_path, request_sha256)
+    saved, digest = read_replay(
+        attachment, source, sha256, trial, request_digest=request_digest
+    )
     with TemporaryDirectory() as tmp:
         full = Path(tmp)
         with ZipFile(ROOT / "dist/neqsim-public-packs.zip") as archive:
@@ -146,7 +159,7 @@ def verify(session_root, attachment, sha256, trial, *, from_jpype=False):
             ]
             compare_replay(results, saved, from_jpype)
             screen = aqueous_screen(session, community, case["requests"][1])
-        return {
+        receipt = {
             "operation": "verified",
             "route": "full-pack-stdio",
             "source_route": source["route"],
@@ -159,6 +172,10 @@ def verify(session_root, attachment, sha256, trial, *, from_jpype=False):
             ],
             "aqueous_screen": screen,
         }
+        if request_digest:
+            receipt["request_sha256"] = request_digest
+            receipt["request_checked"] = True
+        return receipt
 
 
 def main():
@@ -170,6 +187,10 @@ def main():
         help="trusted extracted session plugin (defaults to the bundled session ZIP)",
     )
     parser.add_argument("attachment", type=Path, help="retrieved case 01 JSON")
+    parser.add_argument(
+        "--request", type=Path, help="original unexecuted case 01 request"
+    )
+    parser.add_argument("--request-sha256", help="digest issued at preparation")
     parser.add_argument("--trial", help="ID supplied before capture")
     parser.add_argument("--sha256", help="digest from the sender's receipt")
     parser.add_argument(
@@ -191,6 +212,8 @@ def main():
                 args.sha256,
                 args.trial,
                 from_jpype=args.from_jpype,
+                request_path=args.request,
+                request_sha256=args.request_sha256,
             )
         print(json.dumps(receipt, allow_nan=False))
     except (

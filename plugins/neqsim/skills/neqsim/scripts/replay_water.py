@@ -1,4 +1,4 @@
-"""Capture or independently rerun the fixed public methane/water case via local MCP."""
+"""Prepare, capture or independently rerun the fixed public methane/water case via local MCP."""
 
 import argparse
 import hashlib
@@ -217,7 +217,52 @@ def validate_trial(trial):
         raise ValueError("Expected a public trial ID from --new-trial")
 
 
-def read_replay(replay, case, expected_sha256=None, trial=None):
+def request_bytes(case, trial):
+    """Canonical public inputs only. No runtime lookup or tool invocation."""
+    validate_trial(trial)
+    if trial is None:
+        raise ValueError("Preparing or using a request requires --trial")
+    if case["route"] != "local-stdio" or case["plugin_version"] == "standalone":
+        raise ValueError("Use a packaged session and local MCP for a prepared request")
+    plan = {
+        "schema": "neqsim.wet-gas.request.v1",
+        "status": "unexecuted",
+        "trial": trial,
+        "planned_case": case,
+    }
+    return (json.dumps(plan, sort_keys=True, indent=2, allow_nan=False) + "\n").encode()
+
+
+def prepare(path, trial):
+    raw = request_bytes(contract(), trial)
+    with path.open("xb") as stream:
+        stream.write(raw)
+    return {
+        "operation": "prepared",
+        "status": "unexecuted",
+        "trial": trial,
+        "request_sha256": hashlib.sha256(raw).hexdigest(),
+    }
+
+
+def check_request(case, trial, path, digest):
+    """Accept exactly the local plan. Never dispatch fields from a transfer."""
+    if path is None and digest is None:
+        return None
+    if path is None or digest is None:
+        raise ValueError("Supply both --request and --request-sha256")
+    expected = request_bytes(case, trial)
+    with path.open("rb") as stream:
+        raw = stream.read(len(expected) + 1)
+    if raw != expected:
+        raise ValueError("Request differs from the local case or trial")
+    actual = hashlib.sha256(raw).hexdigest()
+    if actual != digest.lower():
+        raise ValueError("Request SHA-256 mismatch")
+    return actual
+
+
+def read_replay(replay, case, expected_sha256=None, trial=None, *, request_digest=None):
     """Validate a retrieved attachment before either launcher resolves Java."""
     validate_trial(trial)
     direct = case["route"] == "local-jpype"
@@ -240,6 +285,11 @@ def read_replay(replay, case, expected_sha256=None, trial=None):
     if trial is not None or "trial" in saved:
         if trial is None or saved.pop("trial", None) != trial:
             raise ValueError("Missing or mismatched trial ID")
+    if request_digest is not None:
+        if saved.pop("request_sha256", None) != request_digest:
+            raise ValueError("Result does not match the prepared request")
+    elif "request_sha256" in saved:
+        raise ValueError("Prepared result requires --request and --request-sha256")
     if set(saved) != {"case", "results"} or saved["case"] != case:
         raise ValueError("Incompatible public case, version or source pins")
     if not isinstance(saved["results"], list) or len(saved["results"]) != len(
@@ -273,6 +323,8 @@ def run(
     *,
     allow_offline_jpype=False,
     from_jpype=False,
+    request_path=None,
+    request_sha256=None,
 ):
     case = contract()
     if allow_offline_jpype and (not output or replay or not trial):
@@ -280,8 +332,13 @@ def run(
     if from_jpype and not replay:
         raise ValueError("--from-jpype requires --verify")
     source = direct_contract(case) if from_jpype else case
+    request_digest = check_request(source, trial, request_path, request_sha256)
+    if request_digest and allow_offline_jpype:
+        raise ValueError("Prepared requests require local MCP")
     if replay:
-        saved, digest = read_replay(replay, source, expected_sha256, trial)
+        saved, digest = read_replay(
+            replay, source, expected_sha256, trial, request_digest=request_digest
+        )
     else:
         validate_trial(trial)
         if output.exists():
@@ -320,6 +377,8 @@ def run(
         record = {"case": source, "results": results}
         if trial is not None:
             record["trial"] = trial
+        if request_digest:
+            record["request_sha256"] = request_digest
         encoded = json.dumps(record, indent=2, allow_nan=False)
         raw = (encoded + "\n").encode("utf-8")
         with output.open("xb") as stream:
@@ -341,6 +400,9 @@ def run(
             r["phases"][0]["composition"]["water"] * 1e6 for r in results
         ],
     }
+    if request_digest:
+        receipt["request_sha256"] = request_digest
+        receipt["request_checked"] = True
     return receipt, results
 
 
@@ -355,6 +417,13 @@ if __name__ == "__main__":
     parser.add_argument(
         "--trial", help="independently supplied trial ID for this transfer"
     )
+    mode.add_argument(
+        "--prepare", type=Path, help="write unexecuted public inputs only"
+    )
+    parser.add_argument(
+        "--request", type=Path, help="original unexecuted case 01 request"
+    )
+    parser.add_argument("--request-sha256", help="digest issued at preparation")
     mode.add_argument("--capture", type=Path, help="new public JSON result file")
     mode.add_argument("--verify", type=Path, help="rerun and compare a retrieved file")
     parser.add_argument(
@@ -371,8 +440,13 @@ if __name__ == "__main__":
         help="expect a tagged direct capture and verify it with local Java MCP",
     )
     args = parser.parse_args()
-    if args.new_trial and (args.allow_offline_jpype or args.from_jpype):
-        parser.error("Generate the trial ID separately")
+    if (args.new_trial or args.prepare) and (
+        args.allow_offline_jpype
+        or args.from_jpype
+        or args.request is not None
+        or args.request_sha256 is not None
+    ):
+        parser.error("Request and execution options require --capture or --verify")
     if args.sha256 is not None and not args.verify:
         parser.error("--sha256 requires --verify")
     if args.new_trial:
@@ -381,6 +455,9 @@ if __name__ == "__main__":
         print(secrets.token_hex(16))
         sys.exit(0)
     try:
+        if args.prepare:
+            print(json.dumps(prepare(args.prepare, args.trial)))
+            sys.exit(0)
         receipt, _ = run(
             args.capture,
             args.verify,
@@ -388,6 +465,8 @@ if __name__ == "__main__":
             args.trial,
             allow_offline_jpype=args.allow_offline_jpype,
             from_jpype=args.from_jpype,
+            request_path=args.request,
+            request_sha256=args.request_sha256,
         )
         print(json.dumps(receipt))
     except (

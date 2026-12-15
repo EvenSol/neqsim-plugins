@@ -53,6 +53,20 @@ warnings, phase fractions, compositions and component residuals. Treat
 a failed verification as a discrepancy. Never substitute this exercise
 for different inputs. The workflow links describe discovery only.
 
+If Python is permitted but there is no permitted solver, offer a separate
+**unexecuted** case 01 request. Use a new evaluator ID and
+`python scripts/replay_water.py --prepare request.json --trial ID`.
+Return the file and its separate `request_sha256`. Report no calculation,
+phase results or convergence. Never forward the file or convert a failed
+call into a prepared success. If even Python is unavailable, give the
+command as unexecuted instructions. Do not invent an attachment or digest.
+
+Only on a separate, authorized local Java installation, add
+`--request request.json --request-sha256 REQUEST_DIGEST` to the tagged
+capture and verification commands above. Keep both original receipts.
+Require `request_checked` in addition to the two transfer checks on
+verification. A prepared request specifies Java MCP and excludes JPype.
+
 For a tagged trial where local Python/JPype is permitted, the sender
 may add `--allow-offline-jpype` to the capture command. This applies
 only when already offline (`NEQSIM_OFFLINE=1`) with no cached runner.

@@ -1,4 +1,4 @@
-"""Capture without a cached runner, then require real MCP on both receivers."""
+"""Qualify unexecuted requests and offline captures on both MCP receivers."""
 
 import hashlib
 import json
@@ -54,6 +54,130 @@ class OfflineReplay(unittest.TestCase):
         self.assertNotEqual(proc.returncode, 0)
         self.assertFalse(proc.stdout)
         self.assertIn(message, proc.stderr)
+
+    def test_prepare_only(self):
+        import replay_water as replay
+
+        request = self.root / "unexecuted.json"
+        with patch.object(replay, "resolve_jar") as resolve, patch.object(
+            replay, "direct_results"
+        ) as direct:
+            receipt = replay.prepare(request, self.trial)
+            resolve.assert_not_called()
+            direct.assert_not_called()
+        self.assertEqual(receipt["status"], "unexecuted")
+        self.assertEqual(
+            set(receipt), {"operation", "status", "trial", "request_sha256"}
+        )
+        plan = json.loads(request.read_bytes())
+        self.assertEqual(set(plan), {"schema", "trial", "status", "planned_case"})
+        self.assertEqual(plan["planned_case"], replay.contract())
+        self.assertEqual(plan["status"], "unexecuted")
+        cli = [sys.executable, "-I", "-S", self.script]
+        self.reject([*cli, "--prepare", request], "requires --trial")
+        self.reject([*cli, "--prepare", request, "--trial", self.trial], "File exists")
+        for receiver in (
+            [*cli, "--verify"],
+            [sys.executable, "-I", "-S", self.root / "tests/full_pack_replay.py"],
+        ):
+            self.reject(
+                [
+                    *receiver,
+                    request,
+                    "--trial",
+                    self.trial,
+                    "--sha256",
+                    receipt["request_sha256"],
+                ],
+                "Incompatible public case",
+            )
+        self.reject(
+            [*cli, "--prepare", request, "--allow-offline-jpype"], "require --capture"
+        )
+
+    def test_prepared_transfer(self):
+        cli = [sys.executable, "-I", "-S", self.script]
+        request = self.root / "request.json"
+        output = self.root / "completed.json"
+        trial = ["--trial", self.trial]
+        prepared = json.loads(
+            subprocess.check_output(
+                [*cli, "--prepare", request, *trial],
+                env={**self.offline, "PATH": "", "NEQSIM_MCP_JAR": "missing.jar"},
+            )
+        )
+        digest = prepared["request_sha256"]
+        raw = request.read_bytes()
+        self.assertEqual(hashlib.sha256(raw).hexdigest(), digest)
+        proof = ["--request", request, "--request-sha256", digest]
+        capture = [*cli, "--capture", output, *trial]
+        self.reject([*capture, *proof[:2]], "Supply both")
+        self.reject([*capture, *proof[2:]], "Supply both")
+        self.reject([*capture, *proof[:-1], "0" * 64], "Request SHA-256 mismatch")
+        self.reject([*capture, *proof, "--allow-offline-jpype"], "require local MCP")
+        self.reject([*capture, *proof], "Offline mode requires")
+        self.reject(
+            [
+                *capture[:-1],
+                ("a" if self.trial[0] != "a" else "b") + self.trial[1:],
+                *proof,
+            ],
+            "differs from the local case",
+        )
+        for modified in (
+            raw.replace(b'"CPA"', b'"PR"'),
+            raw.replace(b'"unexecuted"', b'"success"'),
+            raw.replace(b"40.0", b"55.0"),
+            raw.replace(b'"runFlash"', b'"runProcess"'),
+            raw.replace(b'"pvt-agent"', b'"other-agent"'),
+            raw.rstrip() + b" extra bytes",
+        ):
+            self.assertNotEqual(modified, raw)
+            request.write_bytes(modified)
+            self.reject(
+                [*capture, *proof[:-1], hashlib.sha256(modified).hexdigest()],
+                "differs from the local case",
+            )
+        self.assertFalse(output.exists())
+        request.write_bytes(raw)
+        issued = json.loads(subprocess.check_output([*capture, *proof]))
+        self.assertTrue(issued["request_checked"])
+        self.assertEqual(issued["request_sha256"], digest)
+        self.assertFalse(issued["transfer_checked"])
+        self.assertEqual(issued["route"], "local-stdio")
+        record = json.loads(output.read_bytes())
+        self.assertEqual(record["case"], json.loads(raw)["planned_case"])
+        self.assertEqual(record["request_sha256"], digest)
+        bad = self.root / "unlinked.json"
+        del record["request_sha256"]
+        bad.write_text(json.dumps(record))
+        for receiver in (
+            [*cli, "--verify"],
+            [sys.executable, "-I", "-S", self.root / "tests/full_pack_replay.py"],
+        ):
+            verify = [*receiver, output, *trial, "--sha256", issued["artifact_sha256"]]
+            self.reject(verify, "Prepared result requires")
+            self.reject(
+                [
+                    *receiver,
+                    bad,
+                    *trial,
+                    "--sha256",
+                    hashlib.sha256(bad.read_bytes()).hexdigest(),
+                    *proof,
+                ],
+                "does not match the prepared request",
+            )
+            checked = json.loads(subprocess.check_output([*verify, *proof]))
+            self.assertTrue(
+                checked["request_checked"]
+                and checked["trial_checked"]
+                and checked["transfer_checked"]
+            )
+            self.assertEqual(checked["request_sha256"], digest)
+            self.assertEqual(
+                checked["wet_gas_water_ppm_mol"], issued["wet_gas_water_ppm_mol"]
+            )
 
     def test_capture_boundaries(self):
         path = self.root / "blocked.json"

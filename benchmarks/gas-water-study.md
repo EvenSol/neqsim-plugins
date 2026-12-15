@@ -79,6 +79,47 @@ Require exit code zero and a JSON receipt with `route` equal to
 A failed check provides no success receipt. An ordinary replay without
 a trial ID cannot establish which transfer supplied a file.
 
+### Prepare case 01 without a solver
+
+Can a student prepare the three-temperature study without Java and hand
+it to a lab computer? Use trusted copies of the same session release.
+From the extracted session skill, the evaluator runs
+`python -I -S scripts/replay_water.py --new-trial` and supplies the resulting
+ID. The student needs only Python 3.12 and the packaged skill.
+
+```sh
+python -I -S scripts/replay_water.py --prepare request.json --trial ID
+```
+
+The receipt must say `unexecuted`. The planned route and workflow describe
+what to run. No tool has run and there are no results. Keep the printed
+`request_sha256` as REQUEST_DIGEST separately. Transfer the unchanged file
+only with approval. A failed calculation remains a failure.
+
+On the authorized lab computer, from its own session skill, run
+
+```sh
+python -I -S scripts/replay_water.py --capture result.json --trial ID --request request.json --request-sha256 REQUEST_DIGEST
+```
+
+The local client reconstructs the plan from its own pins and compares the
+exact bytes and original digest before starting Java MCP. It runs only its
+own fixed inputs. Reformatting the JSON also invalidates the transfer.
+Retain the printed `artifact_sha256` separately as RESULT_DIGEST.
+
+In fresh installations, use the original ID and both independent digests.
+Use the first command from the session skill and the second from the study
+kit. Replace the filenames with paths to the two retrieved files.
+
+```sh
+python -I -S scripts/replay_water.py --verify result.json --trial ID --sha256 RESULT_DIGEST --request request.json --request-sha256 REQUEST_DIGEST
+python -I -S tests/full_pack_replay.py result.json --trial ID --sha256 RESULT_DIGEST --request request.json --request-sha256 REQUEST_DIGEST
+```
+
+Require `request_checked`, `trial_checked` and `transfer_checked` to be true.
+These checks establish request identity and numerical replay. They cannot
+authenticate the author or prove a particular client selected the workflow.
+
 ### When the sender has only the Python wheel
 
 This option covers the three case 01 temperatures only. It does not run
