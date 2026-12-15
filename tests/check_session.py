@@ -49,12 +49,39 @@ def check_flash_batch(scripts, example):
     assert pr["qualityGate"]["engineeringReviewRequired"] is True
     assert pr["provenance"]["applicabilityWarnings"]
 
-    cases[1]["components"] = '{"methane":0.9,"water":0.1,"water":0.3}'
-    failed = subprocess.run(
-        command, input=json.dumps(cases), capture_output=True, text=True
-    )
-    assert failed.returncode and not failed.stdout, "A partial result escaped"
-    assert "Invalid case 2: Duplicate JSON field" in failed.stderr, failed.stderr
+    for change, message in (
+        (
+            {"components": '{"methane":0.9,"water":0.1,"water":0.3}'},
+            "Duplicate JSON field",
+        ),
+        ({"components": {"methane": 0.9, "water": 0.01}}, "Mole fractions must sum"),
+        ({"mixingRule": 1}, "Fields not advertised by runFlash: mixingRule"),
+    ):
+        invalid = [cases[0], {**cases[1], **change}]
+        failed = subprocess.run(
+            command, input=json.dumps(invalid), capture_output=True, text=True
+        )
+        assert failed.returncode and not failed.stdout, "A partial result escaped"
+        assert "Invalid case 2: " + message in failed.stderr, failed.stderr
+
+    # Exercise the real SDK task groups as well as the standard-library CLI.
+    # An ignored option must produce one actionable error and no result.
+    for cli in (
+        [scripts / "local_first.py"],
+        [scripts / "mcp_session.py", "--call"],
+        ["-I", "-S", scripts / "local_first.py"],
+    ):
+        rejected = subprocess.run(
+            [sys.executable, *cli, "runFlash"],
+            input=json.dumps(dict(case, mixingRule=1)),
+            capture_output=True,
+            text=True,
+        )
+        assert rejected.returncode and not rejected.stdout
+        assert (
+            "not advertised by runFlash: mixingRule" in rejected.stderr
+        ), rejected.stderr
+        assert "Traceback" not in rejected.stderr, rejected.stderr
 
 
 def check_catalog(scripts):

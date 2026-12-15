@@ -170,6 +170,11 @@ async def main():
         if args.describe:
             print(json.dumps(tools[name].inputSchema, indent=2))
             return 0
+        try:
+            check_flash_fields(name, arguments, tools[name])
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
         response = await session.call_tool(name, arguments)
         print(response.model_dump_json(by_alias=True, exclude_none=True))
         return int(response_failed(response))
@@ -211,6 +216,53 @@ def validate_arguments(name, arguments):
             feed = load_record(feed)
         if not isinstance(feed, dict):
             raise ValueError("Expected a JSON object for runFlash components")
+        # NeqSimTools.runFlash advertises mole fractions. FlashRunner adds
+        # component amounts, so a partial feed can otherwise be silently
+        # rescaled. Match the total tolerance of the pinned community
+        # neqsim-fluid-quality-check (FluidQualityChecker.__init__). Leave
+        # species resolution and the engineering assessment to their owners.
+        if not feed or any(not isinstance(k, str) or not k.strip() for k in feed):
+            raise ValueError("Expected named runFlash components")
+        if any(type(x) not in (int, float) or not 0 <= x <= 1 for x in feed.values()):
+            raise ValueError("Expected numeric mole fractions from 0 to 1")
+        if abs(math.fsum(feed.values()) - 1.0) > 1e-6:
+            raise ValueError(
+                "Mole fractions must sum to 1 within 1e-6. Check the feed basis."
+            )
+
+
+def check_flash_fields(name, arguments, tool):
+    """Check the discovered runFlash signature before sending any tool calls.
+
+    The 3.31.0 MCP binding can ignore extra fields such as mixingRule.
+    Use the actual discovery result so a newer runner can advertise more
+    options. Do not strip a field or silently substitute the server default.
+    """
+    if name != "runFlash":
+        return
+    schema = tool.get("inputSchema") if isinstance(tool, dict) else tool.inputSchema
+    properties = schema.get("properties") if isinstance(schema, dict) else None
+    if not isinstance(properties, dict) or not properties:
+        raise ValueError("Cannot check runFlash fields without an input schema")
+    unknown = arguments.keys() - properties.keys()
+    if unknown:
+        raise ValueError(
+            "Fields not advertised by runFlash: " + ", ".join(sorted(unknown))
+        )
+    missing = set(schema.get("required", ())) - arguments.keys()
+    if missing:
+        raise ValueError(
+            "Missing required runFlash fields: " + ", ".join(sorted(missing))
+        )
+    for key, value in arguments.items():
+        kind = properties[key].get("type")
+        if kind == "number" and (
+            type(value) not in (int, float)
+            or (isinstance(value, float) and not math.isfinite(value))
+        ):
+            raise ValueError(f"Expected a finite number for runFlash field {key}")
+        if kind == "string" and (not isinstance(value, str) or not value.strip()):
+            raise ValueError(f"Expected text for runFlash field {key}")
 
 
 def read_arguments(name, *, batch=False):

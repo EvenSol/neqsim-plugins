@@ -49,7 +49,9 @@ another case. Use `--require-mcp` when testing the MCP route alone.
 The direct check compares the loaded model and flash classes with the
 Java library in the 3.31.0 wheel. Its checksum differs from the server
 runner's checksum. If a notebook already loaded another JAR, use a fresh
-process with the pinned wheel. A failed invocation is never retried.
+process with the pinned wheel. Once the server has initialized, a failed
+discovery, denied tool, failed invocation or cleanup error stops the run.
+None of these authorizes a direct retry.
 
 ### Check the request before a sweep
 
@@ -71,6 +73,33 @@ JSON numbers before execution. For `runFlash` this includes a composition
 encoded as a JSON string. A malformed request anywhere in the batch
 stops the entire batch before the first call. Solver errors during a
 valid sweep are reported per case. Check each response before using it.
+
+### Can I specify a different mixing rule for the wet-gas flash?
+
+First run `python scripts/mcp_stdio.py --describe runFlash`. The 3.31.0
+tool has seven inputs and no `mixingRule` argument. For example, the
+following request must stop before the flash, even though the underlying
+binding can accept it and use the CPA default.
+
+```sh
+python -c 'import json; print(json.dumps(dict(json.load(open("references/methane-water.json")), mixingRule=1)))' | python scripts/local_first.py runFlash
+```
+
+Expect a nonzero exit and `Fields not advertised by runFlash: mixingRule`.
+Use a permitted direct API that implements the requested option and check
+the model and mixing rule used. Do not delete the option to get a result.
+
+Supply mole fractions as numbers from 0 to 1, including explicit zeros.
+The client checks the total against 1 with an absolute tolerance of 1e-6,
+matching the [community feed check](https://github.com/equinor/neqsim-community-skills/blob/aecd55b6735a9339c48219e8b81ebf5548623842/skills/pvt/neqsim-fluid-quality-check/src/fluid_quality_check/checker.py).
+For example, 0.90 methane and 0.01 water leave 0.09 unspecified. Confirm
+the missing fraction before running. For a confirmed binary 90/10 mol%
+feed send 0.90 and 0.10. The client never rescales the inputs.
+
+These checks apply to the plugin router and the SDK and bundled CLI
+commands. The raw Java server and custom SDK calls retain their own
+behavior. Field names and required inputs come from the connected local
+runner. A batch checks all cases before sending the first calculation.
 
 ## Process models
 

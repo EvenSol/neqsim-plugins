@@ -16,9 +16,17 @@ python scripts/mcp_stdio.py --batch runFlash < cases.json
 
 For a sweep or several cases of one tool, put the argument objects in one JSON array and use `--batch`. It starts Java once, sends each case once and prints one response per line in input order. The scripts locate their own directory, so they also run where the host sets `PYTHONSAFEPATH=1`. The SDK route is used only with the tested `mcp` 1.x. With no SDK or another major version preinstalled, the router uses the bundled client. `--doctor` reports `python_mcp_sdk_supported`.
 
+For `runFlash`, send numeric mole fractions in [0, 1] totaling 1 within
+1e-6. Preserve zero and trace components. Resolve incomplete feeds before
+execution. Check every requested option against the discovered fields.
+NeqSim 3.31.0 does not expose `mixingRule` through this tool. Never discard
+an unsupported option to obtain a successful response. Use a permitted
+direct API with the requested settings or report the limitation.
+
 The local router returns the execution route and preserves the MCP envelope.
 It can fall back automatically only for the exact public CPA exercise at 20–30 °C
-before invocation. Set NEQSIM_REQUIRE_MCP=1 to prevent this. Set NEQSIM_OFFLINE=1
+when startup is unavailable. After initialization, stop on discovery,
+policy, invocation or cleanup failures. Set NEQSIM_REQUIRE_MCP=1 to prevent this. Set NEQSIM_OFFLINE=1
 to prohibit runner downloads. Use the plain mcp_stdio.py --call command for
 the unwrapped MCP envelope. Use absolute script paths in a read-only installation.
 

@@ -25,6 +25,89 @@ from mcp_session import available_tools
 
 class StatusTest(unittest.TestCase):
 
+    def test_feed_basis_checked_before_discovery_or_fallback(self):
+        from mcp_session import validate_arguments
+
+        for feed in (
+            {},
+            {"": 1},
+            {"methane": True},
+            {"methane": "1"},
+            {"methane": 0.9, "water": 0.01},
+            {"methane": 90, "water": 10},
+            {"methane": 1.1, "water": -0.1},
+            {"methane": 0.999998},
+            {"methane": float("nan")},
+        ):
+            for wire in (feed, json.dumps(feed)):
+                with (
+                    self.subTest(feed=wire),
+                    patch("mcp_session.sdk_supported") as sdk,
+                    patch.object(local_first, "direct_lab") as direct,
+                    self.assertRaises(ValueError),
+                ):
+                    asyncio.run(local_first.execute("runFlash", {"components": wire}))
+                sdk.assert_not_called()
+                direct.assert_not_called()
+        for feed in (
+            {"methane": 1, "water": 0},
+            {"methane": 0.9999995},
+            {"methane": 1 - 1e-12, "water": 1e-12},
+        ):
+            original = feed.copy()
+            validate_arguments("runFlash", {"components": feed})
+            self.assertEqual(feed, original)
+
+    def test_flash_fields_follow_live_schema(self):
+        from mcp_session import check_flash_fields
+
+        schema = {
+            "properties": {"pressure": {"type": "number"}, "eos": {"type": "string"}},
+            "required": ["pressure"],
+        }
+        for tool in ({"inputSchema": schema}, SimpleNamespace(inputSchema=schema)):
+            for case in (
+                {},
+                {"pressure": False},
+                {"pressure": float("inf")},
+                {"pressure": "40"},
+                {"pressure": 40, "eos": " "},
+                {"pressure": 40, "mixingRule": 1},
+            ):
+                with self.subTest(case=case), self.assertRaises(ValueError):
+                    check_flash_fields("runFlash", case, tool)
+        with self.assertRaisesRegex(ValueError, "input schema"):
+            check_flash_fields("runFlash", {}, {})
+        schema["properties"]["mixingRule"] = {"type": "number"}
+        check_flash_fields(
+            "runFlash", {"pressure": 40, "mixingRule": 1}, {"inputSchema": schema}
+        )
+        check_flash_fields("other", {"pressure": "custom"}, {})
+
+    def test_ignored_option_never_dispatches_or_takes_fallback(self):
+        case = {"pressure": 40, "mixingRule": 1}
+        schema = {"properties": {"pressure": {"type": "number"}}}
+        with (
+            patch("mcp_session.sdk_supported", return_value=True) as sdk,
+            patch("mcp_session.open_session") as start,
+            patch(
+                "mcp_session.available_tools",
+                return_value={"runFlash": SimpleNamespace(inputSchema=schema)},
+            ),
+            patch.object(local_first, "direct_lab") as direct,
+            patch("mcp_stdio.shutil.which", return_value="java"),
+            patch("mcp_stdio.start") as bundled,
+        ):
+            stub = bundled.return_value.__enter__.return_value
+            stub.tools.return_value = {"runFlash": {"inputSchema": schema}}
+            for enabled in (True, False):
+                sdk.return_value = enabled
+                with self.assertRaisesRegex(ValueError, "mixingRule"):
+                    asyncio.run(local_first.execute("runFlash", case))
+            start.return_value.__aenter__.return_value.call_tool.assert_not_called()
+            stub.request.assert_not_called()
+            direct.assert_not_called()
+
     def test_public_fallback_matches_physics_not_json_format(self):
         import flash
 
@@ -97,13 +180,40 @@ class StatusTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "restricted"):
                 asyncio.run(local_first.execute("runFlash", {}))
             session.request.assert_not_called()
-            session.tools.return_value = {"runFlash": {}}
+            session.tools.return_value = {
+                "runFlash": {
+                    "inputSchema": {"properties": {"pressure": {"type": "number"}}}
+                }
+            }
             session.request.return_value = {"isError": True}
             self.assertTrue(asyncio.run(local_first.execute("runFlash", {}))["failed"])
             start.return_value.__exit__.side_effect = TimeoutError("cleanup")
             with self.assertRaisesRegex(TimeoutError, "cleanup"):
                 asyncio.run(local_first.execute("runFlash", {}))
             self.assertEqual(session.request.call_count, 2)
+            fallback.assert_not_called()
+
+    def test_teardown_cannot_turn_a_restriction_into_fallback(self):
+        fixture = (
+            Path(local_first.__file__).resolve().parents[1]
+            / "references/methane-water.json"
+        )
+        case = json.loads(fixture.read_bytes())
+        with (
+            patch("mcp_session.sdk_supported") as sdk,
+            patch("mcp_session.open_session") as start,
+            patch("mcp_session.available_tools", return_value={}),
+            patch("mcp_stdio.shutil.which", return_value="java"),
+            patch("mcp_stdio.start") as bundled,
+            patch.object(local_first, "direct_lab") as fallback,
+        ):
+            bundled.return_value.__enter__.return_value.tools.return_value = {}
+            bundled.return_value.__exit__.side_effect = TimeoutError("cleanup")
+            start.return_value.__aexit__.side_effect = TimeoutError("cleanup")
+            for enabled in (True, False):
+                sdk.return_value = enabled
+                with self.assertRaisesRegex(TimeoutError, "cleanup"):
+                    asyncio.run(local_first.execute("runFlash", case))
             fallback.assert_not_called()
 
     def test_untested_sdk_major_uses_bundled_client(self):
@@ -169,6 +279,8 @@ class StatusTest(unittest.TestCase):
                     "Nonfinite JSON constant",
                 ),
                 ('{"components":"[]"}', "Expected a JSON object"),
+                ('{"components":{"methane":0.9,"water":0.01}}', "sum to 1"),
+                (json.dumps({"components": '{"methane":90,"water":10}'}), "numeric mole fractions"),
             ):
                 with self.subTest(script=script, option=option, raw=raw):
                     data = f"[{fixture},{raw}]" if option == ["--batch"] else raw
@@ -239,7 +351,11 @@ class StatusTest(unittest.TestCase):
             patch("sys.stdout", new_callable=io.StringIO) as out,
         ):
             session = start.return_value.__enter__.return_value
-            session.tools.return_value = {"runFlash": {}}
+            session.tools.return_value = {
+                "runFlash": {
+                    "inputSchema": {"properties": {"pressure": {"type": "number"}}}
+                }
+            }
             session.request.side_effect = [
                 {"isError": False, "content": []},
                 {"structuredContent": {"converged": False}},

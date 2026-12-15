@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mcp_session import (
     RELEASE,
     JAR_NAME,
+    check_flash_fields,
     java_environment,
     load_record,
     payloads_failed,
@@ -232,14 +233,20 @@ def start(java, *, jar=None):
     return StdioSession(command, env)
 
 
-def call(name, arguments, *, before_invoke=None):
+def call(name, arguments, *, on_started=None, before_invoke=None):
     validate_arguments(name, arguments)
     java = shutil.which("java")
     if not java:
         raise FileNotFoundError("Java 21+ not found on PATH")
     with start(java) as session:
-        if name not in session.tools():
+        # A teardown error can mask a discovery denial. End the startup
+        # fallback window before inspecting the server's access decision.
+        if on_started is not None:
+            on_started()
+        tools = session.tools()
+        if name not in tools:
             raise RuntimeError("Tool unavailable or restricted")
+        check_flash_fields(name, arguments, tools[name])
         if before_invoke is not None:
             before_invoke()
         return invoke(session, name, arguments)
@@ -300,6 +307,14 @@ def main():
         if args.describe:
             print(json.dumps(tools[name]["inputSchema"], indent=2))
             return 0
+        # Validate the complete sweep against this server before case one.
+        for index, case in enumerate(arguments if args.batch else [arguments], 1):
+            try:
+                check_flash_fields(name, case, tools[name])
+            except ValueError as exc:
+                if args.batch:
+                    raise ValueError(f"Invalid case {index}: {exc}") from exc
+                raise
         if args.batch:
             failed = False
             # Each case is sent once. A transport error stops the batch unreplayed.

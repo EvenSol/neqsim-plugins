@@ -10,7 +10,7 @@ import sys
 # Hosts that set PYTHONSAFEPATH=1 (or run python -P) omit the script directory.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from mcp_session import read_arguments, validate_arguments
+from mcp_session import check_flash_fields, read_arguments, validate_arguments
 
 
 def lab_allowed():
@@ -34,7 +34,7 @@ def direct_lab(arguments, reason):
 
 async def execute(name, arguments, *, allow_lab=True):
     validate_arguments(name, arguments)
-    invoked = False
+    startup = True
     try:
         from mcp_session import (
             available_tools,
@@ -47,14 +47,13 @@ async def execute(name, arguments, *, allow_lab=True):
         if not sdk_supported():
             from mcp_stdio import call, engineering_failed
 
-            def mark_invoked():
-                nonlocal invoked
-                invoked = True
+            def mark_started():
+                nonlocal startup
+                startup = False
 
-            # Discovery may fail before Java receives a calculation. Once a call
-            # starts, even a timeout or a cleanup error must never replay it.
+            # Discovery and cleanup failures cannot authorize a second route.
             response = await asyncio.to_thread(
-                call, name, arguments, before_invoke=mark_invoked
+                call, name, arguments, on_started=mark_started
             )
             return {
                 "route": "local-stdio",
@@ -63,24 +62,33 @@ async def execute(name, arguments, *, allow_lab=True):
             }
 
         async with open_session() as session:
+            startup = False
             tools = await available_tools(session)
-            if name in tools:
-                invoked = True
-                response = await session.call_tool(name, arguments)
-                return {
-                    "route": "local-stdio",
-                    "failed": response_failed(response),
-                    "response": response.model_dump(
-                        mode="json", by_alias=True, exclude_none=True
-                    ),
-                }
-            raise RuntimeError(
-                "Tool unavailable or restricted. Check the session policy."
-            )
+            # Raise validation errors outside the SDK task groups so a
+            # single actionable error reaches the caller.
+            if name not in tools:
+                rejection = RuntimeError(
+                    "Tool unavailable or restricted. Check the session policy."
+                )
+            else:
+                try:
+                    check_flash_fields(name, arguments, tools[name])
+                except ValueError as exc:
+                    rejection = exc
+                else:
+                    response = await session.call_tool(name, arguments)
+                    return {
+                        "route": "local-stdio",
+                        "failed": response_failed(response),
+                        "response": response.model_dump(
+                            mode="json", by_alias=True, exclude_none=True
+                        ),
+                    }
+        raise rejection
     except (ImportError, FileNotFoundError, TimeoutError, ConnectionError) as exc:
-        if invoked:
+        if not startup:
             raise
-        reason = "local startup or discovery failed (" + type(exc).__name__ + ")"
+        reason = "local startup failed (" + type(exc).__name__ + ")"
     if name == "runFlash" and allow_lab and lab_allowed():
         return direct_lab(arguments, reason)
     raise RuntimeError(
@@ -96,8 +104,10 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         arguments = read_arguments(args.tool)
+        result = asyncio.run(
+            execute(args.tool, arguments, allow_lab=not args.require_mcp)
+        )
     except ValueError as exc:
         parser.error(str(exc))
-    result = asyncio.run(execute(args.tool, arguments, allow_lab=not args.require_mcp))
     print(json.dumps(result, allow_nan=False))
     sys.exit(int(result.get("failed", False)))
