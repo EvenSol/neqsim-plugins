@@ -38,6 +38,49 @@ class HydrateStudy(unittest.TestCase):
             profilePoints=HYDRATE_POINTS,
         )
 
+    def test_measured_basis_and_pressure_interval(self):
+        from hydrate_data import feed, score, stations
+
+        observations = [(5 + i * 0.5, 275 + i) for i in range(5)]
+        gas = feed(20, 9)
+        mass = gas["MEG"] * 62.068
+        self.assertAlmostEqual(mass / (mass + gas["water"] * 18.01528), 0.20)
+        self.assertEqual(gas["MEG"], feed(20, 1)["MEG"])
+        points = stations(observations)
+        self.assertEqual([p["pressure_bara"] for p in points[:3]], [49.8, 50, 50.2])
+        rows = [
+            dict(
+                distance_km=p["km"],
+                pressure_bara=p["pressure_bara"],
+                actualTemperature_C=10,
+                hydrateTemperature_C=observations[i // 3][1]
+                - 273.15
+                + 0.15
+                + (i % 3 - 1) * 0.06,
+            )
+            for i, p in enumerate(points)
+        ]
+        result = score(20, observations, rows)
+        self.assertEqual(result["overlap_count"], 5)
+        self.assertAlmostEqual(result["mean_absolute_error_K"], 0.15)
+        for bad in (
+            rows[:-1],
+            rows[::-1],
+            [dict(rows[0], hydrateTemperature_C=float("nan")), *rows[1:]],
+        ):
+            with self.assertRaises(ValueError):
+                score(20, observations, bad)
+
+    def test_incomplete_or_wrong_units_stop_before_startup(self):
+        from hydrate_data import load_measurements
+
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "data.csv"
+            for header in ("pressure_bara", "pressure_MPa"):
+                path.write_text(f"MEG_mass_pct,{header},temperature_K\n10,5,278\n")
+                with self.assertRaises(ValueError):
+                    load_measurements(path)
+
     def test_specialist(self):
         from orchestrate import plan
 

@@ -309,7 +309,38 @@ names to SRK. The client must reject both a nonempty config and an unknown
 model before execution. The 1e-7 K comparison tolerance covers roundoff
 in the same CPA build. It does not represent experimental uncertainty.
 These tests do not validate inhibitor dosage, hydrate kinetics or the
-stable solid phase at subzero temperatures. Independent data remain open.
+stable solid phase at subzero temperatures. The experimental screen below uses different, nominal aqueous compositions.
+
+#### Experimental comparison
+
+For a separate local comparison, transcribe the DW, MEG10 and MEG20
+columns of [Semenov et al.,
+Data in Brief (2023), Table 1](https://doi.org/10.1016/j.dib.2023.108892).
+Save `observations.csv` with header `MEG_mass_pct,pressure_MPa,temperature_K`.
+Use 0, 10 or 20 in the first column. Enter the five pressure and temperature
+pairs per series in published order, with pressure **before** temperature.
+The [reader](hydrate_data.py) checks a digest of the numeric transcription
+before starting Java. The article table is not bundled. Keep the input and
+generated study in approved storage.
+
+```sh
+python benchmarks/flow.py measured.json --hydrate-data observations.csv
+```
+
+The `hydrate_measurements` record uses all 15 observations
+(4.77–8.84 MPa). These series stay above 273.15 K. The aqueous MEG levels
+are nominal mass percentages before adding gas. For each mole of water
+use `(w / (1-w)) × 18.01528 / 62.068` moles of MEG, where w is the aqueous
+mass fraction. Use 9 mol methane and repeat with 1 mol as a loading
+sensitivity. Neither loading reconstructs the experimental cell inventory.
+
+For each observation solve at measured pressure and at ±0.02 MPa. Check
+whether the predicted temperature range overlaps the measured temperature
+±0.1 K. Both instrument uncertainties have coverage factor 2. This is an
+interval check, not a combined confidence interval. Report all signed
+errors (calculated minus measured) even when there is no overlap. CI tests the comparison with synthetic data. Passing CI does not imply agreement.
+Exact solution composition, gas loading, other sources of uncertainty
+and independence from model fitting still need review.
 
 ## 10 — Transient check
 

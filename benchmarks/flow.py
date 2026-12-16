@@ -1,5 +1,6 @@
 """Exercise public NeqSim MCP calculations from the packed session."""
 
+import argparse
 import asyncio
 import json
 import math
@@ -161,7 +162,7 @@ def compare_hydrates(profiles, reference):
     }
 
 
-async def study(scripts):
+async def study(scripts, series=None):
     sys.path.insert(0, str(scripts))
     from mcp_session import (
         open_session,
@@ -178,6 +179,7 @@ async def study(scripts):
     from mcp_stdio import client_version
     from replay_water import runner_peak_rss_bytes
     from orchestrate import plan
+    from hydrate_data import compare_measurements
 
     jar = resolve_jar()
     if not verified(jar):
@@ -315,6 +317,15 @@ async def study(scripts):
                 await call("runFlowAssurance", flowAssuranceJson=json.dumps(spec))
             )
         results["hydrate_calls_s"] = perf_counter() - before
+        if series is not None:
+            before = perf_counter()
+            measured = await compare_measurements(call, series)
+            results["hydrate_measurements"] = measured
+            results["hydrate_measurements_s"] = perf_counter() - before
+            print(
+                "Hydrate data (screening only), mean absolute error in K",
+                [row["mean_absolute_error_K"] for row in measured["primary"]],
+            )
     # Read the high-water mark after the shared MCP process exits and
     # before launching the direct Java reference in its own JVM.
     results["flow_runner_peak_rss_bytes"] = runner_peak_rss_bytes()
@@ -328,10 +339,19 @@ async def study(scripts):
 
 
 if __name__ == "__main__":
+    from hydrate_data import load_measurements
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path, nargs="?")
+    parser.add_argument(
+        "--hydrate-data", type=Path, help="Local Table 1 CSV (see benchmarks/README.md)"
+    )
+    args = parser.parse_args()
+    series = load_measurements(args.hydrate_data) if args.hydrate_data else None
     with TemporaryDirectory() as tmp:
         with ZipFile(ROOT / "dist/neqsim.zip") as archive:
             archive.extractall(tmp)
-        result = asyncio.run(study(Path(tmp) / "skills/neqsim/scripts"))
-        if len(sys.argv) > 1:
-            with Path(sys.argv[1]).open("x", encoding="utf-8") as f:
+        result = asyncio.run(study(Path(tmp) / "skills/neqsim/scripts", series))
+        if args.output:
+            with args.output.open("x", encoding="utf-8") as f:
                 json.dump(result, f, indent=2, allow_nan=False)
