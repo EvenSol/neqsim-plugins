@@ -110,8 +110,9 @@ def reference_route(engine):
 
 
 def jpype_phases(row):
-    from neqsim import jneqsim
+    from flash import verified_engine
 
+    jneqsim = verified_engine()
     fluid = jneqsim.thermo.system.SystemSrkCPAstatoil(
         row["temperature_K"], row["pressure_bara"]
     )

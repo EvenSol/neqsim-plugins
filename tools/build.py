@@ -168,6 +168,21 @@ def isolate_sources(repos, workspace, revisions):
     return isolated
 
 
+def write_session_identity(session, manifest):
+    """Keep the ZIP release and its pins together in skill-only installations."""
+    refs = session / "skills/neqsim/references"
+    identity = {
+        "name": manifest["name"],
+        "version": manifest["version"],
+        "source_revisions": json.loads(
+            (refs / "sources.json").read_text(encoding="utf-8")
+        ),
+    }
+    (refs / "session.json").write_text(
+        json.dumps(identity, indent=2) + "\n", encoding="utf-8"
+    )
+
+
 def build_gas_water_study(stage):
     """Package the two validated public archives and only the study's source files."""
     with ZipFile(stage / "neqsim-gas-water-study.zip", "w") as kit:
@@ -177,8 +192,9 @@ def build_gas_water_study(stage):
             "LICENSE",
             "benchmarks/gas-water-study.md",
             "benchmarks/gas_water.py",
+            "benchmarks/pvt_hold.py",
             "tests/FlashReference.java",
-        "tests/full_pack_replay.py",
+            "tests/full_pack_replay.py",
         ):
             source = ROOT / path
             if source.resolve() != ROOT.resolve() / path:
@@ -271,6 +287,7 @@ def build(args, repos):
         )
         # Older ZIP importers read presentation metadata from the Codex manifest.
         manifest = json.loads((session / "plugin.json").read_text())
+        write_session_identity(session, manifest)
         compatibility = {
             key: manifest[key] for key in ("name", "version", "description", "license")
         }

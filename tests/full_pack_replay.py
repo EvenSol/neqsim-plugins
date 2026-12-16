@@ -73,21 +73,54 @@ def aqueous_screen(session, community, request):
     return score.to_dict()
 
 
-def verify(session_root, attachment, sha256, trial):
+def verify(
+    session_root,
+    attachment,
+    sha256,
+    trial,
+    *,
+    from_jpype=False,
+    request_path=None,
+    request_sha256=None,
+):
     # Run with python -I -S. Ambient installations must not mask missing files.
     sys.path.insert(0, str(session_root / "skills/neqsim/scripts"))
     from mcp_stdio import StdioSession, invoke, java_environment, resolve_jar, verified
-    from replay_water import compare, contract, extract, read_replay
+    from replay_water import (
+        check_request,
+        compare_replay,
+        contract,
+        direct_contract,
+        extract,
+        read_replay,
+    )
 
     case = contract()
-    saved, digest = read_replay(attachment, case, sha256, trial)
+    source = direct_contract(case) if from_jpype else case
+    request_digest = check_request(source, trial, request_path, request_sha256)
+    saved, digest = read_replay(
+        attachment, source, sha256, trial, request_digest=request_digest
+    )
     with TemporaryDirectory() as tmp:
         full = Path(tmp)
         with ZipFile(ROOT / "dist/neqsim-public-packs.zip") as archive:
             archive.extractall(full)
-        assert (
-            json.loads((full / "sources.json").read_text()) == case["source_revisions"]
-        )
+        from mcp_session import load_record
+
+        if (
+            load_record((full / "sources.json").read_text(encoding="utf-8"))
+            != case["source_revisions"]
+        ):
+            raise ValueError("Full pack source pins disagree with session")
+        for name in ("neqsim", "neqsim-community"):
+            manifest = load_record(
+                (full / name / "plugin.json").read_text(encoding="utf-8")
+            )
+            if (
+                manifest["name"] != name
+                or manifest["version"] != case["plugin_version"]
+            ):
+                raise ValueError(f"Incompatible full pack release for {name}")
         community = full / "neqsim-community"
         sys.path.insert(0, str(community / "skills/neqsim-fluid-quality-check/src"))
         from fluid_quality_check import FluidQualityChecker
@@ -100,7 +133,10 @@ def verify(session_root, attachment, sha256, trial):
                 encoding="utf-8"
             )
         checker = FluidQualityChecker(required_components=("methane", "water"))
-        assert checker.check(json.loads(case["requests"][0]["components"])).is_usable
+        feed = case["requests"][0]["components"]
+        assert checker.check(
+            json.loads(feed) if isinstance(feed, str) else feed
+        ).is_usable
         assert not checker.check({"methane": 0.9, "water": -0.1}).is_usable
 
         core = full / "neqsim"
@@ -121,11 +157,12 @@ def verify(session_root, attachment, sha256, trial):
                 extract(invoke(session, "runFlash", request), request)
                 for request in case["requests"]
             ]
-            compare(results, saved)
+            compare_replay(results, saved, from_jpype)
             screen = aqueous_screen(session, community, case["requests"][1])
-        return {
+        receipt = {
             "operation": "verified",
             "route": "full-pack-stdio",
+            "source_route": source["route"],
             "artifact_sha256": digest,
             "transfer_checked": sha256 is not None,
             "trial": trial,
@@ -135,6 +172,10 @@ def verify(session_root, attachment, sha256, trial):
             ],
             "aqueous_screen": screen,
         }
+        if request_digest:
+            receipt["request_sha256"] = request_digest
+            receipt["request_checked"] = True
+        return receipt
 
 
 def main():
@@ -146,8 +187,15 @@ def main():
         help="trusted extracted session plugin (defaults to the bundled session ZIP)",
     )
     parser.add_argument("attachment", type=Path, help="retrieved case 01 JSON")
+    parser.add_argument(
+        "--request", type=Path, help="original unexecuted case 01 request"
+    )
+    parser.add_argument("--request-sha256", help="digest issued at preparation")
     parser.add_argument("--trial", help="ID supplied before capture")
     parser.add_argument("--sha256", help="digest from the sender's receipt")
+    parser.add_argument(
+        "--from-jpype", action="store_true", help="expect a tagged direct capture"
+    )
     args = parser.parse_args()
     if not __debug__:
         parser.error("Qualification requires Python assertions")
@@ -158,7 +206,15 @@ def main():
                 session = Path(tmp)
                 with ZipFile(ROOT / "dist/neqsim.zip") as archive:
                     archive.extractall(session)
-            receipt = verify(session, args.attachment, args.sha256, args.trial)
+            receipt = verify(
+                session,
+                args.attachment,
+                args.sha256,
+                args.trial,
+                from_jpype=args.from_jpype,
+                request_path=args.request,
+                request_sha256=args.request_sha256,
+            )
         print(json.dumps(receipt, allow_nan=False))
     except (
         ValueError,

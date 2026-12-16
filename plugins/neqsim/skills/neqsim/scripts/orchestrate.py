@@ -17,6 +17,14 @@ from workflow_registry import AGENTS, CORE, Registry
 REFS = Path(__file__).resolve().parents[1] / "references"
 ROLES = {
     "pvt-agent": (r"\b(pvt|flash|fluid|composition|phase)\b", (), "checked fluid"),
+    "fluid-characterization-agent": (
+        r"\b(?:plus[- ]fraction|heavy[- ]end|whitson (?:gamma|split)|"
+        r"(?:pvt|fluid) (?:lab |laboratory )?reports?|contaminated (?:pvt |fluid )?samples?|"
+        r"(?:fluid|oil|pvt|pedersen|whitson) characteri[sz]ation|"
+        r"characteri[sz](?:e|ing)\b.*?\b(?:sample|fluid|oil|pvt|condensate|whitson|pedersen))\b",
+        ("pvt-agent",),
+        "sample and assay review",
+    ),
     "reservoir-to-facility-screening-agent": (
         r"reservoir|well|tie.in|subsea|field",
         ("pvt-agent",),
@@ -41,6 +49,29 @@ ROLES = {
 }
 
 
+def characterization_handoff(request):
+    """Declare the packaged toolkit's limit without choosing a substitute model."""
+    methods = [
+        method
+        for method in ("Pedersen", "Whitson")
+        if re.search(r"\b" + method + r"\b", request, re.I)
+    ]
+    if "Whitson" in methods:
+        status = "unsupported_by_pinned_toolkit"
+    elif not methods:
+        status = "method_required"
+    else:
+        status = "sample_review_required"
+    return {
+        "requested_methods": methods,
+        "on_hold": "QC report only. Do not issue an EOS or start downstream calculations.",
+        "resume": "Replan downstream work after independent sample and fluid review.",
+        "status": status,
+        "toolkit": "neqsim/toolkit/pvt_study.py",
+        "qualified_plus_fraction_methods": ["Pedersen"],
+    }
+
+
 def plan(request, refs=REFS):
     registry = Registry(refs)
 
@@ -57,6 +88,25 @@ def plan(request, refs=REFS):
         for name, (pattern, _, _) in ROLES.items()
         if re.search(pattern, request, re.I)
     }
+    envelope = re.search(
+        r"\b(?:phase[- ]envelopes?|cricondenbar|cricondentherm)\b", request, re.I
+    )
+    if envelope:
+        wanted.add("pvt-agent")
+    specialist = "fluid-characterization-agent"
+    if specialist in wanted:
+        # A fluid report belongs to the PVT specialist. Do not schedule a
+        # process study from words such as "well fluid" or "separator test".
+        wanted = {specialist}
+    elif wanted == {"pvt-agent", "process-study-report"} and (
+        envelope
+        or re.search(
+            r"\b(?:phase compositions?|phase fractions?|fugacit(?:y|ies)|flash results?)\b",
+            request,
+            re.I,
+        )
+    ):
+        wanted.remove("process-study-report")
     if not wanted:
         raise ValueError(
             "No supported study intent. Search the full catalog before selecting a specialist."
@@ -85,6 +135,22 @@ def plan(request, refs=REFS):
             "handoff": output,
             "skills": [compact(row) for row in selected["required_skills"]],
         }
+
+        if name == "pvt-agent" and envelope and specialist not in wanted:
+            # Resolve only when requested and preserve the community feed check.
+            target = registry.resolve(CORE, "skill", "neqsim-phase-envelope")
+            skills = result[name]["skills"]
+            for row in [*target["required_skills"], target["workflow"]]:
+                item = compact(row)
+                if item not in skills:
+                    skills.append(item)
+            result[name]["handoff"] = "checked feed and PT phase envelope for review"
+
+        if name == specialist:
+            result["pvt-agent"][
+                "handoff"
+            ] = "sample evidence and contamination disposition"
+            result[name]["intake"] = characterization_handoff(request)
 
     for name in ROLES:
         if name in wanted:

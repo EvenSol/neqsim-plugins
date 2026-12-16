@@ -20,6 +20,18 @@ Check these prompts against the generated records when testing a client.
 20, 25 and 30 °C. Check both phase compositions and component balances.
 Return the replay file and give its SHA-256 separately.”
 
+For 0.1.14, download [the public case](wet-gas-0.1.14.json) as raw bytes.
+The agent revision is now `1d5e2aa1`. Use the matching extracted skill
+with the cached runner.
+
+```sh
+NEQSIM_OFFLINE=1 python -I -S scripts/replay_water.py --verify wet-gas-0.1.14.json --sha256 51f3f921f7d80ad8d9f6623f6911d162a28335333a766a29491ddb02c114a664
+```
+
+The two releases use the same 3.31.0 engine. Verify each attachment with
+its matching build before comparing results. A digest from the earlier
+release cannot override the agent revision check.
+
 For 0.1.13 with community skills revision `aecd55b6`, download
 [the public replay](wet-gas-0.1.13.json) as raw bytes.
 With the matching session skill and cached Java runner, run
@@ -222,6 +234,34 @@ near this pressure before considering any parameter change.
 n-butane and n-heptane. Transport 100 t/h at 75 bara and 35 °C through a
 5 km, 300 mm ID line climbing 30 m. Compare the two supported solvers.”
 
+To isolate case 02, ask “Report the natural gas phase envelope with SRK
+for the five-component feed above, including dew and bubble points, the
+critical point, cricondenbar and cricondentherm.” From the extracted
+`skills/neqsim` directory, run
+
+```sh
+python scripts/orchestrate.py --plan "Report the natural gas phase envelope"
+python scripts/mcp_stdio.py --describe getPhaseEnvelope
+echo '{"components":{"methane":0.85,"ethane":0.08,"propane":0.04,"n-butane":0.02,"n-heptane":0.01},"eos":"SRK"}' | python scripts/local_first.py getPhaseEnvelope
+```
+
+Expect the PVT agent, feed check and pinned core envelope skill. Inspect
+the model and preserve the review requirement. Requesting `mixingRule`
+must stop before dispatch with the 3.31.0 binding. An incomplete feed
+must fail even when supplied as a JSON string.
+
+From the repository root, `python benchmarks/flow.py flow.json` saves the
+workflow plan, runner hash, model, warnings, startup and envelope call times.
+The Linux peak RSS covers the shared runner for all three cases. It excludes
+the separate Java comparison and is unavailable on other platforms.
+The benchmark compares
+the same SRK state sequence with [direct Java](../tests/EnvelopeReference.java)
+on the verified runner. It checks branch identity, ordering, feed and three
+characteristic points. The 1e-7 K and 1e-7 bara absolute limits allow
+roundoff in same-build transport while remaining below displayed precision.
+These checks do not qualify the EOS against experiments or establish that
+every mixture has two complete branches.
+
 The extracted session runs both dew and bubble branches and verifies positive
 finite P and T, temperature conversion and pressure drop. For the two-fluid
 case it integrates liquid holdup over 20 equal cells and compares against
@@ -304,3 +344,45 @@ Passing these engine contracts establishes no live AI client coverage. A
 reference correlation, a synthetic control benchmark and an experimental
 measurement answer different questions. Inspect the pinned test sources for
 provenance and scope before drawing conclusions.
+
+## PVT package trial — synthetic oil report and E300 replay
+
+Use the matching session and full public ZIPs in `dist/`. The synthetic
+case uses the packed community assay review and NeqSim's 3.31.0 Pedersen
+toolkit through local JPype. The pinned MCP server has no equivalent
+end-to-end characterization tool. Use Python 3.12, Java 21, the pinned
+NeqSim wheel, PyYAML, NumPy, SciPy, Matplotlib, Pillow, python-docx and
+ReportLab in a prepared environment. Choose a new local output directory.
+
+```sh
+python benchmarks/pvt_package.py oil-study
+python benchmarks/pvt_package.py --verify oil-study
+```
+
+The first command runs the packaged synthetic example under strict
+acceptance checks. It audits the split, calibrates against constant
+composition expansion data, checks five synthetic holdout metrics and
+reimports the exported fluid in a fresh process. Read the warnings in
+the receipt. The second command checks the local manifest, report files
+and numerical evidence without loading serialized models or rerunning
+calculations. It checks the six errors against the original observations
+and limits, reconciles the report snapshot with the final dataset and
+compares the E300 audit with the separate replay record.
+
+For a transfer, keep the original `manifest_sha256` outside the study
+directory. On the receiving machine, set `DIGEST` to that trusted value
+and use the verifier from your own checkout.
+
+```sh
+python -I -S benchmarks/pvt_package.py --verify --sha256 "$DIGEST" oil-study
+```
+
+Require `transfer_checked: true` for this step. Without the digest the
+check covers local consistency only. Matching bytes do not establish
+authorship, visual quality, experimental accuracy or simulator compatibility.
+Review local paths in the generated reports before sharing.
+
+The assumed clean disposition is limited to the bundled synthetic fixture.
+It cannot be applied to a real bottle. No laboratory measurement or external
+reservoir simulator is involved. Run `python tests/test_pvt_handoff.py`
+for the separate blocked-sample and unsupported-method checks.

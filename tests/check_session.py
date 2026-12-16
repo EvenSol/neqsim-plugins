@@ -1,6 +1,7 @@
 """Verify the installable ZIP, upstream PVT composition check and Python/Java parity."""
 
 import csv
+import hashlib
 import json
 import math
 import os
@@ -19,6 +20,292 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def run(*args):
     return subprocess.check_output(args, text=True)
+
+
+def check_flash_batch(scripts, example):
+    """Compare deliberate model choices and keep an invalid batch atomic at input."""
+    command = [
+        sys.executable,
+        "-I",
+        "-S",
+        scripts / "mcp_stdio.py",
+        "--batch",
+        "runFlash",
+    ]
+    case = json.loads(example.read_text(encoding="utf-8"))
+    feed = json.loads(case["components"])
+    cases = [dict(case, components=feed), dict(case, eos="PR")]
+    output = subprocess.check_output(command, input=json.dumps(cases), text=True)
+    cpa, pr = [
+        json.loads(json.loads(line)["content"][0]["text"])
+        for line in output.splitlines()
+    ]
+    for response, request in zip((cpa, pr), cases):
+        assert response["status"] == "success" and response["provenance"]["converged"]
+        assert response["data"]["flash"]["model"] == request["eos"]
+        overall = response["data"]["fluid"]["composition"]["overall"]
+        assert {k: float(v["value"]) for k, v in overall.items()} == feed
+    assert cpa["qualityGate"]["verdict"] == "passed"
+    assert pr["qualityGate"]["verdict"] == "warning"
+    assert pr["qualityGate"]["engineeringReviewRequired"] is True
+    assert pr["provenance"]["applicabilityWarnings"]
+
+    for change, message in (
+        (
+            {"components": '{"methane":0.9,"water":0.1,"water":0.3}'},
+            "Duplicate JSON field",
+        ),
+        ({"components": {"methane": 0.9, "water": 0.01}}, "Mole fractions must sum"),
+        ({"mixingRule": 1}, "Fields not advertised by runFlash: mixingRule"),
+    ):
+        invalid = [cases[0], {**cases[1], **change}]
+        failed = subprocess.run(
+            command, input=json.dumps(invalid), capture_output=True, text=True
+        )
+        assert failed.returncode and not failed.stdout, "A partial result escaped"
+        assert "Invalid case 2: " + message in failed.stderr, failed.stderr
+
+    # Exercise the real SDK task groups as well as the standard-library CLI.
+    # An ignored option must produce one actionable error and no result.
+    for cli in (
+        [scripts / "local_first.py"],
+        [scripts / "mcp_session.py", "--call"],
+        ["-I", "-S", scripts / "local_first.py"],
+    ):
+        rejected = subprocess.run(
+            [sys.executable, *cli, "runFlash"],
+            input=json.dumps(dict(case, mixingRule=1)),
+            capture_output=True,
+            text=True,
+        )
+        assert rejected.returncode and not rejected.stdout
+        assert (
+            "not advertised by runFlash: mixingRule" in rejected.stderr
+        ), rejected.stderr
+        assert "Traceback" not in rejected.stderr, rejected.stderr
+
+
+def check_envelope_options(scripts):
+    # The pinned Java binding ignores extra arguments. A later unsupported
+    # setting must stop the whole input before the first tool invocation.
+    args = {
+        "components": {"methane": 0.85, "ethane": 0.10, "propane": 0.05},
+        "eos": "SRK",
+    }
+    bad = dict(args, mixingRule=7)
+    for cli, request in (
+        (["-I", "-S", scripts / "mcp_stdio.py", "--batch"], [args, bad]),
+        ([scripts / "local_first.py"], bad),
+    ):
+        result = subprocess.run(
+            [sys.executable, *cli, "getPhaseEnvelope"],
+            input=json.dumps(request),
+            text=True,
+            capture_output=True,
+        )
+        assert result.returncode and not result.stdout
+        assert (
+            "Fields not advertised by getPhaseEnvelope: mixingRule" in result.stderr
+        ), result.stderr
+
+
+def check_native_batch(scripts, example):
+    """Compare runBatch to the fixed case and retain a model warning and partial failure."""
+    case = json.loads(example.read_bytes())
+    rows = [
+        {
+            "temperature": {"value": t, "unit": "C"},
+            "pressure": {"value": 40, "unit": "bara"},
+        }
+        for t in (20, 25, 30)
+    ]
+    rows.append(dict(rows[0], model="PR"))
+    batch = {
+        "components": json.loads(case["components"]),
+        "flashType": "TP",
+        "eos": "CPA",
+        "cases": rows,
+    }
+    command = [
+        sys.executable,
+        "-I",
+        "-S",
+        scripts / "mcp_stdio.py",
+        "--call",
+        "runBatch",
+    ]
+
+    def call(args, success):
+        result = subprocess.run(
+            command, input=json.dumps(args), capture_output=True, text=True
+        )
+        assert (result.returncode == 0) == success, result.stderr
+        return json.loads(json.loads(result.stdout)["content"][0]["text"])
+
+    response = call(batch, True)
+    results = response["data"]["results"]
+    # Same SRK-CPA release as case 01. Allow 1e-8 absolute mole fraction.
+    for row, ppm in zip(
+        results[:3], (686.814379, 919.537581, 1218.708269), strict=True
+    ):
+        gas = row["fluid"]["composition"]["gas"]
+        assert abs(float(gas["water"]["value"]) * 1e6 - ppm) <= 0.01
+    assert results[3]["qualityGate"]["verdict"] == "warning"
+    assert results[3]["flash"]["model"] == "PR"
+
+    invalid = dict(
+        batch,
+        cases=json.dumps([rows[0], dict(rows[1], temperature=25, temperatureUnit="C")]),
+    )
+    rejected = subprocess.run(
+        command, input=json.dumps(invalid), text=True, capture_output=True
+    )
+    assert rejected.returncode and not rejected.stdout and "cases[1]" in rejected.stderr
+    partial = [rows[0], dict(rows[1], components={"unknown_lab_species": 1}), rows[2]]
+    failed = call(
+        dict(batch, components=case["components"], cases=json.dumps(partial)), False
+    )
+    assert failed["status"] == "partial"
+    assert failed["summary"]["failedCaseIndices"] == [1]
+    assert [r["status"] for r in failed["results"]] == ["success", "error", "success"]
+
+    # The 3.31.0 default response limit trims this study when sent as
+    # one call. Plan groups up front, including a short final group.
+    with TemporaryDirectory() as tmp:
+        output = Path(tmp) / "study.jsonl"
+        sweep = rows[:3] * 10 + [rows[3]]
+        request = json.dumps(dict(batch, cases=json.dumps(sweep)))
+        receipt = json.loads(
+            subprocess.check_output(
+                [*command, "--chunk-size", "6", "--output", output],
+                input=request,
+                text=True,
+            )
+        )
+        assert receipt["cases"] == 31 and receipt["chunks"] == 6
+        raw = output.read_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        assert receipt["artifact_sha256"] == digest
+        records = [json.loads(line) for line in raw.splitlines()]
+        assert [r["offset"] for r in records] == list(range(0, 31, 6))
+        seen = []
+        for record in records:
+            part = json.loads(record["response"]["content"][0]["text"])
+            for row in part["results"]:
+                index = record["offset"] + row["caseIndex"]
+                seen.append(index)
+                expected = results[index % 3 if index < 30 else 3]
+                assert row["flash"] == expected["flash"]
+                assert row["qualityGate"] == expected["qualityGate"]
+                assert row["fluid"]["composition"] == expected["fluid"]["composition"]
+        assert seen == list(range(31))
+        verify = [
+            *command[:4],
+            "--verify-chunks",
+            output,
+            "--chunk-size",
+            "6",
+            "--sha256",
+        ]
+        offline = {**os.environ, "PATH": "", "NEQSIM_MCP_JAR": "missing.jar"}
+        checked = json.loads(
+            subprocess.check_output(
+                [*verify, digest], input=request, text=True, env=offline
+            )
+        )
+        assert (
+            checked["operation"] == "transfer_checked" and checked["executed"] is False
+        )
+        replay = [
+            *command[:4],
+            "--replay-chunks",
+            output,
+            "--chunk-size",
+            "6",
+            "--runner-sha256",
+            receipt["runner_sha256"],
+            "--sha256",
+        ]
+        repeated = json.loads(
+            subprocess.check_output([*replay, digest], input=request, text=True)
+        )
+        assert repeated["operation"] == "replayed" and repeated["executed"] is True
+        assert (
+            repeated["cases"] == 31
+            and repeated["runner_sha256"] == receipt["runner_sha256"]
+        )
+
+        # A recomputed digest can validate a transfer containing a stale
+        # state. Keep both compatibility copies coherent and independently
+        # re-run the original input to catch it.
+        first = records[0]["response"]["content"][0]
+        payload = json.loads(first["text"])
+        for block in (payload, payload["data"]):
+            row = block["results"][0]
+            for view in (row, row["data"]):
+                view["fluid"] = block["results"][1]["fluid"]
+        first["text"] = json.dumps(payload)
+        changed = b"".join((json.dumps(r) + "\n").encode() for r in records)
+        output.write_bytes(changed)
+        proof = hashlib.sha256(changed).hexdigest()
+        subprocess.run(
+            [*verify, proof],
+            input=request,
+            text=True,
+            env=offline,
+            capture_output=True,
+            check=True,
+        )
+        mismatch = subprocess.run(
+            [*replay, proof], input=request, text=True, capture_output=True
+        )
+        assert (
+            mismatch.returncode
+            and not mismatch.stdout
+            and "Replay mismatch at offset 0" in mismatch.stderr
+        ), mismatch.stderr
+        lines = raw.splitlines(keepends=True)
+        output.write_bytes(b"".join(lines[:-1]))
+        incomplete = subprocess.run(
+            [*replay, digest],
+            input=request,
+            text=True,
+            env=offline,
+            capture_output=True,
+        )
+        assert (
+            incomplete.returncode
+            and not incomplete.stdout
+            and "Incomplete sweep" in incomplete.stderr
+        )
+        output.write_bytes(raw)
+        wrong = subprocess.run(
+            [*replay, "0" * 64],
+            input=request,
+            text=True,
+            env=offline,
+            capture_output=True,
+        )
+        assert (
+            wrong.returncode and not wrong.stdout and "SHA-256 mismatch" in wrong.stderr
+        )
+        for changed, proof in (
+            (raw, "0" * 64),
+            (b"".join(lines[:-1]), None),
+            (raw + lines[0], None),
+            (b"".join(reversed(lines)), None),
+            (raw.replace(b'"offset": 0', b'"offset": false', 1), None),
+            (raw.replace(b'"eos": "CPA"', b'"eos": "PR"', 1), None),
+        ):
+            output.write_bytes(changed)
+            bad = subprocess.run(
+                [*verify, proof or hashlib.sha256(changed).hexdigest()],
+                input=request,
+                text=True,
+                env=offline,
+                capture_output=True,
+            )
+            assert bad.returncode and not bad.stdout, bad
 
 
 def check_catalog(scripts):
@@ -159,6 +446,9 @@ def main():
         stdio_payload = json.loads(stdio_response["content"][0]["text"])
         assert stdio_payload["status"] == "success"
         assert stdio_payload["provenance"]["converged"]
+        check_flash_batch(scripts, example)
+        check_envelope_options(scripts)
+        check_native_batch(scripts, example)
         advertised = json.loads(
             run(sys.executable, "-S", scripts / "mcp_stdio.py", "--list")
         )
@@ -340,10 +630,13 @@ def main():
     for test in (
         "test_public_sources.py",
         "test_catalog_discovery.py",
+        "test_envelope.py",
         "test_workflow_registry.py",
+        "test_pvt_handoff.py",
         "test_flow_runner.py",
         "test_reservoir_pack.py",
         "test_mcp_status.py",
+        "test_offline_replay.py",
         "benchmark_session.py",
         "test_gas_water.py",
         "enterprise_example.py",

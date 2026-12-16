@@ -23,7 +23,511 @@ import local_first
 from mcp_session import available_tools
 
 
+class EnvelopeTest(unittest.TestCase):
+    def test_envelope_feed_and_options(self):
+        from mcp_session import validate_arguments, check_flash_fields
+
+        name = "getPhaseEnvelope"
+        schema = {
+            "properties": {
+                "components": {"type": ["object", "string"]},
+                "eos": {"type": "string"},
+            },
+            "required": ["components", "eos"],
+        }
+        tool = {"inputSchema": schema}
+        feed = {"methane": 0.99999999, "ethane": 1e-8, "propane": 0}
+        for components in (feed, json.dumps(feed)):
+            request = dict(components=components, eos="SRK")
+            validate_arguments(name, request)
+            check_flash_fields(name, request, tool)
+            with self.assertRaisesRegex(ValueError, "mixingRule"):
+                check_flash_fields(name, dict(request, mixingRule=7), tool)
+            with self.assertRaisesRegex(ValueError, "Missing required"):
+                check_flash_fields(name, dict(components=components), tool)
+        for bad in (
+            {"methane": 0.85},
+            '{"methane":0.8,"methane":1}',
+            {"methane": True},
+        ):
+            with self.assertRaises(ValueError):
+                validate_arguments(name, dict(components=bad, eos="PR"))
+
+    def test_empty_trimmed_and_conflicting_envelopes(self):
+        data = dict(
+            model="SRK",
+            numberOfPoints=1,
+            envelope=[
+                {
+                    "branch": "dew",
+                    "temperature_K": 183,
+                    "temperature_C": -90.15,
+                    "pressure_bara": 1.2,
+                }
+            ],
+        )
+
+        def check(failed, body=data, **changes):
+            result = dict(
+                status="success", tool="getPhaseEnvelope", data=body, **changes
+            )
+            text = json.dumps(result)
+            self.assertEqual(
+                failed,
+                engineering_failed({"content": [{"type": "text", "text": text}]}),
+            )
+            self.assertEqual(
+                failed,
+                response_failed(
+                    SimpleNamespace(isError=False, content=[], structuredContent=result)
+                ),
+            )
+
+        check(False)
+        check(
+            True,
+            dict(data, envelope=[], numberOfPoints=0),
+            qualityGate={"verdict": "warning"},
+        )
+        check(True, dict(data, numberOfPoints=2))
+        check(True, truncation={"truncated": True})
+        check(True, model="PR")
+        check(True, envelope=[])
+        check(True, dict(data, envelope=[{"branch": "dew"}]))
+
+
+class BatchTest(unittest.TestCase):
+    def setUp(self):
+        self.case = {"temperature": {"value": 20, "unit": "C"}, "pressure": 40}
+        self.batch = {
+            "components": {"methane": 0.9, "water": 0.1},
+            "eos": "CPA",
+            "flashType": "TP",
+            "cases": [self.case, dict(self.case, model="PR")],
+        }
+
+    @staticmethod
+    def fluid():
+        return {
+            "composition": {
+                "gas": {"water": {"value": "0.001", "unit": "mole fraction"}}
+            },
+            "conditions": {"overall": {"temperature": {"value": "20", "unit": "C"}}},
+            "properties": {"density_kgm3": 31.7},
+        }
+
+    def test_batch_overrides_before_startup(self):
+        for change in (
+            {"eos": "PR"},
+            {"temperature": 25, "temperatureUnit": "C"},
+            {"pressure": 40, "pressureUnit": "barg"},
+            {"pressure": {"value": 40, "units": "barg"}},
+            {"components": {"methane": 0.9, "water": 0.01}},
+            {"components": {"methane": True}},
+            {"components": '{"methane":1}'},
+            {"flashType": "PH"},
+            {"entropy": 1},
+            {"temperature": {"value": True, "unit": "C"}},
+            {"mixingRule": ""},
+        ):
+            cases = [self.case, {**self.case, **change}]
+            for wire in (cases, json.dumps(cases)):
+                with (
+                    self.subTest(change=change),
+                    patch("mcp_session.sdk_supported") as sdk,
+                ):
+                    with self.assertRaisesRegex(ValueError, r"cases\[1\]"):
+                        asyncio.run(
+                            local_first.execute(
+                                "runBatch", dict(self.batch, cases=wire)
+                            )
+                        )
+                    sdk.assert_not_called()
+
+    def test_encoded_batch_and_feed(self):
+        from mcp_session import validate_arguments, check_flash_fields
+
+        for change in (
+            {"cases": '[{"model":"CPA","model":"PR"}]'},
+            {"cases": '[{"components":{"methane":1e999}}]'},
+            {"components": '{"methane":1,"methane":0}'},
+            {"cases": []},
+            {"cases": [self.case] * 501},
+            {"cases": "{}"},
+        ):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                validate_arguments("runBatch", {**self.batch, **change})
+        tool = {"inputSchema": {"properties": {k: {} for k in self.batch}}}
+        with self.assertRaisesRegex(ValueError, "runBatch: mixingRule"):
+            check_flash_fields("runBatch", dict(self.batch, mixingRule=1), tool)
+        cases = [
+            dict(self.case, flashType=k, **{q: {"value": 1, "unit": u}})
+            for k, q, u in (
+                ("PH", "enthalpy", "J/mol"),
+                ("PS", "entropy", "J/molK"),
+                ("TV", "volume", "m3/mol"),
+            )
+        ]
+        for wire in (cases, json.dumps(cases)):
+            args = dict(
+                self.batch, components=json.dumps(self.batch["components"]), cases=wire
+            )
+            before = json.dumps(args)
+            validate_arguments("runBatch", args)
+            self.assertEqual(json.dumps(args), before)
+        validate_arguments("runBatch", dict(self.batch, cases=[self.case] * 500))
+
+    def test_batch_receipt_must_account_for_each_requested_flash(self):
+        rows = [
+            {
+                "caseIndex": i,
+                "fluid": self.fluid(),
+                "status": "success",
+                "flash": {"model": model, "flashType": "TP"},
+                "provenance": {"model": model, "converged": True},
+                "qualityGate": {"verdict": "warning" if i else "passed"},
+            }
+            for i, model in enumerate(("CPA", "PR"))
+        ]
+        summary = {"totalCases": 2, "failed": 0, "succeeded": 2}
+
+        def check(failed, **changes):
+            payload = {
+                "status": "success",
+                "summary": summary,
+                "results": rows,
+                **changes,
+            }
+            sdk = SimpleNamespace(isError=False, content=[], structuredContent=payload)
+            stdio = {"content": [{"type": "text", "text": json.dumps(payload)}]}
+            self.assertEqual(response_failed(sdk, batch=self.batch), failed)
+            self.assertEqual(engineering_failed(stdio, batch=self.batch), failed)
+
+        check(False)
+        check(True, status="partial")
+        check(
+            True, results=[{k: v for k, v in rows[0].items() if k != "fluid"}, rows[1]]
+        )
+        check(True, results=[dict(rows[0], fluid={}), rows[1]])
+        conflict = {
+            "flash": rows[0]["flash"],
+            "fluid": dict(self.fluid(), composition={"other": {}}),
+        }
+        check(True, results=[dict(rows[0], data=conflict), rows[1]])
+        original = {"summary": summary, "status": "success", "results": rows}
+        other = dict(original, results=[rows[0], dict(rows[1], warnings=["review"])])
+        self.assertTrue(
+            engineering_failed(
+                {
+                    "structuredContent": original,
+                    "content": [{"type": "text", "text": json.dumps(other)}],
+                },
+                batch=self.batch,
+            )
+        )
+        check(True, truncation={"truncated": True})
+        check(True, results=[dict(rows[0], truncation={"truncated": True}), rows[1]])
+        check(True, summary=dict(summary, failed=1))
+        check(True, results=rows[:1])
+        check(True, results=rows[::-1])
+        check(True, data={"summary": summary, "results": []})
+        for change in (
+            {"caseIndex": True},
+            {"caseIndex": 0},
+            {"status": "error"},
+            {"flash": rows[0]["flash"]},
+            {"flash": {"model": "PR", "flashType": "PS"}},
+            {"qualityGate": {"verdict": "failed"}},
+            {"provenance": {"model": "PR", "converged": False}},
+            {"provenance": rows[0]["provenance"]},
+        ):
+            with self.subTest(change=change):
+                check(True, results=[rows[0], {**rows[1], **change}])
+
+    def test_chunk_signature_ignores_clock_and_phase_order_only(self):
+        from copy import deepcopy
+        from mcp_stdio import chunk_signature
+
+        row = {
+            "fluid": self.fluid(),
+            "flash": {"phases": ["gas", "aqueous"]},
+            "provenance": {
+                "timestamp": "before",
+                "computationTimeMs": 100,
+                "model": "CPA",
+            },
+            "warnings": ["check water"],
+        }
+        original = chunk_signature([{"results": [row]}])
+        repeat = deepcopy(row)
+        repeat["provenance"].update(timestamp="later", computationTimeMs=2)
+        repeat["flash"]["phases"].reverse()
+        self.assertEqual(original, chunk_signature([{"results": [repeat]}]))
+        hidden = dict(row, warnings=[], data={"warnings": row["warnings"]})
+        self.assertNotEqual(original, chunk_signature([{"results": [hidden]}]))
+        for path, value in (
+            (("warnings",), []),
+            (("provenance", "model"), "PR"),
+            (("fluid", "composition", "gas", "water", "value"), "0.002"),
+            (("fluid", "conditions", "overall", "temperature", "unit"), "K"),
+            (("fluid", "properties", "density_kgm3"), 31.8),
+        ):
+            altered = deepcopy(row)
+            parent = altered
+            for key in path[:-1]:
+                parent = parent[key]
+            parent[path[-1]] = value
+            self.assertNotEqual(original, chunk_signature([{"results": [altered]}]))
+
+    def test_replay_stops_at_first_failed_or_inconsistent_group(self):
+        import mcp_stdio
+
+        tool = {"inputSchema": {"properties": {k: {} for k in self.batch}}}
+        with (
+            patch("mcp_stdio.shutil.which", return_value="java"),
+            patch("mcp_stdio.resolve_jar"),
+            patch("mcp_stdio.verified", return_value=False) as verified,
+            patch("mcp_stdio.start") as start,
+        ):
+            with self.assertRaisesRegex(ValueError, "pinned"):
+                mcp_stdio.replay_chunks(self.batch, 1, [b"a", b"b"])
+            start.assert_not_called()
+            verified.return_value = True
+            session = start.return_value.__enter__.return_value
+            session.tools.return_value = {"runBatch": tool}
+            session.request.return_value = {"isError": True}
+            with self.assertRaisesRegex(RuntimeError, "offset 0"):
+                mcp_stdio.replay_chunks(self.batch, 1, [b"a", b"b"])
+            session.request.assert_called_once()
+            session.request.reset_mock()
+            session.request.side_effect = TimeoutError("lost reply")
+            with self.assertRaisesRegex(RuntimeError, "Do not retry"):
+                mcp_stdio.replay_chunks(self.batch, 1, [b"a", b"b"])
+            session.request.assert_called_once()
+
+    def test_chunk_failure_stops_without_replay_or_publication(self):
+        from tempfile import TemporaryDirectory
+        import mcp_stdio
+
+        batch = dict(self.batch, cases=[self.case] * 3)
+        schema = {"inputSchema": {"properties": {k: {} for k in batch}}}
+        ok = {
+            "structuredContent": {
+                "status": "success",
+                "summary": {"totalCases": 1, "succeeded": 1, "failed": 0},
+                "results": [
+                    {
+                        "caseIndex": 0,
+                        "fluid": self.fluid(),
+                        "status": "success",
+                        "flash": {"model": "CPA", "flashType": "TP"},
+                        "qualityGate": {"verdict": "passed"},
+                        "provenance": {"model": "CPA", "converged": True},
+                    }
+                ],
+            }
+        }
+        for failure in (
+            {"isError": True},
+            {
+                "structuredContent": {
+                    "status": "success",
+                    "truncation": {"truncated": True},
+                }
+            },
+            TimeoutError("lost reply"),
+        ):
+            with (
+                self.subTest(failure=failure),
+                TemporaryDirectory() as tmp,
+                patch("mcp_stdio.resolve_jar", return_value=Path(__file__)),
+                patch("mcp_stdio.start") as start,
+            ):
+                output = Path(tmp) / "study.jsonl"
+                session = start.return_value.__enter__.return_value
+                session.tools.return_value = {"runBatch": schema}
+                session.request.side_effect = [ok, failure, ok]
+                with self.assertRaises(RuntimeError):
+                    mcp_stdio.capture_chunks("java", batch, 1, output)
+                self.assertEqual(session.request.call_count, 2)
+                self.assertEqual(start.call_count, 1)
+                self.assertEqual(list(Path(tmp).iterdir()), [])
+                session.request.reset_mock()
+                session.request.side_effect = [ok] * 3
+                start.return_value.__exit__.side_effect = TimeoutError("cleanup")
+                with self.assertRaises(TimeoutError):
+                    mcp_stdio.capture_chunks("java", batch, 1, output)
+                self.assertEqual(session.request.call_count, 3)
+                self.assertFalse(output.exists())
+
+    def test_chunk_cli_validates_every_case_before_startup(self):
+        from tempfile import TemporaryDirectory
+        import io
+        import mcp_stdio
+
+        with TemporaryDirectory() as tmp, patch("mcp_stdio.start") as start:
+            output = Path(tmp) / "study.jsonl"
+            bad = dict(
+                self.batch, cases=[self.case, dict(self.case, temperatureUnit="C")]
+            )
+            for size, request in (("0", self.batch), ("501", self.batch), ("1", bad)):
+                with (
+                    patch(
+                        "sys.argv",
+                        [
+                            "mcp_stdio.py",
+                            "--call",
+                            "runBatch",
+                            "--output",
+                            str(output),
+                            "--chunk-size",
+                            size,
+                        ],
+                    ),
+                    patch("sys.stdin", io.StringIO(json.dumps(request))),
+                    patch("sys.stderr", io.StringIO()),
+                    self.assertRaises((SystemExit, ValueError)),
+                ):
+                    mcp_stdio.main()
+            start.assert_not_called()
+            self.assertFalse(output.exists())
+            output.write_text("keep")
+            with self.assertRaises(FileExistsError):
+                mcp_stdio.capture_chunks("java", self.batch, 1, output)
+            self.assertEqual(output.read_text(), "keep")
+
+
 class StatusTest(unittest.TestCase):
+
+    def test_feed_basis_checked_before_discovery_or_fallback(self):
+        from mcp_session import validate_arguments
+
+        for feed in (
+            {},
+            {"": 1},
+            {"methane": True},
+            {"methane": "1"},
+            {"methane": 0.9, "water": 0.01},
+            {"methane": 90, "water": 10},
+            {"methane": 1.1, "water": -0.1},
+            {"methane": 0.999998},
+            {"methane": float("nan")},
+        ):
+            for wire in (feed, json.dumps(feed)):
+                with (
+                    self.subTest(feed=wire),
+                    patch("mcp_session.sdk_supported") as sdk,
+                    patch.object(local_first, "direct_lab") as direct,
+                    self.assertRaises(ValueError),
+                ):
+                    asyncio.run(local_first.execute("runFlash", {"components": wire}))
+                sdk.assert_not_called()
+                direct.assert_not_called()
+        for feed in (
+            {"methane": 1, "water": 0},
+            {"methane": 0.9999995},
+            {"methane": 1 - 1e-12, "water": 1e-12},
+        ):
+            original = feed.copy()
+            validate_arguments("runFlash", {"components": feed})
+            self.assertEqual(feed, original)
+
+    def test_flash_fields_follow_live_schema(self):
+        from mcp_session import check_flash_fields
+
+        schema = {
+            "properties": {"pressure": {"type": "number"}, "eos": {"type": "string"}},
+            "required": ["pressure"],
+        }
+        for tool in ({"inputSchema": schema}, SimpleNamespace(inputSchema=schema)):
+            for case in (
+                {},
+                {"pressure": False},
+                {"pressure": float("inf")},
+                {"pressure": "40"},
+                {"pressure": 40, "eos": " "},
+                {"pressure": 40, "mixingRule": 1},
+            ):
+                with self.subTest(case=case), self.assertRaises(ValueError):
+                    check_flash_fields("runFlash", case, tool)
+        with self.assertRaisesRegex(ValueError, "input schema"):
+            check_flash_fields("runFlash", {}, {})
+        schema["properties"]["mixingRule"] = {"type": "number"}
+        check_flash_fields(
+            "runFlash", {"pressure": 40, "mixingRule": 1}, {"inputSchema": schema}
+        )
+        check_flash_fields("other", {"pressure": "custom"}, {})
+
+    def test_ignored_option_never_dispatches_or_takes_fallback(self):
+        case = {"pressure": 40, "mixingRule": 1}
+        schema = {"properties": {"pressure": {"type": "number"}}}
+        with (
+            patch("mcp_session.sdk_supported", return_value=True) as sdk,
+            patch("mcp_session.open_session") as start,
+            patch(
+                "mcp_session.available_tools",
+                return_value={"runFlash": SimpleNamespace(inputSchema=schema)},
+            ),
+            patch.object(local_first, "direct_lab") as direct,
+            patch("mcp_stdio.shutil.which", return_value="java"),
+            patch("mcp_stdio.start") as bundled,
+        ):
+            stub = bundled.return_value.__enter__.return_value
+            stub.tools.return_value = {"runFlash": {"inputSchema": schema}}
+            for enabled in (True, False):
+                sdk.return_value = enabled
+                with self.assertRaisesRegex(ValueError, "mixingRule"):
+                    asyncio.run(local_first.execute("runFlash", case))
+            start.return_value.__aenter__.return_value.call_tool.assert_not_called()
+            stub.request.assert_not_called()
+            direct.assert_not_called()
+
+    def test_public_fallback_matches_physics_not_json_format(self):
+        import flash
+
+        fixture = (
+            Path(local_first.__file__).resolve().parents[1]
+            / "references/methane-water.json"
+        )
+        case = json.loads(fixture.read_text())
+        for feed in (
+            case["components"],
+            {"water": 0.1, "methane": 0.9},
+            '{"water": 0.1, "methane": 0.9}',
+        ):
+            for t in (293.15, 298.15, 303.15):
+                self.assertEqual(
+                    flash.lab_temperature(dict(case, components=feed, temperature=t)), t
+                )
+        for change in (
+            {"components": {"methane": 0.7, "water": 0.3}},
+            {"components": {"methane": 0.9, "water": 0.1, "ethane": 0.0}},
+            {"components": '{"water":0.2,"water":0.1,"methane":0.9}'},
+            {"temperature": True},
+            {"temperature": 293.14},
+            {"temperature": 303.16},
+            {"temperatureUnit": "C"},
+            {"pressure": 55},
+            {"pressureUnit": "barg"},
+            {"flashType": "PH"},
+            {"eos": "PR"},
+            {"mixingRule": 1},
+        ):
+            with (
+                self.subTest(change=change),
+                patch.object(flash, "verified_engine") as engine,
+            ):
+                with self.assertRaises(ValueError):
+                    local_first.direct_lab({**case, **change}, "startup unavailable")
+                engine.assert_not_called()
+
+    def test_wrong_wheel_rejected_before_engine_start(self):
+        import flash
+
+        with patch.object(flash, "version", return_value="3.30.0"):
+            with self.assertRaisesRegex(ValueError, "pinned neqsim"):
+                flash.verified_engine()
+
     def test_hosted_secrets_stay_out_of_local_server(self):
         with patch.dict(
             "os.environ", {"NEQSIM_HOSTED_TOKEN": "dummy", "NEQSIM_OFFLINE": "1"}
@@ -50,13 +554,40 @@ class StatusTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "restricted"):
                 asyncio.run(local_first.execute("runFlash", {}))
             session.request.assert_not_called()
-            session.tools.return_value = {"runFlash": {}}
+            session.tools.return_value = {
+                "runFlash": {
+                    "inputSchema": {"properties": {"pressure": {"type": "number"}}}
+                }
+            }
             session.request.return_value = {"isError": True}
             self.assertTrue(asyncio.run(local_first.execute("runFlash", {}))["failed"])
             start.return_value.__exit__.side_effect = TimeoutError("cleanup")
             with self.assertRaisesRegex(TimeoutError, "cleanup"):
                 asyncio.run(local_first.execute("runFlash", {}))
             self.assertEqual(session.request.call_count, 2)
+            fallback.assert_not_called()
+
+    def test_teardown_cannot_turn_a_restriction_into_fallback(self):
+        fixture = (
+            Path(local_first.__file__).resolve().parents[1]
+            / "references/methane-water.json"
+        )
+        case = json.loads(fixture.read_bytes())
+        with (
+            patch("mcp_session.sdk_supported") as sdk,
+            patch("mcp_session.open_session") as start,
+            patch("mcp_session.available_tools", return_value={}),
+            patch("mcp_stdio.shutil.which", return_value="java"),
+            patch("mcp_stdio.start") as bundled,
+            patch.object(local_first, "direct_lab") as fallback,
+        ):
+            bundled.return_value.__enter__.return_value.tools.return_value = {}
+            bundled.return_value.__exit__.side_effect = TimeoutError("cleanup")
+            start.return_value.__aexit__.side_effect = TimeoutError("cleanup")
+            for enabled in (True, False):
+                sdk.return_value = enabled
+                with self.assertRaisesRegex(TimeoutError, "cleanup"):
+                    asyncio.run(local_first.execute("runFlash", case))
             fallback.assert_not_called()
 
     def test_untested_sdk_major_uses_bundled_client(self):
@@ -94,6 +625,93 @@ class StatusTest(unittest.TestCase):
                 )
                 self.assertEqual(done.returncode, 0, done.stderr)
 
+    def test_reject_ambiguous_arguments_before_any_local_route(self):
+        scripts = Path(local_first.__file__).resolve().parent
+        fixture = (scripts.parent / "references/methane-water.json").read_text()
+        repeated = '{"methane":0.9,"water":0.1,"methane":0.7,"water":0.3}'
+        bad_feed = json.dumps({**json.loads(fixture), "components": repeated})
+        # No SDK, Java, cached runner or credentials should be needed to diagnose
+        # a malformed request. A bad second case must not execute the first.
+        for script, option in (
+            ("local_first.py", []),
+            ("mcp_session.py", ["--call"]),
+            ("mcp_stdio.py", ["--call"]),
+            ("mcp_stdio.py", ["--batch"]),
+        ):
+            for raw, message in (
+                ('{"eos":"CPA","eos":"PR"}', "Duplicate JSON field"),
+                (
+                    '{"pressureUnit":"bara","pressureUnit":"barg"}',
+                    "Duplicate JSON field",
+                ),
+                ('{"components":' + repeated + "}", "Duplicate JSON field"),
+                (bad_feed, "Duplicate JSON field"),
+                ('{"temperature":1e999}', "Nonfinite JSON constant"),
+                ('{"pressure":NaN}', "Nonfinite JSON constant"),
+                (
+                    json.dumps({"components": '{"methane":-1e999}'}),
+                    "Nonfinite JSON constant",
+                ),
+                ('{"components":"[]"}', "Expected a JSON object"),
+                ('{"components":{"methane":0.9,"water":0.01}}', "sum to 1"),
+                (json.dumps({"components": '{"methane":90,"water":10}'}), "numeric mole fractions"),
+            ):
+                with self.subTest(script=script, option=option, raw=raw):
+                    data = f"[{fixture},{raw}]" if option == ["--batch"] else raw
+                    done = subprocess.run(
+                        [
+                            sys.executable,
+                            "-I",
+                            "-S",
+                            scripts / script,
+                            *option,
+                            "runFlash",
+                        ],
+                        input=data,
+                        text=True,
+                        capture_output=True,
+                        env={**os.environ, "PATH": "", "NEQSIM_OFFLINE": "1"},
+                    )
+                    self.assertNotEqual(done.returncode, 0)
+                    self.assertFalse(done.stdout)
+                    self.assertIn(message, done.stderr)
+                    self.assertNotIn("Traceback", done.stderr)
+
+    def test_embedded_composition_checked_before_sdk_or_fallback(self):
+        from mcp_stdio import call
+
+        bad = {"components": '{"water":0.1,"water":0.3}'}
+        with (
+            patch("mcp_session.sdk_supported") as sdk,
+            patch("mcp_stdio.start") as start,
+            patch.object(local_first, "direct_lab") as fallback,
+        ):
+            with self.assertRaisesRegex(ValueError, "Duplicate JSON field"):
+                asyncio.run(local_first.execute("runFlash", bad))
+            with self.assertRaisesRegex(ValueError, "Duplicate JSON field"):
+                call("runFlash", bad)
+            sdk.assert_not_called()
+            start.assert_not_called()
+            fallback.assert_not_called()
+
+    def test_flash_input_preserves_both_wire_forms(self):
+        import io
+        from mcp_session import read_arguments
+
+        feed = {"methane": 0.9, "water": 0.1}
+        cases = [
+            {"components": feed, "pressure": 40.0, "eos": "CPA"},
+            {"components": json.dumps(feed), "pressure": 40.0, "eos": "PR"},
+        ]
+        with patch("sys.stdin", io.StringIO(json.dumps(cases))):
+            self.assertEqual(read_arguments("runFlash", batch=True), cases)
+        # This field in unrelated tools need not be a flash composition.
+        with patch("sys.stdin", io.StringIO('{"components":"methane,water"}')):
+            self.assertEqual(read_arguments("other"), {"components": "methane,water"})
+        with patch("sys.stdin", io.StringIO("[]")):
+            with self.assertRaisesRegex(ValueError, "nonempty"):
+                read_arguments("runFlash", batch=True)
+
     def test_batch_reuses_one_server(self):
         import io
         import mcp_stdio
@@ -107,7 +725,11 @@ class StatusTest(unittest.TestCase):
             patch("sys.stdout", new_callable=io.StringIO) as out,
         ):
             session = start.return_value.__enter__.return_value
-            session.tools.return_value = {"runFlash": {}}
+            session.tools.return_value = {
+                "runFlash": {
+                    "inputSchema": {"properties": {"pressure": {"type": "number"}}}
+                }
+            }
             session.request.side_effect = [
                 {"isError": False, "content": []},
                 {"structuredContent": {"converged": False}},
@@ -123,6 +745,7 @@ class StatusTest(unittest.TestCase):
             ('{"status":"failed","status":"success"}', True),
             ('{"provenance":{"converged":false,"converged":true}}', True),
             ('{"status":"success","value":NaN}', True),
+            ('{"status":"success","value":1e999}', True),
             ("Ordinary text", False),
         ):
             with self.subTest(text=text):
