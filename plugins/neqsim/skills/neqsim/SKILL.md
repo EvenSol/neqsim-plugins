@@ -302,6 +302,22 @@ model. Give the user the HTML report, SVG, CSV and replay JSON. The study
 requires both local runtimes. Do not substitute this fixture for a user's
 specific field. Empty feasible sets require reporting the failed constraints.
 
+## Subsea network (SURF) studies
+
+For subsea wells, flowlines, loops, risers, injection lines or an umbilical tied
+back to a host, resolve the core `surf-design-study` agent and its required
+skills with `python scripts/catalog.py surf`. No MCP tool runs this network in
+3.31.0. Use local Python/JPype with the `surf-study` toolkit from the pinned
+`devtools`, as for the process report, after removing the fetched root `pom.xml`.
+Run `--demo` first. Tell the user these 3.31.0 limits before starting. Looped
+production networks converged in our tests. Injection wells are liquid only, so
+a gas injection or gas lift line does not converge. Drawings and the report run
+only for a layout like the demo. The specification check does not catch these,
+so a failure comes after the solve. When the drawings fail, give tables from
+the solved dataset and say what is missing. Never report a non-converged
+service as a result. Keep the specification and output in approved storage.
+See `docs/surf-studies.md`.
+
 ## Present a solved flowsheet
 
 Check the host's preview capabilities before promising interaction. When a
