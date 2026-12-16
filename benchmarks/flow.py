@@ -167,6 +167,7 @@ async def study(scripts, series=None):
     from mcp_session import (
         open_session,
         available_tools,
+        response_context,
         response_failed,
         resolve_jar,
         verified,
@@ -206,7 +207,7 @@ async def study(scripts, series=None):
             response = await session.call_tool(name, args)
             p = json.loads(response.content[0].text)
             if (
-                response_failed(response)
+                response_failed(response, **response_context(name, args))
                 or p["status"] != "success"
                 or p["tool"] != name
                 or p["provenance"]["converged"] is not True

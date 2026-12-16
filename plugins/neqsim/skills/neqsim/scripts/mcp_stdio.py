@@ -25,6 +25,7 @@ from mcp_session import (
     java_environment,
     load_record,
     payloads_failed,
+    response_context,
     read_arguments,
     validate_arguments,
     resolve_jar,
@@ -203,7 +204,7 @@ class StdioSession:
             seen.add(cursor)
 
 
-def checked_payloads(response, *, batch=None):
+def checked_payloads(response, *, batch=None, hydrate=None):
     """Parse the envelope once for both status checks and optional replay."""
     if response.get("isError"):
         return None
@@ -216,11 +217,11 @@ def checked_payloads(response, *, batch=None):
                 continue
             except ValueError:
                 return None
-    return None if payloads_failed(payloads, batch=batch) else payloads
+    return None if payloads_failed(payloads, batch=batch, hydrate=hydrate) else payloads
 
 
-def engineering_failed(response, *, batch=None):
-    return checked_payloads(response, batch=batch) is None
+def engineering_failed(response, *, batch=None, hydrate=None):
+    return checked_payloads(response, batch=batch, hydrate=hydrate) is None
 
 
 def start(java, *, jar=None):
@@ -566,19 +567,13 @@ def main():
                 response = invoke(session, name, case)
                 print(json.dumps(response, ensure_ascii=False, allow_nan=False))
                 failed = (
-                    engineering_failed(
-                        response, batch=case if name == "runBatch" else None
-                    )
+                    engineering_failed(response, **response_context(name, case))
                     or failed
                 )
             return int(failed)
         response = invoke(session, name, arguments)
         print(json.dumps(response, ensure_ascii=False, allow_nan=False))
-        return int(
-            engineering_failed(
-                response, batch=arguments if name == "runBatch" else None
-            )
-        )
+        return int(engineering_failed(response, **response_context(name, arguments)))
 
 
 if __name__ == "__main__":

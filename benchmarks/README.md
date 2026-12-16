@@ -295,6 +295,18 @@ echo '{"flowAssuranceJson":{"analysis":"hydrateRiskMap","model":"CPA","component
 | 2.5 | 60 | 8 | −0.146 | 7.946 |
 | 5 | 45 | 7 | 1.591 | 9.617 |
 
+For a negative handoff trial, remove the middle station from a copy of
+the reply and adjust the count and summary for the two remaining rows.
+Keep the original three-point request. Run `python tests/test_hydrate.py`
+to exercise this case through both response checkers. The client must
+flag failure even if the server gate passed. It also checks the order,
+distance, pressure and operating temperature of every station, the
+signed difference to 1e-7 K, minimum margin, count of critical stations
+and worst reported risk. This checks the returned labels for consistency.
+NeqSim owns the risk thresholds. Keep the original input and review flag
+because the profile does not echo the feed or the model. Matching
+coordinates alone cannot rule out a result from another feed.
+
 These are synthetic stations with excess water, independent of the
 hydraulic example. Compare 0.90 methane and 0.10 water with the feed in
 the command. The 3.31.0 mapper calls operating minus equilibrium

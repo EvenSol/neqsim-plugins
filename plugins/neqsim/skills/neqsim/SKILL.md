@@ -42,9 +42,13 @@ of `km`, `pressure_bara`, `temperature_C` objects. Include water and any
 MEG in the feed. Do not assume an aqueous weight fraction is a total
 mole fraction. The runner ignores `analysisConfig` for this analysis.
 Stop on ambiguous units, missing points or unknown temperatures. Compare
-each returned location and state to the request. Report operating minus
-hydrate temperature in K and preserve the review flag. Negative means
-below equilibrium. Do not infer formation time or an injection rate.
+each returned location and state to the request. The client checks station
+order, signed margins and the summary. Stop on a nonzero exit or a router
+result with `failed: true`, even if the raw server response says success.
+Keep that response for diagnosis and retain the review flag. The hydrate
+profile does not echo the feed or model, so keep the original request.
+Report operating temperature minus hydrate temperature in K. A negative
+margin means the operating temperature is below equilibrium. Do not infer formation time or an injection rate.
 
 For the separate native `runBatch` tool, use one object with base
 `components`, `eos`, `flashType` and 1–500 entries in `cases`. In each

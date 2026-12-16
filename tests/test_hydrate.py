@@ -165,6 +165,125 @@ class HydrateStudy(unittest.TestCase):
         self.assertIn("Invalid case 2", r.stderr)
         self.assertIn("analysisConfig", r.stderr)
 
+    def profile_reply(self):
+        rows = [
+            dict(
+                distance_km=p["km"],
+                pressure_bara=p["pressure_bara"],
+                actualTemperature_C=p["temperature_C"],
+                hydrateTemperature_C=11,
+                subcooling_C=p["temperature_C"] - 11,
+                riskLevel="CRITICAL",
+            )
+            for p in HYDRATE_POINTS
+        ]
+        return dict(
+            tool=TOOL,
+            analysis="hydrateRiskMap",
+            status="success",
+            qualityGate={"verdict": "passed", "engineeringReviewRequired": True},
+            provenance={"converged": True},
+            warnings=["review"],
+            data=dict(
+                totalPoints=3,
+                unknownPointCount=0,
+                profile=rows,
+                criticalPointCount=3,
+                overallRisk="CRITICAL",
+                minimumSubcooling_C=-4,
+            ),
+        )
+
+    def test_station_and_summary_integrity(self):
+        from mcp_session import response_context, response_failed
+        from mcp_stdio import engineering_failed
+
+        def check(failed, reply, spec=self.spec):
+            for encoded in (spec, json.dumps(spec)):
+                ctx = response_context(TOOL, {"flowAssuranceJson": encoded})
+                sdk = SimpleNamespace(
+                    isError=False, structuredContent=reply, content=[]
+                )
+                raw = {"content": [{"type": "text", "text": json.dumps(reply)}]}
+                self.assertEqual(response_failed(sdk, **ctx), failed)
+                self.assertEqual(engineering_failed(raw, **ctx), failed)
+
+        valid = self.profile_reply()
+        check(False, valid)
+        check(
+            False,
+            dict(
+                valid,
+                qualityGate={"verdict": "warning", "engineeringReviewRequired": True},
+            ),
+        )
+        # A self-consistent two-row response still omits the middle station.
+        short = deepcopy(valid)
+        del short["data"]["profile"][1]
+        short["data"].update(totalPoints=2, criticalPointCount=2)
+        check(True, short)
+        check(True, dict(valid, analysis="waxAppearance"))
+        check(True, dict(valid, provenance={}))
+        check(
+            True,
+            dict(
+                valid,
+                qualityGate={"verdict": "passed", "engineeringReviewRequired": False},
+            ),
+        )
+        for field, value in (
+            ("minimumSubcooling_C", 4),
+            ("criticalPointCount", 2),
+            ("overallRisk", "LOW"),
+            ("profile", list(reversed(valid["data"]["profile"]))),
+        ):
+            with self.subTest(field=field):
+                check(True, dict(valid, data={**valid["data"], field: value}))
+        for field, value in (
+            ("distance_km", 0),
+            ("pressure_bara", 75),
+            ("actualTemperature_C", 9),
+            ("subcooling_C", 3),
+        ):
+            changed = deepcopy(valid)
+            changed["data"]["profile"][1][field] = value
+            with self.subTest(field=field):
+                check(True, changed)
+
+        single = {k: v for k, v in self.spec.items() if k != "profilePoints"}
+        single.update(pressure_bara=75, temperature_C=10)
+        valid["data"].update(
+            totalPoints=1, criticalPointCount=1, minimumSubcooling_C=-1
+        )
+        del valid["data"]["profile"][1:]
+        check(False, valid, single)
+        valid["data"]["profile"][0]["distance_km"] = 1
+        check(True, valid, single)
+
+    def test_router_preserves_failed_handoff_without_retry(self):
+        import local_first
+
+        spec = {"flowAssuranceJson": json.dumps(self.spec)}
+        valid = self.profile_reply()
+        conflict = dict(valid, warnings=[])
+        for reply in (
+            {"content": []},
+            {
+                "content": [{"type": "text", "text": json.dumps(conflict)}],
+                "structuredContent": valid,
+            },
+        ):
+            with (
+                patch("mcp_session.sdk_supported", return_value=False),
+                patch("mcp_stdio.call", return_value=reply) as dispatch,
+                patch.object(local_first, "direct_lab") as direct,
+            ):
+                result = asyncio.run(local_first.execute(TOOL, spec))
+                self.assertTrue(result["failed"])
+                self.assertEqual(result["response"], reply)
+                dispatch.assert_called_once()
+                direct.assert_not_called()
+
     def test_partial_profile_must_fail_even_with_passing_gate(self):
         from mcp_session import response_failed
         from mcp_stdio import engineering_failed
