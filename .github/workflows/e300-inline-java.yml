@@ -1,4 +1,4 @@
-name: Qualify inline E300 with pinned core candidate
+name: Qualify inline E300 with merged MCP runner
 
 on:
   pull_request:
@@ -7,23 +7,24 @@ on:
       - "plugins/neqsim/skills/neqsim/references/e300-train.e300"
       - "plugins/neqsim/skills/neqsim/references/e300-train.json"
       - "plugins/neqsim/skills/neqsim/references/e300-train.xml"
+      - "docs/local-session.md"
       - ".github/workflows/e300-inline-java.yml"
 
 permissions:
   contents: read
 
 jobs:
-  pinned-runner:
+  merged-runner:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - name: Check out plugin
         uses: actions/checkout@v4
-      - name: Check out exact NeqSim core base
+      - name: Check out exact merged NeqSim core
         uses: actions/checkout@v4
         with:
           repository: equinor/neqsim
-          ref: b14719d1940fda233f445ee1db0d8223df26b6ab
+          ref: c8fc8749f48e7edbf29d5e798e5c111be75ee049
           path: neqsim-core
       - uses: actions/setup-java@v4
         with:
@@ -33,46 +34,57 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Apply and gate minimal MCP E300 preflight candidate
-        working-directory: neqsim-core
+      - name: Build and extract exact public session package
+        env:
+          NEQSIM_PLUGIN_ROOT: ${{ runner.temp }}/neqsim-package
         run: |
+          python -m pip install PyYAML==6.0.3
+          python tools/build.py --fetch --workspace "$RUNNER_TEMP/neqsim-sources"
           python - <<'PY'
+          import os
           from pathlib import Path
+          from zipfile import ZipFile
 
-          path = Path("src/main/java/neqsim/mcp/runners/Validator.java")
-          source = path.read_text(encoding="utf-8")
-          replacements = {
-              '} else if (!fluidDef.has("characterizedComponents") && !fluidDef.has("e300FilePath")) {':
-                  '} else if (!fluidDef.has("characterizedComponents") && !fluidDef.has("e300FilePath")\n'
-                  '        && !fluidDef.has("e300")) {',
-              '"Fluid block has no \'components\', \'characterizedComponents\' or \'e300FilePath\'"':
-                  '"Fluid block has no \'components\', \'characterizedComponents\', \'e300FilePath\' or \'e300\'"',
-              '"Add a components map, characterizedComponents array, or an e300FilePath " + "to the fluid definition"':
-                  '"Add a components map, characterizedComponents array, an e300FilePath, or a checksum-verified e300 "'
-                  ' + "object to the fluid definition"',
-          }
-          for old, new in replacements.items():
-              if source.count(old) != 1:
-                  raise SystemExit(f"Expected exactly one stale MCP preflight fragment: {old}")
-              source = source.replace(old, new)
-          path.write_text(source, encoding="utf-8")
+          archive = Path("dist/neqsim.zip")
+          target = Path(os.environ["NEQSIM_PLUGIN_ROOT"])
+          if not archive.is_file():
+              raise SystemExit(f"Missing public session archive: {archive}")
+          if target.exists():
+              raise SystemExit(f"Refusing to replace package directory: {target}")
+          target.mkdir()
+          with ZipFile(archive) as bundle:
+              for member in bundle.infolist():
+                  destination = (target / member.filename).resolve()
+                  if target.resolve() not in destination.parents and destination != target.resolve():
+                      raise SystemExit(f"Unsafe package member: {member.filename}")
+              bundle.extractall(target)
+          required = (
+              "plugin.json",
+              ".codex-plugin/plugin.json",
+              ".claude-plugin/plugin.json",
+              "skills/neqsim/scripts/e300_case.py",
+              "skills/neqsim/references/e300-train.json",
+              "skills/neqsim/references/e300-train.xml",
+              "skills/neqsim/references/e300-train.e300",
+          )
+          missing = [name for name in required if not (target / name).is_file()]
+          if missing:
+              raise SystemExit(f"Packaged session is incomplete: {missing}")
           PY
-          python devtools/run_spotless.py apply
-          python devtools/run_spotless.py check
-          python devtools/check_documentation_search.py
-          git diff --check
-          git diff -- src/main/java/neqsim/mcp/runners/Validator.java > ../mcp-e300-preflight-candidate.patch
-          test -s ../mcp-e300-preflight-candidate.patch
-          sha256sum ../mcp-e300-preflight-candidate.patch > ../mcp-e300-preflight-candidate.patch.sha256
-      - name: Build exact core candidate and independent MCP runner
+      - name: Build unchanged core and independent MCP runner
         working-directory: neqsim-core
         run: |
+          test "$(git rev-parse HEAD)" = "c8fc8749f48e7edbf29d5e798e5c111be75ee049"
+          test -z "$(git status --porcelain)"
           ./mvnw -B install -DskipTests -Dmaven.javadoc.skip=true
           cd neqsim-mcp-server
           ../mvnw -B package -DskipTests -Dmaven.javadoc.skip=true -Plocal-dev
+          test -z "$(git status --porcelain)"
       - name: Compare path and inline process reports
         env:
           NEQSIM_MCP_JAR: ${{ github.workspace }}/neqsim-core/neqsim-mcp-server/target/neqsim-mcp-server-1.0.0-SNAPSHOT-runner.jar
+          NEQSIM_PLUGIN_ARCHIVE: ${{ github.workspace }}/dist/neqsim.zip
+          NEQSIM_PLUGIN_ROOT: ${{ runner.temp }}/neqsim-package
           JAVA_TOOL_OPTIONS: -Xms32m -Xmx512m -XX:ActiveProcessorCount=2
         run: |
           python - <<'PY'
@@ -85,15 +97,22 @@ jobs:
           import time
           from pathlib import Path
 
-          root = Path.cwd()
-          script = root / "plugins/neqsim/skills/neqsim/scripts/e300_case.py"
+          checkout = Path.cwd()
+          package_root = Path(os.environ["NEQSIM_PLUGIN_ROOT"])
+          archive = Path(os.environ["NEQSIM_PLUGIN_ARCHIVE"])
+          script = package_root / "skills/neqsim/scripts/e300_case.py"
           refs = script.parent.parent / "references"
+          deck = refs / "e300-train.e300"
           runner = Path(os.environ["NEQSIM_MCP_JAR"])
-          patch = root / "mcp-e300-preflight-candidate.patch"
-          if not runner.is_file():
-              raise SystemExit(f"Missing runner: {runner}")
-          if not patch.is_file():
-              raise SystemExit(f"Missing candidate patch: {patch}")
+          for required in (archive, script, deck, runner):
+              if not required.is_file():
+                  raise SystemExit(f"Missing packaged qualification input: {required}")
+          plugin = json.loads(
+              (package_root / "plugin.json").read_text(encoding="utf-8")
+          )
+
+          def sha256(path):
+              return hashlib.sha256(path.read_bytes()).hexdigest()
 
           def run(command):
               start = time.perf_counter()
@@ -143,67 +162,99 @@ jobs:
               return value
 
           with tempfile.TemporaryDirectory() as folder:
-              case_file = Path(folder) / "train.case.json"
-              subprocess.check_call(
-                  [
-                      sys.executable,
-                      "-PS",
-                      script,
-                      "save",
-                      refs / "e300-train.json",
-                      refs / "e300-train.e300",
-                      case_file,
-                  ],
-                  env=os.environ,
-              )
-              path_raw, path_seconds, path_code, path_stderr = run(
-                  ["run", case_file]
-              )
-              inline_raw, inline_seconds, inline_code, inline_stderr = run(
-                  ["run", case_file, "--inline-e300"]
-              )
-              path_result = result(path_raw, "path", path_code, path_stderr)
-              inline_result = result(
-                  inline_raw,
-                  "inline",
-                  inline_code,
-                  inline_stderr,
-              )
+              folder_path = Path(folder)
+              cases = {}
+              saved_payloads = {}
+              for source_format in ("json", "xml"):
+                  case_file = folder_path / f"train-{source_format}.case.json"
+                  subprocess.check_call(
+                      [
+                          sys.executable,
+                          "-PS",
+                          script,
+                          "save",
+                          refs / f"e300-train.{source_format}",
+                          deck,
+                          case_file,
+                      ],
+                      env=os.environ,
+                  )
+                  cases[source_format] = case_file
+                  saved_payloads[source_format] = json.loads(
+                      case_file.read_text(encoding="utf-8")
+                  )
 
-          if path_result["report"] != inline_result["report"]:
-              raise AssertionError("Inline E300 changed the complete process report")
-          evidence = path_result["report"]["massBalanceEvidence"]
-          if evidence["failedUnitCount"] != 0:
-              raise AssertionError(evidence)
-          encoded = json.dumps(
-              path_result["report"],
-              sort_keys=True,
-              separators=(",", ":"),
-          ).encode()
-          summary = {
-              "coreBaseCommit": "b14719d1940fda233f445ee1db0d8223df26b6ab",
-              "embeddedE300MergeCommit": "d2f1fe7e41bef87d8933e5791f0a3e05de3ee775",
-              "candidatePatchIsUnmerged": True,
-              "candidatePatchSha256": hashlib.sha256(patch.read_bytes()).hexdigest(),
-              "runnerSha256": hashlib.sha256(runner.read_bytes()).hexdigest(),
-              "reportSha256": hashlib.sha256(encoded).hexdigest(),
-              "pathElapsedSeconds": path_seconds,
-              "inlineElapsedSeconds": inline_seconds,
-              "failedUnitCount": evidence["failedUnitCount"],
-              "reportsIdentical": True,
-          }
+              if saved_payloads["json"] != saved_payloads["xml"]:
+                  raise AssertionError(
+                      "Equivalent compact JSON and XML produced different saved cases"
+                  )
+
+              reports = {}
+              timings = {}
+              for source_format, case_file in cases.items():
+                  for mode, extra in (
+                      ("path", []),
+                      ("inline", ["--inline-e300"]),
+                  ):
+                      raw, seconds, returncode, stderr = run(
+                          ["run", case_file, *extra]
+                      )
+                      label = f"{source_format}-{mode}"
+                      reports[label] = result(raw, label, returncode, stderr)
+                      timings[label] = seconds
+
+              reference_report = reports["json-path"]["report"]
+              for label, value in reports.items():
+                  if value["report"] != reference_report:
+                      raise AssertionError(
+                          f"{label} changed the complete process report"
+                      )
+
+              evidence = reference_report["massBalanceEvidence"]
+              if evidence["failedUnitCount"] != 0:
+                  raise AssertionError(evidence)
+              encoded = json.dumps(
+                  reference_report,
+                  sort_keys=True,
+                  separators=(",", ":"),
+              ).encode()
+              summary = {
+                  "coreCommit": "c8fc8749f48e7edbf29d5e798e5c111be75ee049",
+                  "embeddedE300MergeCommit": "d2f1fe7e41bef87d8933e5791f0a3e05de3ee775",
+                  "candidateArtifactIsRelease": False,
+                  "packagedSessionQualified": True,
+                  "pluginVersion": plugin["version"],
+                  "pluginArchiveSha256": sha256(archive),
+                  "runnerSha256": sha256(runner),
+                  "deckSha256": sha256(deck),
+                  "savedJsonCaseSha256": sha256(cases["json"]),
+                  "savedXmlCaseSha256": sha256(cases["xml"]),
+                  "savedCasesEquivalent": True,
+                  "reportSha256": hashlib.sha256(encoded).hexdigest(),
+                  "jsonPathElapsedSeconds": timings["json-path"],
+                  "jsonInlineElapsedSeconds": timings["json-inline"],
+                  "xmlPathElapsedSeconds": timings["xml-path"],
+                  "xmlInlineElapsedSeconds": timings["xml-inline"],
+                  "failedUnitCount": evidence["failedUnitCount"],
+                  "allFourReportsIdentical": True,
+              }
           Path("inline-e300-evidence.json").write_text(
               json.dumps(summary, indent=2) + "\n",
               encoding="utf-8",
           )
+          Path("neqsim-mcp-runner.jar.sha256").write_text(
+              f"{summary['runnerSha256']}  {runner.name}\n",
+              encoding="utf-8",
+          )
           print(json.dumps(summary, sort_keys=True))
           PY
-      - name: Upload candidate parity evidence
+      - name: Upload merged-runner qualification evidence
         uses: actions/upload-artifact@v4
         with:
-          name: neqsim-e300-preflight-candidate-evidence-b14719d
+          name: neqsim-mcp-runner-c8fc8749-inline-e300
           retention-days: 14
           path: |
-            mcp-e300-preflight-candidate.patch
-            mcp-e300-preflight-candidate.patch.sha256
+            dist/neqsim.zip
+            neqsim-core/neqsim-mcp-server/target/neqsim-mcp-server-1.0.0-SNAPSHOT-runner.jar
+            neqsim-mcp-runner.jar.sha256
             inline-e300-evidence.json
