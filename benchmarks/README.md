@@ -234,6 +234,34 @@ near this pressure before considering any parameter change.
 n-butane and n-heptane. Transport 100 t/h at 75 bara and 35 °C through a
 5 km, 300 mm ID line climbing 30 m. Compare the two supported solvers.”
 
+To isolate case 02, ask “Report the natural gas phase envelope with SRK
+for the five-component feed above, including dew and bubble points, the
+critical point, cricondenbar and cricondentherm.” From the extracted
+`skills/neqsim` directory, run
+
+```sh
+python scripts/orchestrate.py --plan "Report the natural gas phase envelope"
+python scripts/mcp_stdio.py --describe getPhaseEnvelope
+echo '{"components":{"methane":0.85,"ethane":0.08,"propane":0.04,"n-butane":0.02,"n-heptane":0.01},"eos":"SRK"}' | python scripts/local_first.py getPhaseEnvelope
+```
+
+Expect the PVT agent, feed check and pinned core envelope skill. Inspect
+the model and preserve the review requirement. Requesting `mixingRule`
+must stop before dispatch with the 3.31.0 binding. An incomplete feed
+must fail even when supplied as a JSON string.
+
+From the repository root, `python benchmarks/flow.py flow.json` saves the
+workflow plan, runner hash, model, warnings, startup and envelope call times.
+The Linux peak RSS covers the shared runner for all three cases. It excludes
+the separate Java comparison and is unavailable on other platforms.
+The benchmark compares
+the same SRK state sequence with [direct Java](../tests/EnvelopeReference.java)
+on the verified runner. It checks branch identity, ordering, feed and three
+characteristic points. The 1e-7 K and 1e-7 bara absolute limits allow
+roundoff in same-build transport while remaining below displayed precision.
+These checks do not qualify the EOS against experiments or establish that
+every mixture has two complete branches.
+
 The extracted session runs both dew and bubble branches and verifies positive
 finite P and T, temperature conversion and pressure drop. For the two-fluid
 case it integrates liquid holdup over 20 equal cells and compares against

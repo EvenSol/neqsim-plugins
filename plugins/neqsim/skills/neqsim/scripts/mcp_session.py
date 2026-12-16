@@ -215,8 +215,9 @@ def _validate_feed(feed):
     """A batch override replaces the whole feed, not individual fractions."""
     if not isinstance(feed, dict):
         raise ValueError("Expected a JSON object for flash components")
-    # NeqSimTools.runFlash advertises mole fractions. FlashRunner adds
-    # component amounts, so a partial feed can otherwise be silently
+    # NeqSimTools advertises mole fractions for flashes and envelopes.
+    # FlashRunner and PhaseEnvelopeRunner take component amounts,
+    # so a partial feed can otherwise be silently
     # rescaled. Match the total tolerance of the pinned community
     # neqsim-fluid-quality-check (FluidQualityChecker.__init__). Leave
     # species resolution and the engineering assessment to their owners.
@@ -286,7 +287,10 @@ def validate_arguments(name, arguments):
     """Check both MCP encodings without changing the submitted values."""
     if not isinstance(arguments, dict):
         raise ValueError("Expected JSON object arguments")
-    if name in ("runFlash", "runBatch") and "components" in arguments:
+    if (
+        name in ("runFlash", "runBatch", "getPhaseEnvelope")
+        and "components" in arguments
+    ):
         _validate_feed(_decode(arguments["components"]))
     if name == "runBatch":
         cases = _decode(arguments.get("cases"))
@@ -303,13 +307,13 @@ def validate_arguments(name, arguments):
 
 
 def check_flash_fields(name, arguments, tool):
-    """Check the discovered flash tool signature before sending any tool calls.
+    """Check the discovered flash or phase envelope signature before sending any tool calls.
 
     The 3.31.0 MCP binding can ignore extra fields such as mixingRule.
     Use the actual discovery result so a newer runner can advertise more
     options. Do not strip a field or silently substitute the server default.
     """
-    if name not in ("runFlash", "runBatch"):
+    if name not in ("runFlash", "runBatch", "getPhaseEnvelope"):
         return
     schema = tool.get("inputSchema") if isinstance(tool, dict) else tool.inputSchema
     properties = schema.get("properties") if isinstance(schema, dict) else None
@@ -452,6 +456,40 @@ def _batch_failed(payload, batch):
     return False
 
 
+def _incomplete_envelope(payload):
+    """Check the response contract, without deciding whether a curve is physical.
+
+    PhaseEnvelopeRunner in 3.31.0 can return success and a warning for
+    zero points. Never present that or a trimmed curve as a completed run.
+    """
+    data = payload.get("data")
+    if not isinstance(data, dict) or payload.get("status") != "success":
+        return True
+    points = data.get("envelope")
+    count = data.get("numberOfPoints")
+    if (
+        not isinstance(points, list)
+        or not points
+        or type(count) is not int
+        or count != len(points)
+    ):
+        return True
+    truncation = payload.get("truncation", {})
+    if not isinstance(truncation, dict) or truncation.get("truncated"):
+        return True
+    for point in points:
+        if not isinstance(point, dict) or point.get("branch") not in ("dew", "bubble"):
+            return True
+        for key in ("pressure_bara", "temperature_K", "temperature_C"):
+            value = point.get(key)
+            if type(value) not in (int, float) or not -math.inf < value < math.inf:
+                return True
+    for key in ("model", "numberOfPoints", "envelope", "criticalPoints"):
+        if key in payload and payload[key] != data.get(key):
+            return True
+    return False
+
+
 def payloads_failed(payloads, *, batch=None):
     if batch is not None:
         records = [p for p in payloads if isinstance(p, dict)]
@@ -464,6 +502,8 @@ def payloads_failed(payloads, *, batch=None):
     for payload in payloads:
         if not isinstance(payload, dict):
             continue
+        if payload.get("tool") == "getPhaseEnvelope" and _incomplete_envelope(payload):
+            return True
         if payload.get("success") is False or payload.get("converged") is False:
             return True
         if str(payload.get("status")).lower() in {

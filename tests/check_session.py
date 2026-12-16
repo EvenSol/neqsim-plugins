@@ -85,6 +85,30 @@ def check_flash_batch(scripts, example):
         assert "Traceback" not in rejected.stderr, rejected.stderr
 
 
+def check_envelope_options(scripts):
+    # The pinned Java binding ignores extra arguments. A later unsupported
+    # setting must stop the whole input before the first tool invocation.
+    args = {
+        "components": {"methane": 0.85, "ethane": 0.10, "propane": 0.05},
+        "eos": "SRK",
+    }
+    bad = dict(args, mixingRule=7)
+    for cli, request in (
+        (["-I", "-S", scripts / "mcp_stdio.py", "--batch"], [args, bad]),
+        ([scripts / "local_first.py"], bad),
+    ):
+        result = subprocess.run(
+            [sys.executable, *cli, "getPhaseEnvelope"],
+            input=json.dumps(request),
+            text=True,
+            capture_output=True,
+        )
+        assert result.returncode and not result.stdout
+        assert (
+            "Fields not advertised by getPhaseEnvelope: mixingRule" in result.stderr
+        ), result.stderr
+
+
 def check_native_batch(scripts, example):
     """Compare runBatch to the fixed case and retain a model warning and partial failure."""
     case = json.loads(example.read_bytes())
@@ -423,6 +447,7 @@ def main():
         assert stdio_payload["status"] == "success"
         assert stdio_payload["provenance"]["converged"]
         check_flash_batch(scripts, example)
+        check_envelope_options(scripts)
         check_native_batch(scripts, example)
         advertised = json.loads(
             run(sys.executable, "-S", scripts / "mcp_stdio.py", "--list")
@@ -605,6 +630,7 @@ def main():
     for test in (
         "test_public_sources.py",
         "test_catalog_discovery.py",
+        "test_envelope.py",
         "test_workflow_registry.py",
         "test_pvt_handoff.py",
         "test_flow_runner.py",

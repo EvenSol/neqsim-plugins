@@ -23,6 +23,79 @@ import local_first
 from mcp_session import available_tools
 
 
+class EnvelopeTest(unittest.TestCase):
+    def test_envelope_feed_and_options(self):
+        from mcp_session import validate_arguments, check_flash_fields
+
+        name = "getPhaseEnvelope"
+        schema = {
+            "properties": {
+                "components": {"type": ["object", "string"]},
+                "eos": {"type": "string"},
+            },
+            "required": ["components", "eos"],
+        }
+        tool = {"inputSchema": schema}
+        feed = {"methane": 0.99999999, "ethane": 1e-8, "propane": 0}
+        for components in (feed, json.dumps(feed)):
+            request = dict(components=components, eos="SRK")
+            validate_arguments(name, request)
+            check_flash_fields(name, request, tool)
+            with self.assertRaisesRegex(ValueError, "mixingRule"):
+                check_flash_fields(name, dict(request, mixingRule=7), tool)
+            with self.assertRaisesRegex(ValueError, "Missing required"):
+                check_flash_fields(name, dict(components=components), tool)
+        for bad in (
+            {"methane": 0.85},
+            '{"methane":0.8,"methane":1}',
+            {"methane": True},
+        ):
+            with self.assertRaises(ValueError):
+                validate_arguments(name, dict(components=bad, eos="PR"))
+
+    def test_empty_trimmed_and_conflicting_envelopes(self):
+        data = dict(
+            model="SRK",
+            numberOfPoints=1,
+            envelope=[
+                {
+                    "branch": "dew",
+                    "temperature_K": 183,
+                    "temperature_C": -90.15,
+                    "pressure_bara": 1.2,
+                }
+            ],
+        )
+
+        def check(failed, body=data, **changes):
+            result = dict(
+                status="success", tool="getPhaseEnvelope", data=body, **changes
+            )
+            text = json.dumps(result)
+            self.assertEqual(
+                failed,
+                engineering_failed({"content": [{"type": "text", "text": text}]}),
+            )
+            self.assertEqual(
+                failed,
+                response_failed(
+                    SimpleNamespace(isError=False, content=[], structuredContent=result)
+                ),
+            )
+
+        check(False)
+        check(
+            True,
+            dict(data, envelope=[], numberOfPoints=0),
+            qualityGate={"verdict": "warning"},
+        )
+        check(True, dict(data, numberOfPoints=2))
+        check(True, truncation={"truncated": True})
+        check(True, model="PR")
+        check(True, envelope=[])
+        check(True, dict(data, envelope=[{"branch": "dew"}]))
+
+
 class BatchTest(unittest.TestCase):
     def setUp(self):
         self.case = {"temperature": {"value": 20, "unit": "C"}, "pressure": 40}

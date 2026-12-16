@@ -23,6 +23,15 @@ NeqSim 3.31.0 does not expose `mixingRule` through this tool. Never discard
 an unsupported option to obtain a successful response. Use a permitted
 direct API with the requested settings or report the limitation.
 
+For a natural gas phase envelope, resolve the PVT agent and the core
+`neqsim-phase-envelope` skill. Check the feed on the same mole fraction
+basis as runFlash. Discover `getPhaseEnvelope` first. In 3.31.0 it accepts
+only `components` and `eos`. Never drop a requested mixing rule or other
+option. Check the returned model, feed, convergence, warnings and point
+count before using the curve. Preserve branch labels and K, °C and bara.
+If a requested branch or extremum is missing, report the gap. Keep
+engineering review flags even when the calculation passes.
+
 For the separate native `runBatch` tool, use one object with base
 `components`, `eos`, `flashType` and 1–500 entries in `cases`. In each
 case write `"temperature":{"value":25,"unit":"C"}` and

@@ -88,15 +88,23 @@ def plan(request, refs=REFS):
         for name, (pattern, _, _) in ROLES.items()
         if re.search(pattern, request, re.I)
     }
+    envelope = re.search(
+        r"\b(?:phase[- ]envelopes?|cricondenbar|cricondentherm)\b", request, re.I
+    )
+    if envelope:
+        wanted.add("pvt-agent")
     specialist = "fluid-characterization-agent"
     if specialist in wanted:
         # A fluid report belongs to the PVT specialist. Do not schedule a
         # process study from words such as "well fluid" or "separator test".
         wanted = {specialist}
-    elif wanted == {"pvt-agent", "process-study-report"} and re.search(
-        r"\b(?:phase compositions?|phase fractions?|fugacit(?:y|ies)|flash results?)\b",
-        request,
-        re.I,
+    elif wanted == {"pvt-agent", "process-study-report"} and (
+        envelope
+        or re.search(
+            r"\b(?:phase compositions?|phase fractions?|fugacit(?:y|ies)|flash results?)\b",
+            request,
+            re.I,
+        )
     ):
         wanted.remove("process-study-report")
     if not wanted:
@@ -127,6 +135,16 @@ def plan(request, refs=REFS):
             "handoff": output,
             "skills": [compact(row) for row in selected["required_skills"]],
         }
+
+        if name == "pvt-agent" and envelope and specialist not in wanted:
+            # Resolve only when requested and preserve the community feed check.
+            target = registry.resolve(CORE, "skill", "neqsim-phase-envelope")
+            skills = result[name]["skills"]
+            for row in [*target["required_skills"], target["workflow"]]:
+                item = compact(row)
+                if item not in skills:
+                    skills.append(item)
+            result[name]["handoff"] = "checked feed and PT phase envelope for review"
 
         if name == specialist:
             result["pvt-agent"][

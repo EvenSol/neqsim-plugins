@@ -3,9 +3,12 @@
 import asyncio
 import json
 import math
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import perf_counter
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,6 +21,67 @@ GAS = {
 }
 
 
+def compare_envelope(data, reference):
+    """Check named branches and extrema for this fixed dry gas only."""
+    if data["model"] != "SRK" or data["feed"] != {
+        "basis": "mole_fraction",
+        "components": GAS,
+    }:
+        raise ValueError("Unexpected phase envelope feed or model")
+    points = data["envelope"]
+    if len(points) != data["numberOfPoints"] or {p["branch"] for p in points} != {
+        "bubble",
+        "dew",
+    }:
+        raise ValueError("Incomplete phase envelope")
+    actual = [(p["branch"], p) for p in points]
+    for label in ("criticalPoint", "cricondenbar", "cricondentherm"):
+        actual.append(
+            (
+                "criticalPoint1" if label == "criticalPoint" else label,
+                data["criticalPoints"][label],
+            )
+        )
+    peak_k = peak_bar = 0.0
+    for (branch, point), (label, t, p) in zip(actual, reference, strict=True):
+        kelvin, bara = point["temperature_K"], point["pressure_bara"]
+        if branch != label or not (0 < kelvin < math.inf and 0 < bara < math.inf):
+            raise ValueError("Invalid phase envelope branch or coordinate")
+        # Absolute 1e-7 K and bara allow roundoff on the same JVM build,
+        # well below the printed precision. This is an interface test only.
+        if not math.isclose(
+            kelvin - 273.15, point["temperature_C"], rel_tol=0, abs_tol=1e-7
+        ):
+            raise ValueError("Inconsistent temperature units")
+        peak_k = max(peak_k, abs(kelvin - t))
+        peak_bar = max(peak_bar, abs(bara - p))
+    if peak_k > 1e-7 or peak_bar > 1e-7:
+        raise ValueError("Envelope differs from direct Java")
+    return {"points": len(points), "max_abs_K": peak_k, "max_abs_bara": peak_bar}
+
+
+def direct_envelope(jar):
+    from mcp_session import java_environment
+
+    output = subprocess.check_output(
+        [
+            shutil.which("java") or "java",
+            "-cp",
+            jar,
+            ROOT / "tests/EnvelopeReference.java",
+        ],
+        text=True,
+        env=java_environment(),
+        timeout=120,
+    )
+    return [
+        (key, float(t), float(p))
+        for line in output.splitlines()
+        if line.startswith("PT ")
+        for _, key, t, p in [line.split()]
+    ]
+
+
 async def study(scripts):
     sys.path.insert(0, str(scripts))
     from mcp_session import (
@@ -27,17 +91,37 @@ async def study(scripts):
         resolve_jar,
         verified,
         RELEASE,
+        SHA256,
+        check_flash_fields,
+        validate_arguments,
     )
 
-    if not verified(resolve_jar()):
+    from mcp_stdio import client_version
+    from replay_water import runner_peak_rss_bytes
+    from orchestrate import plan
+
+    jar = resolve_jar()
+    if not verified(jar):
         raise ValueError("Expected pinned MCP runner")
-    results = {"release": RELEASE, "runs": []}
+    request = "Report the natural gas phase envelope with SRK for the specified five-component feed."
+    results = {
+        "release": RELEASE,
+        "runner_sha256": SHA256,
+        "plugin_version": client_version(),
+        "phase_envelope_request": request,
+        "phase_envelope_plan": plan(request),
+        "runs": [],
+    }
+    started = perf_counter()
     async with open_session() as session:
         tools = await available_tools(session)
+        results["startup_and_discovery_s"] = perf_counter() - started
 
         async def call(name, **args):
             if name not in tools:
                 raise ValueError(f"Missing {name}")
+            validate_arguments(name, args)
+            check_flash_fields(name, args, tools[name])
             response = await session.call_tool(name, args)
             p = json.loads(response.content[0].text)
             if (
@@ -51,17 +135,12 @@ async def study(scripts):
             results["runs"].append({"tool": name, "arguments": args, "response": p})
             return p["data"]
 
+        before = perf_counter()
         envelope = await call("getPhaseEnvelope", components=json.dumps(GAS), eos="SRK")
-        points = envelope["envelope"]
-        assert len(points) == envelope["numberOfPoints"]
-        assert {"bubble", "dew"} <= {p["branch"] for p in points}
-        for point in points:
-            assert (
-                0 < point["temperature_K"] < math.inf
-                and 0 < point["pressure_bara"] < math.inf
-            )
-            assert abs(point["temperature_K"] - 273.15 - point["temperature_C"]) < 1e-7
-        print("Phase envelope points", len(points))
+        results["phase_envelope_call_s"] = perf_counter() - before
+        provenance = results["runs"][0]["response"]["provenance"]
+        if provenance["model"] != "SRK" or provenance["mixingRule"] != "CLASSIC":
+            raise ValueError("Unexpected phase envelope provenance")
 
         base = {
             "components": GAS,
@@ -141,6 +220,13 @@ async def study(scripts):
                 inlet == 75 and 0 < outlet < inlet and abs(inlet - outlet - drop) < 1e-7
             )
             print(solver, "outlet (bara)", outlet)
+    # Read the high-water mark after the shared MCP process exits and
+    # before launching the direct Java reference in its own JVM.
+    results["flow_runner_peak_rss_bytes"] = runner_peak_rss_bytes()
+    results["phase_envelope_comparison"] = compare_envelope(
+        envelope, direct_envelope(jar)
+    )
+    print("SRK envelope vs direct Java", results["phase_envelope_comparison"])
     return results
 
 

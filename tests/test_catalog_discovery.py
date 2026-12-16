@@ -28,6 +28,50 @@ class Discovery(unittest.TestCase):
             check=True,
         )
 
+    def test_natural_gas_envelope_plan(self):
+        prompt = "Report the natural gas phase envelope"
+        result = self.search("natural gas phase envelope", "--details")
+        hit = next(
+            json.loads(line)
+            for line in result.stdout.splitlines()
+            if json.loads(line)["id"] == "neqsim-phase-envelope"
+        )
+        self.assertEqual(hit["repo"], "neqsim")
+        self.assertFalse(
+            self.search("natural gas phase envelope", "--source", "community").stdout
+        )
+
+        def plan(query):
+            return json.loads(
+                subprocess.check_output(
+                    [
+                        sys.executable,
+                        "-I",
+                        "-S",
+                        self.script.with_name("orchestrate.py"),
+                        "--plan",
+                        query,
+                    ],
+                    text=True,
+                )
+            )
+
+        for query in (prompt, "Find the cricondentherm", "PT phase-envelope diagram"):
+            with self.subTest(query=query):
+                roles = plan(query)
+                self.assertEqual([r["id"] for r in roles], ["pvt-agent"])
+                skills = {x["id"]: x for x in roles[0]["skills"]}
+                self.assertIn("neqsim-fluid-quality-check", skills)
+                self.assertIn(skills["neqsim-phase-envelope"]["revision"], hit["url"])
+        self.assertIn(
+            "process-engineer-agent",
+            [r["id"] for r in plan(prompt + " and size the separator")],
+        )
+        self.assertNotIn(
+            "neqsim-phase-envelope",
+            [s["id"] for s in plan("phase fractions")[0]["skills"]],
+        )
+
     def test_fields(self):
         index = json.loads(
             (self.script.parents[1] / "references/workflows.json").read_text()
