@@ -45,7 +45,7 @@ All inputs were invented. These runs show that the model builds and converges. T
 
 ## Known gaps (candidates for upstream)
 
-Until these are fixed in NeqSim, say them to the user before starting a study of this kind. Do not write plugin code around them.
+Until these are fixed in NeqSim, say them to the user before starting a study of this kind. Do not write plugin code around them. They are reported in [NeqSim-Colab #450](https://github.com/EvenSol/NeqSim-Colab/issues/450) (filed there because `equinor/neqsim` was not reachable; move it when access is available).
 
 - **Injection wells are liquid only.** The toolkit takes the injection fluid from the fixed id `injection_water` and binds injectors with `WellFlow.addLiquidInjectionZone`, which needs a single liquid phase. With a gas the injection service ends with `converged False` after 60 coupling iterations. Gas injection and gas lift lines cannot be studied with the toolkit. The library has the gas well law, a compressor edge and a choke edge.
 - **The specification check accepts what later stages cannot handle.** A gas in `injection_water`, wells without a template structure, and a study without an injection service all pass the check and fail after the cases are solved.
