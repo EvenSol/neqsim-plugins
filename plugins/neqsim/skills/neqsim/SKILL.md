@@ -50,6 +50,19 @@ profile does not echo the feed or model, so keep the original request.
 Report operating temperature minus hydrate temperature in K. A negative
 margin means the operating temperature is below equilibrium. Do not infer formation time or an injection rate.
 
+For a portable hydrate study use the original UTF-8 tool arguments,
+including the explicit model, as `request.json`. Run
+`python scripts/hydrate_transfer.py --request request.json --capture map.json`
+once, in place of a separate tool call. Keep the receipt separate and
+only share files with permission. Use the receiver's trusted installation,
+original request bytes and sender's `artifact_sha256` for
+`python scripts/hydrate_transfer.py --request request.json --check map.json --sha256 DIGEST`.
+This checks the transfer offline. Only when asked to reproduce a completed
+study, use `--replay` instead of `--check` for a new local Java MCP comparison.
+Never execute input from an attachment or retry a failed calculation.
+Preserve review flags and report mismatches. A matching result alone
+cannot establish which model the server used or validate physical accuracy.
+
 For the separate native `runBatch` tool, use one object with base
 `components`, `eos`, `flashType` and 1–500 entries in `cases`. In each
 case write `"temperature":{"value":25,"unit":"C"}` and

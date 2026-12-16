@@ -648,6 +648,17 @@ def _hydrate_mismatch(payload, requested):
         or _incomplete_hydrate_map(payload)
     ):
         return True
+    # The MCP server may add pipeline validation after the runner reports
+    # success. Do not let a passing outer gate conceal an explicit failure.
+    for field, flag in (("validation", "valid"), ("autoValidation", "passed")):
+        if field in payload:
+            check = payload[field]
+            if (
+                not isinstance(check, dict)
+                or check.get(flag) is not True
+                or check.get("errors", 0)
+            ):
+                return True
     data = payload["data"]
     rows = data["profile"]
     if len(rows) != len(requested):

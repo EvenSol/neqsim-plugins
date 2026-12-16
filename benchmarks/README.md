@@ -323,6 +323,63 @@ in the same CPA build. It does not represent experimental uncertainty.
 These tests do not validate inhibitor dosage, hydrate kinetics or the
 stable solid phase at subzero temperatures. The experimental screen below uses different, nominal aqueous compositions.
 
+#### Transfer and replay a hydrate map
+
+Ask “Save the inhibited three-station CPA profile so a second installation
+can reproduce it. Give me the receipt separately.” Save the following
+synthetic tool arguments as `request.json` in a writable study directory.
+Use the same file on both installations. Even whitespace changes its hash.
+
+```json
+{
+  "flowAssuranceJson": {
+    "analysis": "hydrateRiskMap",
+    "model": "CPA",
+    "components": {"methane": 0.891, "water": 0.099, "MEG": 0.01},
+    "profilePoints": [
+      {"km": 0, "pressure_bara": 75, "temperature_C": 10},
+      {"km": 2.5, "pressure_bara": 60, "temperature_C": 8},
+      {"km": 5, "pressure_bara": 45, "temperature_C": 7}
+    ]
+  }
+}
+```
+
+Use the trusted script from each extracted `skills/neqsim` directory.
+Choose a new output file on a filesystem supporting hard links. On the
+sender run
+
+```sh
+python -I -S scripts/hydrate_transfer.py --request request.json --capture map.json
+```
+
+The result contains the MCP payload and client-recorded identity, including
+the input hash, package version, source pins and pinned runner digest.
+Handle the map and request as study data. On the receiver use the original
+request and replace DIGEST with the sender's separate `artifact_sha256`.
+Do not regenerate it from the received file.
+
+```sh
+python -I -S scripts/hydrate_transfer.py --request request.json --check map.json --sha256 DIGEST
+python -I -S scripts/hydrate_transfer.py --request request.json --replay map.json --sha256 DIGEST
+```
+
+The first command returns `transfer_checked` without Java. It checks the
+file and original input but cannot authenticate the sender. Only use the
+second when explicitly repeating a completed calculation. It verifies the
+transfer before starting the pinned local runner, sends only the separately
+supplied original request and compares the full result including warnings
+and review flags. Expect `replayed` for three stations. Object key order and
+provenance clocks may vary. Small numerical changes can fail the exact
+comparison and require review.
+
+For a negative test, change the input to the untreated feed while keeping
+the same stations. The original map must fail before Java starts. The
+extracted-package test also simulates a sender that mislabeled a real
+untreated result with the inhibited request hash and recalculated the
+file digest. Only fresh execution detects that mismatch. Equal outputs
+cannot prove the feed or model used by the server.
+
 #### Experimental comparison
 
 For a separate local comparison, transcribe the DW, MEG10 and MEG20
