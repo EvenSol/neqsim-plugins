@@ -32,6 +32,20 @@ count before using the curve. Preserve branch labels and K, °C and bara.
 If a requested branch or extremum is missing, report the gap. Keep
 engineering review flags even when the calculation passes.
 
+For hydrate margins use the PVT check and hydrate screening agent.
+Use local Java `runFlowAssurance` with `flowAssuranceJson.analysis` set to
+`hydrateRiskMap` for the equilibrium calculation. The community screening
+examples alone cannot predict a hydrate curve. In 3.31.0 use explicit
+`model` (for example `CPA`), `components` on a confirmed molar basis and
+either `temperature_C` and `pressure_bara` or a `profilePoints` array
+of `km`, `pressure_bara`, `temperature_C` objects. Include water and any
+MEG in the feed. Do not assume an aqueous weight fraction is a total
+mole fraction. The runner ignores `analysisConfig` for this analysis.
+Stop on ambiguous units, missing points or unknown temperatures. Compare
+each returned location and state to the request. Report operating minus
+hydrate temperature in K and preserve the review flag. Negative means
+below equilibrium. Do not infer formation time or an injection rate.
+
 For the separate native `runBatch` tool, use one object with base
 `components`, `eos`, `flashType` and 1–500 entries in `cases`. In each
 case write `"temperature":{"value":25,"unit":"C"}` and

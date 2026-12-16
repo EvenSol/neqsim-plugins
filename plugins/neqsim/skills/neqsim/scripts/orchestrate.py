@@ -30,8 +30,13 @@ ROLES = {
         ("pvt-agent",),
         "host inlet",
     ),
+    "hydrate-screening-agent": (
+        r"\bhydrates?\b",
+        ("pvt-agent",),
+        "hydrate equilibrium margins for review",
+    ),
     "flow-assurance-engineer-agent": (
-        r"hydrate|wax|flow assurance",
+        r"wax|flow assurance",
         ("pvt-agent",),
         "operating margins",
     ),
@@ -93,6 +98,17 @@ def plan(request, refs=REFS):
     )
     if envelope:
         wanted.add("pvt-agent")
+    if "hydrate-screening-agent" in wanted:
+        # A hydrate screen alone needs neither an optimization nor a
+        # process report. Keep explicit process and combined studies.
+        if not re.search(r"optim|constraint|capacity|bottleneck", request, re.I):
+            wanted.discard("production-optimization-agent")
+        if wanted <= {
+            "hydrate-screening-agent",
+            "pvt-agent",
+            "process-study-report",
+        } and not re.search(r"pfd|process report", request, re.I):
+            wanted.discard("process-study-report")
     specialist = "fluid-characterization-agent"
     if specialist in wanted:
         # A fluid report belongs to the PVT specialist. Do not schedule a

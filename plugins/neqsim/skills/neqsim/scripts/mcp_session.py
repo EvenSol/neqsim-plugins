@@ -283,10 +283,99 @@ def _validate_batch_case(case, default_flash):
             raise ValueError(f"Expected a finite number for {key}")
 
 
+def _number(value):
+    return type(value) in (int, float) and -math.inf < value < math.inf
+
+
+def _hydrate_request(spec):
+    """Guard the nested 3.31.0 FlowAssuranceRunner.runHydrateRiskMap binding.
+
+    The advertised outer schema cannot describe which settings the chosen
+    analysis reads. Revisit this list when updating the runner pin.
+    """
+    # createFluid silently falls back to SRK for unknown names. Do not
+    # rewrite aliases (including CPA-SRK) or accept an ignored inhibitor.
+    model = spec.get("model", "SRK")
+    if not isinstance(model, str) or model.upper() not in (
+        "SRK",
+        "PR",
+        "CPA",
+        "GERG2008",
+        "PCSAFT",
+        "UMRPRU",
+    ):
+        raise ValueError("Unsupported hydrateRiskMap model for NeqSim 3.31.0")
+    if "analysisConfig" in spec and spec["analysisConfig"] != {}:
+        raise ValueError(
+            "hydrateRiskMap ignores analysisConfig in 3.31.0. "
+            "Supply a confirmed molar feed including any inhibitor in components."
+        )
+    unknown = spec.keys() - {
+        "analysis",
+        "analysisConfig",
+        "model",
+        "mixingRule",
+        "components",
+        "pressure_bara",
+        "temperature_C",
+        "profilePoints",
+    }
+    if unknown:
+        raise ValueError(
+            "Unsupported hydrateRiskMap fields: " + ", ".join(sorted(unknown))
+        )
+    feed = spec.get("components")
+    # This API uses addComponent(name, amount). Preserve the submitted
+    # molar basis, including deliberate zero and trace amounts.
+    if (
+        not isinstance(feed, dict)
+        or not feed
+        or any(
+            not key.strip() or not _number(amount) or amount < 0
+            for key, amount in feed.items()
+        )
+        or not any(feed.values())
+    ):
+        raise ValueError("Expected named nonnegative molar amounts in components")
+    if "profilePoints" in spec:
+        if "pressure_bara" in spec or "temperature_C" in spec:
+            raise ValueError(
+                "Use either profilePoints or one operating point, not both"
+            )
+        points = spec["profilePoints"]
+        if not isinstance(points, list) or not points:
+            raise ValueError("Expected nonempty profilePoints")
+    else:
+        points = [
+            {
+                "km": 0,
+                "pressure_bara": spec.get("pressure_bara"),
+                "temperature_C": spec.get("temperature_C"),
+            }
+        ]
+    for index, point in enumerate(points):
+        if (
+            not isinstance(point, dict)
+            or set(point) != {"km", "pressure_bara", "temperature_C"}
+            or not all(_number(value) for value in point.values())
+            or point["pressure_bara"] <= 0
+            or point["temperature_C"] <= -273.15
+        ):
+            raise ValueError(
+                f"Invalid hydrate point {index}. Use km, positive pressure_bara and temperature_C above absolute zero."
+            )
+
+
 def validate_arguments(name, arguments):
     """Check both MCP encodings without changing the submitted values."""
     if not isinstance(arguments, dict):
         raise ValueError("Expected JSON object arguments")
+    if name == "runFlowAssurance":
+        spec = _decode(arguments.get("flowAssuranceJson"))
+        if not isinstance(spec, dict):
+            raise ValueError("Expected flowAssuranceJson object")
+        if spec.get("analysis") == "hydrateRiskMap":
+            _hydrate_request(spec)
     if (
         name in ("runFlash", "runBatch", "getPhaseEnvelope")
         and "components" in arguments
@@ -307,13 +396,13 @@ def validate_arguments(name, arguments):
 
 
 def check_flash_fields(name, arguments, tool):
-    """Check the discovered flash or phase envelope signature before sending any tool calls.
+    """Check the discovered tool signature before sending any tool calls.
 
     The 3.31.0 MCP binding can ignore extra fields such as mixingRule.
     Use the actual discovery result so a newer runner can advertise more
     options. Do not strip a field or silently substitute the server default.
     """
-    if name not in ("runFlash", "runBatch", "getPhaseEnvelope"):
+    if name not in ("runFlash", "runBatch", "getPhaseEnvelope", "runFlowAssurance"):
         return
     schema = tool.get("inputSchema") if isinstance(tool, dict) else tool.inputSchema
     properties = schema.get("properties") if isinstance(schema, dict) else None
@@ -490,6 +579,41 @@ def _incomplete_envelope(payload):
     return False
 
 
+def _incomplete_hydrate_map(payload):
+    # FlowAssuranceRunner 3.31.0 flags an entirely unknown profile, but a
+    # partially unknown profile may still carry a passing quality gate.
+    data = payload.get("data")
+    if payload.get("status") != "success" or not isinstance(data, dict):
+        return True
+    rows = data.get("profile")
+    count = data.get("totalPoints")
+    truncation = payload.get("truncation", {})
+    if (
+        not isinstance(rows, list)
+        or not rows
+        or type(count) is not int
+        or count != len(rows)
+        or type(data.get("unknownPointCount")) is not int
+        or data["unknownPointCount"] != 0
+        or not isinstance(truncation, dict)
+        or truncation.get("truncated")
+    ):
+        return True
+    keys = (
+        "distance_km",
+        "pressure_bara",
+        "actualTemperature_C",
+        "hydrateTemperature_C",
+        "subcooling_C",
+    )
+    return any(
+        not isinstance(row, dict)
+        or row.get("riskLevel") not in ("LOW", "MEDIUM", "HIGH", "CRITICAL")
+        or not all(_number(row.get(key)) for key in keys)
+        for row in rows
+    )
+
+
 def payloads_failed(payloads, *, batch=None):
     if batch is not None:
         records = [p for p in payloads if isinstance(p, dict)]
@@ -502,6 +626,12 @@ def payloads_failed(payloads, *, batch=None):
     for payload in payloads:
         if not isinstance(payload, dict):
             continue
+        if (
+            payload.get("tool") == "runFlowAssurance"
+            and payload.get("analysis") == "hydrateRiskMap"
+            and _incomplete_hydrate_map(payload)
+        ):
+            return True
         if payload.get("tool") == "getPhaseEnvelope" and _incomplete_envelope(payload):
             return True
         if payload.get("success") is False or payload.get("converged") is False:

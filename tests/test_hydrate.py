@@ -1,0 +1,214 @@
+"""Case 03 client regression tests against the extracted session."""
+
+import asyncio
+from copy import deepcopy
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "benchmarks"))
+from flow import HYDRATE_FEEDS, HYDRATE_POINTS, compare_hydrates
+
+TOOL = "runFlowAssurance"
+
+
+class HydrateStudy(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        tmp = TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        with ZipFile(ROOT / "dist/neqsim.zip") as bundle:
+            bundle.extractall(tmp.name)
+        cls.scripts = Path(tmp.name) / "skills/neqsim/scripts"
+        sys.path.insert(0, str(cls.scripts))
+        cls.addClassCleanup(sys.path.remove, str(cls.scripts))
+
+    def setUp(self):
+        self.spec = dict(
+            analysis="hydrateRiskMap",
+            model="CPA",
+            components=HYDRATE_FEEDS[1],
+            profilePoints=HYDRATE_POINTS,
+        )
+
+    def test_specialist(self):
+        from orchestrate import plan
+
+        roles = plan("Screen and report hydrate margins with MEG")
+        self.assertEqual(
+            [r["id"] for r in roles], ["pvt-agent", "hydrate-screening-agent"]
+        )
+        self.assertEqual(roles[-1]["requires"], ["pvt-agent"])
+        self.assertIn("neqsim-meg-loop", [s["id"] for s in roles[-1]["skills"]])
+        combined = plan("Check hydrate and wax after process separation and optimize")
+        self.assertTrue(
+            {
+                "flow-assurance-engineer-agent",
+                "hydrate-screening-agent",
+                "production-optimization-agent",
+            }
+            <= {r["id"] for r in combined}
+        )
+
+    def test_no_dispatch_for_ignored_settings(self):
+        import local_first
+        from mcp_session import validate_arguments
+
+        for spec in (
+            self.spec,
+            dict(
+                self.spec,
+                components={"methane": 9, "water": 1, "MEG": 0, "nitrogen": 1e-8},
+            ),
+            {
+                "analysis": "waxAppearance",
+                "temperatureRange": {"startC": 1, "endC": 10},
+            },
+        ):
+            for encoded in (spec, json.dumps(spec)):
+                validate_arguments(TOOL, {"flowAssuranceJson": encoded})
+        with patch("mcp_session.sdk_supported") as sdk, patch.object(
+            local_first, "direct_lab"
+        ) as direct:
+            for change in (
+                {"analysisConfig": {"MEG_wt_pct": 20}},
+                {"inhibitor": "MEG"},
+                {"model": "CPA-SRK"},
+                {"pressure_bara": 75},
+                {"components": {"water": -1}},
+                {"profilePoints": []},
+                {"profilePoints": [dict(HYDRATE_POINTS[0], pressureUnit="barg")]},
+                {"profilePoints": [dict(HYDRATE_POINTS[0], temperature_C=False)]},
+                {"profilePoints": [dict(HYDRATE_POINTS[0], pressure_bara=0)]},
+            ):
+                spec = {**self.spec, **change}
+                for encoded in (spec, json.dumps(spec)):
+                    with self.subTest(change=change), self.assertRaises(ValueError):
+                        asyncio.run(
+                            local_first.execute(TOOL, dict(flowAssuranceJson=encoded))
+                        )
+            sdk.assert_not_called()
+            direct.assert_not_called()
+
+    def test_cli_rejects_second_case_before_first_call(self):
+        good = dict(flowAssuranceJson=self.spec)
+        bad = dict(
+            flowAssuranceJson=json.dumps(
+                dict(self.spec, analysisConfig={"MEG_wt_pct": 20})
+            )
+        )
+        r = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-S",
+                self.scripts / "mcp_stdio.py",
+                "--batch",
+                TOOL,
+            ],
+            input=json.dumps([good, bad]),
+            text=True,
+            capture_output=True,
+        )
+        self.assertNotEqual(r.returncode, 0)
+        self.assertFalse(r.stdout)
+        self.assertIn("Invalid case 2", r.stderr)
+        self.assertIn("analysisConfig", r.stderr)
+
+    def test_partial_profile_must_fail_even_with_passing_gate(self):
+        from mcp_session import response_failed
+        from mcp_stdio import engineering_failed
+
+        point = dict(
+            distance_km=0,
+            pressure_bara=75,
+            actualTemperature_C=10,
+            hydrateTemperature_C=11,
+            subcooling_C=-1,
+            riskLevel="CRITICAL",
+        )
+        data = dict(
+            totalPoints=2,
+            unknownPointCount=0,
+            profile=[point, dict(point, distance_km=1)],
+        )
+
+        def check(failed, **changes):
+            payload = dict(
+                tool=TOOL,
+                analysis="hydrateRiskMap",
+                status="success",
+                qualityGate={"verdict": "passed"},
+                data={**data, **changes},
+            )
+            self.assertEqual(
+                failed,
+                response_failed(
+                    SimpleNamespace(
+                        isError=False, structuredContent=payload, content=[]
+                    )
+                ),
+            )
+            self.assertEqual(
+                failed,
+                engineering_failed(
+                    {"content": [{"type": "text", "text": json.dumps(payload)}]}
+                ),
+            )
+
+        check(False)
+        check(True, unknownPointCount=1)
+        check(True, totalPoints=3)
+        for change in (
+            {"riskLevel": "UNKNOWN"},
+            {"hydrateTemperature_C": None},
+            {"pressure_bara": "NaN"},
+        ):
+            check(True, profile=[point, dict(point, **change)])
+
+    def test_comparison_requires_coordinates_and_signed_margin(self):
+        ref = {}
+        profiles = []
+        for feed, temp in zip(HYDRATE_FEEDS, (11, 2)):
+            rows = []
+            for pt in HYDRATE_POINTS:
+                ref[feed.get("MEG", 0), pt["pressure_bara"]] = temp
+                rows.append(
+                    dict(
+                        distance_km=pt["km"],
+                        pressure_bara=pt["pressure_bara"],
+                        actualTemperature_C=pt["temperature_C"],
+                        hydrateTemperature_C=temp,
+                        subcooling_C=pt["temperature_C"] - temp,
+                    )
+                )
+            profiles.append(
+                dict(
+                    profile=rows,
+                    totalPoints=3,
+                    unknownPointCount=0,
+                    minimumSubcooling_C=7 - temp,
+                )
+            )
+        self.assertEqual(compare_hydrates(profiles, ref)["depression_K"], [9] * 3)
+        for key, val in (
+            ("distance_km", 3),
+            ("pressure_bara", 7.5),
+            ("subcooling_C", 1),
+            ("hydrateTemperature_C", 11.1),
+        ):
+            changed = deepcopy(profiles)
+            changed[0]["profile"][0][key] = val
+            with self.assertRaises(ValueError):
+                compare_hydrates(changed, ref)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -270,8 +270,46 @@ results are separate examples, not a controlled method accuracy comparison.
 
 “Separately calculate the hydrate margin for 90/10 mol% methane and water
 at 75 bara and 35 °C.” The sign here is operating temperature minus equilibrium
-temperature. This is a different feed from the pipeline. Inhibitor sensitivity,
-kinetics and experimental validation remain open.
+temperature. This SRK check uses a different feed from the pipeline.
+
+### 03 — Compare two explicit CPA feeds
+
+“Screen the hydrate margin along a synthetic wet-gas line. Use a 9:1
+methane to water molar ratio. Compare no inhibitor with MEG at 1 mol% of
+the total feed. Use CPA for both and identify the minimum margin.”
+
+Run `python benchmarks/flow.py flow.json` with a new output name. The
+saved study includes the specialist plan, both requests, raw tool data,
+runner digest, timing and [direct Java check](../tests/HydrateReference.java).
+To exercise a single point from the extracted skill directory, run
+
+```sh
+python scripts/orchestrate.py --plan "Screen hydrate margins with MEG"
+python scripts/mcp_stdio.py --describe runFlowAssurance
+echo '{"flowAssuranceJson":{"analysis":"hydrateRiskMap","model":"CPA","components":{"methane":0.891,"water":0.099,"MEG":0.01},"pressure_bara":75,"temperature_C":10}}' | python scripts/local_first.py runFlowAssurance
+```
+
+| Distance (km) | Pressure (bara) | Operating (°C) | Margin without MEG (K) | Margin with MEG (K) |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 75 | 10 | −0.206 | 7.947 |
+| 2.5 | 60 | 8 | −0.146 | 7.946 |
+| 5 | 45 | 7 | 1.591 | 9.617 |
+
+These are synthetic stations with excess water, independent of the
+hydraulic example. Compare 0.90 methane and 0.10 water with the feed in
+the command. The 3.31.0 mapper calls operating minus equilibrium
+temperature `subcooling_C`. Check the sign and every station before finding
+the minimum. The inhibited minimum shifts to 2.5 km in this calculation.
+The difference between the first two inhibited margins is only about
+0.002 K, too small to establish a controlling location in a real line.
+
+The 3.31.0 [runner](https://github.com/equinor/neqsim/blob/d9957c3fe5cad6a209326be03cb62c761425e4e7/src/main/java/neqsim/mcp/runners/FlowAssuranceRunner.java)
+ignores `analysisConfig` for this analysis and defaults unfamiliar model
+names to SRK. The client must reject both a nonempty config and an unknown
+model before execution. The 1e-7 K comparison tolerance covers roundoff
+in the same CPA build. It does not represent experimental uncertainty.
+These tests do not validate inhibitor dosage, hydrate kinetics or the
+stable solid phase at subzero temperatures. Independent data remain open.
 
 ## 10 — Transient check
 

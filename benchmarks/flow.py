@@ -82,6 +82,85 @@ def direct_envelope(jar):
     ]
 
 
+HYDRATE_POINTS = [
+    {"km": 0, "pressure_bara": 75, "temperature_C": 10},
+    {"km": 2.5, "pressure_bara": 60, "temperature_C": 8},
+    {"km": 5, "pressure_bara": 45, "temperature_C": 7},
+]
+HYDRATE_FEEDS = [
+    {"methane": 0.90, "water": 0.10},
+    {"methane": 0.891, "water": 0.099, "MEG": 0.010},
+]
+
+
+def direct_hydrates(jar):
+    from mcp_session import java_environment
+
+    output = subprocess.check_output(
+        [
+            shutil.which("java") or "java",
+            "-cp",
+            jar,
+            ROOT / "tests/HydrateReference.java",
+        ],
+        text=True,
+        env=java_environment(),
+        timeout=120,
+    )
+    reference = {}
+    for line in output.splitlines():
+        if line.startswith("HYDRATE "):
+            _, meg, p, t = line.split()
+            key = (float(meg), float(p))
+            if key in reference or not math.isfinite(float(t)):
+                raise ValueError("Invalid direct hydrate reference")
+            reference[key] = float(t)
+    return reference
+
+
+def compare_hydrates(profiles, reference):
+    """Verify the six fixed states against a separate CPA invocation."""
+    peak = 0.0
+    margins = []
+    for feed, data in zip(HYDRATE_FEEDS, profiles, strict=True):
+        if data["unknownPointCount"] != 0 or data["totalPoints"] != len(HYDRATE_POINTS):
+            raise ValueError("Incomplete hydrate profile")
+        case = []
+        for point, row in zip(HYDRATE_POINTS, data["profile"], strict=True):
+            pressure = point["pressure_bara"]
+            operating = point["temperature_C"]
+            if (
+                row["distance_km"],
+                row["pressure_bara"],
+                row["actualTemperature_C"],
+            ) != (point["km"], pressure, operating):
+                raise ValueError("Hydrate profile coordinate mismatch")
+            boundary = row["hydrateTemperature_C"]
+            expected = reference[feed.get("MEG", 0), pressure]
+            # A same-release interface check, well below display resolution.
+            # HydrateRiskMapper uses actual minus equilibrium despite the field name.
+            if not math.isclose(boundary, expected, abs_tol=1e-7, rel_tol=0):
+                raise ValueError("Hydrate temperature differs from direct CPA")
+            margin = operating - boundary
+            if not math.isclose(margin, row["subcooling_C"], abs_tol=1e-7, rel_tol=0):
+                raise ValueError("Hydrate margin sign or value mismatch")
+            case.append(margin)
+            peak = max(peak, abs(boundary - expected))
+        if not math.isclose(
+            min(case), data["minimumSubcooling_C"], abs_tol=1e-7, rel_tol=0
+        ):
+            raise ValueError("Incorrect minimum hydrate margin")
+        margins.append(case)
+    depression = [b - a for a, b in zip(*margins, strict=True)]
+    if not all(d > 0 for d in depression):
+        raise ValueError("Expected a lower equilibrium temperature for this MEG feed")
+    return {
+        "max_abs_K": peak,
+        "operating_minus_hydrate_K": margins,
+        "depression_K": depression,
+    }
+
+
 async def study(scripts):
     sys.path.insert(0, str(scripts))
     from mcp_session import (
@@ -220,6 +299,22 @@ async def study(scripts):
                 inlet == 75 and 0 < outlet < inlet and abs(inlet - outlet - drop) < 1e-7
             )
             print(solver, "outlet (bara)", outlet)
+        question = "Screen hydrate margins with CPA for a 9:1 methane/water feed before and after adding MEG at 1 mol% of total feed."
+        results["hydrate_request"] = question
+        results["hydrate_plan"] = plan(question)
+        profiles = []
+        before = perf_counter()
+        for feed in HYDRATE_FEEDS:
+            spec = {
+                "analysis": "hydrateRiskMap",
+                "model": "CPA",
+                "components": feed,
+                "profilePoints": HYDRATE_POINTS,
+            }
+            profiles.append(
+                await call("runFlowAssurance", flowAssuranceJson=json.dumps(spec))
+            )
+        results["hydrate_calls_s"] = perf_counter() - before
     # Read the high-water mark after the shared MCP process exits and
     # before launching the direct Java reference in its own JVM.
     results["flow_runner_peak_rss_bytes"] = runner_peak_rss_bytes()
@@ -227,6 +322,8 @@ async def study(scripts):
         envelope, direct_envelope(jar)
     )
     print("SRK envelope vs direct Java", results["phase_envelope_comparison"])
+    results["hydrate_comparison"] = compare_hydrates(profiles, direct_hydrates(jar))
+    print("Hydrate profiles vs direct CPA", results["hydrate_comparison"])
     return results
 
 
