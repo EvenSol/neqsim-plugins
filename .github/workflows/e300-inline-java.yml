@@ -9,6 +9,17 @@ on:
       - "plugins/neqsim/skills/neqsim/references/e300-train.xml"
       - "docs/local-session.md"
       - ".github/workflows/e300-inline-java.yml"
+  push:
+    branches: [main]
+    paths:
+      - "plugins/neqsim/skills/neqsim/scripts/e300_case.py"
+      - "plugins/neqsim/skills/neqsim/references/e300-train.e300"
+      - "plugins/neqsim/skills/neqsim/references/e300-train.json"
+      - "plugins/neqsim/skills/neqsim/references/e300-train.xml"
+      - "docs/local-session.md"
+      - "RELEASE_NOTES.md"
+      - ".github/workflows/e300-inline-java.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -98,6 +109,18 @@ jobs:
           from pathlib import Path
 
           checkout = Path.cwd()
+          plugin_commit = subprocess.check_output(
+              ["git", "rev-parse", "HEAD"],
+              cwd=checkout,
+              text=True,
+          ).strip()
+          if plugin_commit != os.environ["GITHUB_SHA"]:
+              raise AssertionError(
+                  {
+                      "checkedOutPluginCommit": plugin_commit,
+                      "workflowPluginCommit": os.environ["GITHUB_SHA"],
+                  }
+              )
           package_root = Path(os.environ["NEQSIM_PLUGIN_ROOT"])
           archive = Path(os.environ["NEQSIM_PLUGIN_ARCHIVE"])
           script = package_root / "skills/neqsim/scripts/e300_case.py"
@@ -219,6 +242,10 @@ jobs:
                   separators=(",", ":"),
               ).encode()
               summary = {
+                  "pluginCommit": plugin_commit,
+                  "workflowEvent": os.environ["GITHUB_EVENT_NAME"],
+                  "workflowRef": os.environ["GITHUB_REF"],
+                  "workflowRunId": os.environ["GITHUB_RUN_ID"],
                   "coreCommit": "c8fc8749f48e7edbf29d5e798e5c111be75ee049",
                   "embeddedE300MergeCommit": "d2f1fe7e41bef87d8933e5791f0a3e05de3ee775",
                   "candidateArtifactIsRelease": False,
@@ -251,7 +278,7 @@ jobs:
       - name: Upload merged-runner qualification evidence
         uses: actions/upload-artifact@v4
         with:
-          name: neqsim-mcp-runner-c8fc8749-inline-e300
+          name: neqsim-mcp-runner-c8fc8749-inline-e300-${{ github.sha }}
           retention-days: 14
           path: |
             dist/neqsim.zip

@@ -649,5 +649,31 @@ class PortableMixer(unittest.TestCase):
             self.assertAlmostEqual(total, component(products, name), delta=total * 1e-7)
 
 
+class QualificationWorkflow(unittest.TestCase):
+    def test_default_branch_and_manual_triggers(self):
+        workflows = (
+            ROOT / ".github/workflows/e300-inline.yml",
+            ROOT / ".github/workflows/e300-inline-java.yml",
+        )
+        for workflow in workflows:
+            text = workflow.read_text(encoding="utf-8")
+            with self.subTest(workflow=workflow.name):
+                self.assertIn("  push:\n    branches: [main]\n", text)
+                self.assertIn("  workflow_dispatch:\n", text)
+
+        java = workflows[1].read_text(encoding="utf-8")
+        for evidence_field in (
+            '"pluginCommit": plugin_commit',
+            '"workflowEvent": os.environ["GITHUB_EVENT_NAME"]',
+            '"workflowRef": os.environ["GITHUB_REF"]',
+            '"workflowRunId": os.environ["GITHUB_RUN_ID"]',
+        ):
+            self.assertIn(evidence_field, java)
+        self.assertIn(
+            "name: neqsim-mcp-runner-c8fc8749-inline-e300-${{ github.sha }}",
+            java,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
