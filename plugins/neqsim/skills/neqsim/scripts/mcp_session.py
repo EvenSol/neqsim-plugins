@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+import math
 import os
 import shutil
 import sys
@@ -35,12 +36,20 @@ def sdk_supported():
     return installed.split(".")[0] == SDK_VERSION.split(".")[0]
 
 
-def verified(path):
+def file_sha256(path):
     with path.open("rb") as file:
         digest = hashlib.sha256()
         for chunk in iter(lambda: file.read(1024 * 1024), b""):
             digest.update(chunk)
-        return digest.hexdigest() == SHA256
+        return digest.hexdigest()
+
+
+def verified(path):
+    return file_sha256(path) == SHA256
+
+
+class OfflineRunnerMissing(FileNotFoundError):
+    """No cached release in offline mode. No server or tool has started."""
 
 
 def resolve_jar():
@@ -58,7 +67,9 @@ def resolve_jar():
     if target.exists() and verified(target):
         return target.resolve()
     if os.environ.get("NEQSIM_OFFLINE") == "1":
-        raise FileNotFoundError(
+        if target.exists() or target.is_symlink():
+            raise ValueError("Offline runner checksum mismatch")
+        raise OfflineRunnerMissing(
             "Offline mode requires a cached verified runner or NEQSIM_MCP_JAR"
         )
     with NamedTemporaryFile(dir=cache, delete=False) as temp:
@@ -146,6 +157,11 @@ async def main():
     action.add_argument("--describe", metavar="TOOL")
     action.add_argument("--call", metavar="TOOL", help="read JSON arguments from stdin")
     args = parser.parse_args()
+    if args.call:
+        try:
+            arguments = read_arguments(args.call)
+        except ValueError as exc:
+            parser.error(str(exc))
     async with open_session() as session:
         tools = await available_tools(session)
         if args.list:
@@ -158,9 +174,16 @@ async def main():
         if args.describe:
             print(json.dumps(tools[name].inputSchema, indent=2))
             return 0
-        response = await session.call_tool(name, json.load(sys.stdin))
+        try:
+            check_flash_fields(name, arguments, tools[name])
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        response = await session.call_tool(name, arguments)
         print(response.model_dump_json(by_alias=True, exclude_none=True))
-        return int(response_failed(response))
+        return int(
+            response_failed(response, batch=arguments if name == "runBatch" else None)
+        )
 
 
 def load_record(text):
@@ -177,10 +200,165 @@ def load_record(text):
     def invalid(_):
         raise ValueError("Nonfinite JSON constant")
 
-    return json.loads(text, object_pairs_hook=unique, parse_constant=invalid)
+    def finite(raw):
+        number = float(raw)
+        if not math.isfinite(number):
+            invalid(raw)
+        return number
+
+    return json.loads(
+        text, object_pairs_hook=unique, parse_constant=invalid, parse_float=finite
+    )
 
 
-def response_failed(response):
+def _validate_feed(feed):
+    """A batch override replaces the whole feed, not individual fractions."""
+    if not isinstance(feed, dict):
+        raise ValueError("Expected a JSON object for flash components")
+    # NeqSimTools advertises mole fractions for flashes and envelopes.
+    # FlashRunner and PhaseEnvelopeRunner take component amounts,
+    # so a partial feed can otherwise be silently
+    # rescaled. Match the total tolerance of the pinned community
+    # neqsim-fluid-quality-check (FluidQualityChecker.__init__). Leave
+    # species resolution and the engineering assessment to their owners.
+    if not feed or any(not isinstance(k, str) or not k.strip() for k in feed):
+        raise ValueError("Expected named flash components")
+    if any(type(x) not in (int, float) or not 0 <= x <= 1 for x in feed.values()):
+        raise ValueError("Expected numeric mole fractions from 0 to 1")
+    if abs(math.fsum(feed.values()) - 1.0) > 1e-6:
+        raise ValueError(
+            "Mole fractions must sum to 1 within 1e-6. Check the feed basis."
+        )
+
+
+def _decode(value):
+    return load_record(value) if isinstance(value, str) else value
+
+
+def _validate_batch_case(case, default_flash):
+    # NeqSim 3.31.0 NeqSimTools.runBatch passes cases through unchanged.
+    # BatchRunner.mergeJsonObjects overlays each object on the base flash.
+    # Only FlashRunner.run fields are consumed here. In particular a sibling
+    # temperatureUnit is ignored and a bare temperature is read as kelvin.
+    if not isinstance(case, dict):
+        raise ValueError("Expected a runBatch case object")
+    quantities = {"temperature", "pressure", "enthalpy", "entropy", "volume"}
+    extra = (
+        case.keys() - quantities - {"model", "mixingRule", "components", "flashType"}
+    )
+    if extra:
+        raise ValueError(
+            "Unsupported runBatch case fields: "
+            + ", ".join(sorted(extra))
+            + ". Use model inside a case and put units beside value in each quantity."
+        )
+    if "components" in case:
+        _validate_feed(case["components"])
+    for key in ("model", "flashType"):
+        if key in case and (not isinstance(case[key], str) or not case[key].strip()):
+            raise ValueError(f"Expected text for {key}")
+    if "mixingRule" in case:
+        rule = case["mixingRule"]
+        if type(rule) not in (str, int) or not str(rule).strip():
+            raise ValueError("Expected a mixing rule name or integer")
+    flash = case.get("flashType", default_flash)
+    spec = {"PH": "enthalpy", "PS": "entropy", "TV": "volume"}.get(flash)
+    if spec and spec not in case:
+        raise ValueError(f"{flash} requires {spec}")
+    for key in quantities.intersection(case):
+        if key not in ("temperature", "pressure", spec):
+            raise ValueError(f"{flash} does not use {key}")
+        value = case[key]
+        if isinstance(value, dict):
+            if (
+                set(value) != {"value", "unit"}
+                or not isinstance(value["unit"], str)
+                or not value["unit"].strip()
+            ):
+                raise ValueError(f"Expected value and unit for {key}")
+            value = value["value"]
+        if type(value) not in (int, float) or (
+            isinstance(value, float) and not math.isfinite(value)
+        ):
+            raise ValueError(f"Expected a finite number for {key}")
+
+
+def validate_arguments(name, arguments):
+    """Check both MCP encodings without changing the submitted values."""
+    if not isinstance(arguments, dict):
+        raise ValueError("Expected JSON object arguments")
+    if (
+        name in ("runFlash", "runBatch", "getPhaseEnvelope")
+        and "components" in arguments
+    ):
+        _validate_feed(_decode(arguments["components"]))
+    if name == "runBatch":
+        cases = _decode(arguments.get("cases"))
+        if not isinstance(cases, list) or not 1 <= len(cases) <= 500:
+            raise ValueError("runBatch requires 1 to 500 cases")
+        flash = arguments.get("flashType")
+        if not isinstance(flash, str) or not flash.strip():
+            raise ValueError("Expected a runBatch flashType")
+        for index, case in enumerate(cases):
+            try:
+                _validate_batch_case(case, flash)
+            except ValueError as exc:
+                raise ValueError(f"Invalid runBatch cases[{index}]: {exc}") from exc
+
+
+def check_flash_fields(name, arguments, tool):
+    """Check the discovered flash or phase envelope signature before sending any tool calls.
+
+    The 3.31.0 MCP binding can ignore extra fields such as mixingRule.
+    Use the actual discovery result so a newer runner can advertise more
+    options. Do not strip a field or silently substitute the server default.
+    """
+    if name not in ("runFlash", "runBatch", "getPhaseEnvelope"):
+        return
+    schema = tool.get("inputSchema") if isinstance(tool, dict) else tool.inputSchema
+    properties = schema.get("properties") if isinstance(schema, dict) else None
+    if not isinstance(properties, dict) or not properties:
+        raise ValueError(f"Cannot check {name} fields without an input schema")
+    unknown = arguments.keys() - properties.keys()
+    if unknown:
+        raise ValueError(
+            f"Fields not advertised by {name}: " + ", ".join(sorted(unknown))
+        )
+    missing = set(schema.get("required", ())) - arguments.keys()
+    if missing:
+        raise ValueError(
+            f"Missing required {name} fields: " + ", ".join(sorted(missing))
+        )
+    for key, value in arguments.items():
+        kind = properties[key].get("type")
+        if kind == "number" and (
+            type(value) not in (int, float)
+            or (isinstance(value, float) and not math.isfinite(value))
+        ):
+            raise ValueError(f"Expected a finite number for {name} field {key}")
+        if kind == "string" and (not isinstance(value, str) or not value.strip()):
+            raise ValueError(f"Expected text for {name} field {key}")
+
+
+def read_arguments(name, *, batch=False):
+    """Check all stdin arguments before starting a server or dispatching case one."""
+    data = load_record(sys.stdin.read())
+    if batch:
+        if not isinstance(data, list) or not data:
+            raise ValueError(
+                "--batch expects a nonempty JSON array of argument objects"
+            )
+        for index, case in enumerate(data, start=1):
+            try:
+                validate_arguments(name, case)
+            except ValueError as exc:
+                raise ValueError(f"Invalid case {index}: {exc}") from exc
+    else:
+        validate_arguments(name, data)
+    return data
+
+
+def response_failed(response, *, batch=None):
     """Preserve the envelope but signal explicit engineering failures to callers."""
     if response.isError:
         return True
@@ -194,13 +372,138 @@ def response_failed(response):
                 continue
             except ValueError:
                 return True
-    return payloads_failed(payloads)
+    return payloads_failed(payloads, batch=batch)
 
 
-def payloads_failed(payloads):
+def _batch_failed(payload, batch):
+    """Reconcile the pinned BatchRunner summary and zero-based rows.
+
+    A warning (for example PR with water) still belongs to its row. Never
+    turn a missing row or a different model into a successful sensitivity.
+    """
+    cases = _decode(batch["cases"])
+    # The server can report solver success while trimming rows or fluid
+    # details to stay below the MCP transport limit.
+    if payload.get("truncation", {}).get("truncated"):
+        return True
+    data = payload.get("data", payload)
+    if not isinstance(data, dict) or payload.get("status") != "success":
+        return True
+    summary, rows = data.get("summary"), data.get("results")
+    if not isinstance(summary, dict) or not isinstance(rows, list):
+        return True
+    # ApiEnvelope also exposes compatibility copies at the top level.
+    if (
+        payload.get("summary", summary) != summary
+        or payload.get("results", rows) != rows
+    ):
+        return True
+    if len(rows) != len(cases) or summary.get("failedCaseIndices"):
+        return True
+    counts = {"totalCases": len(cases), "succeeded": len(cases), "failed": 0}
+    if any(
+        type(summary.get(k)) is not int or summary[k] != v for k, v in counts.items()
+    ):
+        return True
+    for index, (row, case) in enumerate(zip(rows, cases)):
+        if (
+            not isinstance(row, dict)
+            or type(row.get("caseIndex")) is not int
+            or row["caseIndex"] != index
+        ):
+            return True
+        if row.get("truncation", {}).get("truncated"):
+            return True
+        if row.get("status") != "success" or payloads_failed([row]):
+            return True
+        detail = row.get("data", row)
+        flash = detail.get("flash") if isinstance(detail, dict) else None
+        if not isinstance(flash, dict) or row.get("flash", flash) != flash:
+            return True
+        # FlashRunner writes the fluid into data and also provides a
+        # compatibility copy. A successful summary or flash header alone
+        # cannot stand in for the state consumed by downstream clients.
+        fluid = detail.get("fluid")
+        if not isinstance(fluid, dict) or row.get("fluid", fluid) != fluid:
+            return True
+        for field in ("composition", "conditions", "properties"):
+            section = fluid.get(field)
+            if not isinstance(section, dict) or not section:
+                return True
+        model = case.get("model", batch["eos"]).upper()
+        provenance = row.get("provenance")
+        gate = row.get("qualityGate")
+        if not isinstance(gate, dict) or gate.get("verdict") not in (
+            "passed",
+            "warning",
+        ):
+            return True
+        if not isinstance(provenance, dict) or provenance.get("converged") is not True:
+            return True
+        if flash.get("model") != model or provenance.get("model") != model:
+            return True
+        if (
+            "mixingRule" in case
+            and provenance.get("mixingRule") != str(case["mixingRule"]).strip()
+        ):
+            return True
+        # FlashRunner.normalizeFlashType shortens the long dew/bubble names.
+        kind = case.get("flashType", batch["flashType"])
+        if flash.get("flashType") != kind.replace("PointTemperature", "PointT").replace(
+            "PointPressure", "PointP"
+        ):
+            return True
+    return False
+
+
+def _incomplete_envelope(payload):
+    """Check the response contract, without deciding whether a curve is physical.
+
+    PhaseEnvelopeRunner in 3.31.0 can return success and a warning for
+    zero points. Never present that or a trimmed curve as a completed run.
+    """
+    data = payload.get("data")
+    if not isinstance(data, dict) or payload.get("status") != "success":
+        return True
+    points = data.get("envelope")
+    count = data.get("numberOfPoints")
+    if (
+        not isinstance(points, list)
+        or not points
+        or type(count) is not int
+        or count != len(points)
+    ):
+        return True
+    truncation = payload.get("truncation", {})
+    if not isinstance(truncation, dict) or truncation.get("truncated"):
+        return True
+    for point in points:
+        if not isinstance(point, dict) or point.get("branch") not in ("dew", "bubble"):
+            return True
+        for key in ("pressure_bara", "temperature_K", "temperature_C"):
+            value = point.get(key)
+            if type(value) not in (int, float) or not -math.inf < value < math.inf:
+                return True
+    for key in ("model", "numberOfPoints", "envelope", "criticalPoints"):
+        if key in payload and payload[key] != data.get(key):
+            return True
+    return False
+
+
+def payloads_failed(payloads, *, batch=None):
+    if batch is not None:
+        records = [p for p in payloads if isinstance(p, dict)]
+        if not records or any(_batch_failed(p, batch) for p in records):
+            return True
+        # An SDK may expose both the JSON text and structured results.
+        # Never select whichever copy happens to look more favorable.
+        if any(p != records[0] for p in records[1:]):
+            return True
     for payload in payloads:
         if not isinstance(payload, dict):
             continue
+        if payload.get("tool") == "getPhaseEnvelope" and _incomplete_envelope(payload):
+            return True
         if payload.get("success") is False or payload.get("converged") is False:
             return True
         if str(payload.get("status")).lower() in {

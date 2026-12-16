@@ -10,23 +10,20 @@ import sys
 # Hosts that set PYTHONSAFEPATH=1 (or run python -P) omit the script directory.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-REF = Path(__file__).resolve().parent.parent / "references"
+from mcp_session import check_flash_fields, read_arguments, validate_arguments
+
+
+def lab_allowed():
+    return (
+        not os.getenv("NEQSIM_MCP_JAR") and os.getenv("NEQSIM_REQUIRE_MCP", "0") == "0"
+    )
 
 
 def direct_lab(arguments, reason):
-    # An explicit narrow adapter avoids silently dropping arbitrary tool settings.
-    fixture = json.loads((REF / "methane-water.json").read_text())
-    t = arguments.get("temperature")
-    if (
-        type(t) not in (int, float)
-        or not 293.15 <= t <= 303.15
-        or arguments != {**fixture, "temperature": t}
-    ):
-        raise ValueError("Direct fallback only supports the public CPA lab at 20–30 °C")
-    from flash import methane_water_flash
+    from flash import lab_temperature, methane_water_flash
     from water_lab import check
 
-    result = methane_water_flash(t)
+    result = methane_water_flash(lab_temperature(arguments))
     return {
         "route": "local-jpype",
         "fallback_reason": reason,
@@ -36,9 +33,9 @@ def direct_lab(arguments, reason):
 
 
 async def execute(name, arguments, *, allow_lab=True):
-    if not isinstance(arguments, dict):
-        raise ValueError("Expected JSON object arguments")
-    invoked = False
+    validate_arguments(name, arguments)
+    batch = arguments if name == "runBatch" else None
+    startup = True
     try:
         from mcp_session import (
             available_tools,
@@ -51,46 +48,49 @@ async def execute(name, arguments, *, allow_lab=True):
         if not sdk_supported():
             from mcp_stdio import call, engineering_failed
 
-            def mark_invoked():
-                nonlocal invoked
-                invoked = True
+            def mark_started():
+                nonlocal startup
+                startup = False
 
-            # Discovery may fail before Java receives a calculation. Once a call
-            # starts, even a timeout or a cleanup error must never replay it.
+            # Discovery and cleanup failures cannot authorize a second route.
             response = await asyncio.to_thread(
-                call, name, arguments, before_invoke=mark_invoked
+                call, name, arguments, on_started=mark_started
             )
             return {
                 "route": "local-stdio",
-                "failed": engineering_failed(response),
+                "failed": engineering_failed(response, batch=batch),
                 "response": response,
             }
 
         async with open_session() as session:
+            startup = False
             tools = await available_tools(session)
-            if name in tools:
-                invoked = True
-                response = await session.call_tool(name, arguments)
-                return {
-                    "route": "local-stdio",
-                    "failed": response_failed(response),
-                    "response": response.model_dump(
-                        mode="json", by_alias=True, exclude_none=True
-                    ),
-                }
-            raise RuntimeError(
-                "Tool unavailable or restricted. Check the session policy."
-            )
+            # Raise validation errors outside the SDK task groups so a
+            # single actionable error reaches the caller.
+            if name not in tools:
+                rejection = RuntimeError(
+                    "Tool unavailable or restricted. Check the session policy."
+                )
+            else:
+                try:
+                    check_flash_fields(name, arguments, tools[name])
+                except ValueError as exc:
+                    rejection = exc
+                else:
+                    response = await session.call_tool(name, arguments)
+                    return {
+                        "route": "local-stdio",
+                        "failed": response_failed(response, batch=batch),
+                        "response": response.model_dump(
+                            mode="json", by_alias=True, exclude_none=True
+                        ),
+                    }
+        raise rejection
     except (ImportError, FileNotFoundError, TimeoutError, ConnectionError) as exc:
-        if invoked:
+        if not startup:
             raise
-        reason = "local startup or discovery failed (" + type(exc).__name__ + ")"
-    if (
-        name == "runFlash"
-        and allow_lab
-        and not os.getenv("NEQSIM_MCP_JAR")
-        and os.getenv("NEQSIM_REQUIRE_MCP", "0") == "0"
-    ):
+        reason = "local startup failed (" + type(exc).__name__ + ")"
+    if name == "runFlash" and allow_lab and lab_allowed():
         return direct_lab(arguments, reason)
     raise RuntimeError(
         reason
@@ -103,8 +103,12 @@ if __name__ == "__main__":
     parser.add_argument("tool")
     parser.add_argument("--require-mcp", action="store_true")
     args = parser.parse_args()
-    result = asyncio.run(
-        execute(args.tool, json.load(sys.stdin), allow_lab=not args.require_mcp)
-    )
+    try:
+        arguments = read_arguments(args.tool)
+        result = asyncio.run(
+            execute(args.tool, arguments, allow_lab=not args.require_mcp)
+        )
+    except ValueError as exc:
+        parser.error(str(exc))
     print(json.dumps(result, allow_nan=False))
     sys.exit(int(result.get("failed", False)))

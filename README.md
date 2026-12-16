@@ -2,7 +2,7 @@
 
 Run open-source NeqSim thermodynamics and process simulations in the conversation. The plugin first starts the official Java MCP server inside the current session for supported calculations and the full NeqSim API through Python or Java for other calculations. The session plugin also locates workflows from NeqSim core, NeqSim Community Agents and NeqSim Community Skills. Each source link identifies the exact revision used in the build.
 
-Plugin **0.1.13** targets [NeqSim 3.31.0](https://github.com/equinor/neqsim/releases/tag/v3.31.0) and includes the refreshed public community agent and skill catalog. The session and full-pack plugin versions are advanced together so clients can detect upgrades.
+Plugin **0.1.14** targets [NeqSim 3.31.0](https://github.com/equinor/neqsim/releases/tag/v3.31.0) and includes the refreshed public community agent and skill catalog. The session and full-pack plugin versions are advanced together so clients can detect upgrades.
 
 See [working with process models](docs/process-models.md) for saving a process, resuming it in a later session and the process report. See the [local execution guide](docs/local-session.md) for Claude and ChatGPT, workflow planning, the two-well field simulation, report generation and the separate opt-in HTTP test.
 
@@ -69,7 +69,7 @@ python tools/build.py --fetch --workspace ../neqsim-public-sources
 | --- | --- |
 | `dist/neqsim.zip` | Portable session skill, session-local Java MCP launcher, direct Python flash example and searchable pinned index of every public core/community agent and skill. Reading an indexed workflow requires GitHub access, a source checkout or the full packs. |
 | `dist/neqsim-public-packs.zip` | The actual public skills, code and agent definitions assembled by NeqSim's existing builder, native agent files for Claude Code and Copilot, and the version-pinned local MCP launcher. Extract to a directory and add that directory as a local marketplace. Install both `neqsim` and `neqsim-community` for the complete set. |
-| `dist/neqsim-gas-water-study.zip` | [Standalone wet-gas study](benchmarks/gas-water-study.md) with both plugin ZIPs and reference code. Extract it into an empty directory. It runs with Python 3.12 and JDK 21 without a repository checkout. |
+| `dist/neqsim-gas-water-study.zip` | [Standalone wet-gas study](benchmarks/gas-water-study.md) with both plugin ZIPs, reference code and the offline PVT hold trial. Extract it into an empty directory. It runs with Python 3.12 and JDK 21 without a repository checkout. |
 
 The full packs use the upstream Copilot installer hooks. In other clients install any Python package required by a community skill into the session environment as documented by that skill. The local MCP launcher downloads the matching MCP runner when needed and supports an existing JAR through `NEQSIM_MCP_JAR`.
 
@@ -114,7 +114,10 @@ and [client checks](docs/client-checks.md). In the extracted session skill,
 run `python scripts/catalog.py "characterization composition" --kind agent --details`
 to search descriptions and inspect declared dependencies as JSON lines.
 Try the [wet-gas lab](plugins/neqsim/skills/neqsim/references/water-lab.md)
-with `python scripts/water_lab.py worked`. Use a new output directory.
+with `python -I -S scripts/water_lab.py worked` in a new output directory.
+It runs case 01 via local Java MCP without Python packages. Keep the
+prediction exercise and solution separate. Replay the generated `case.json`
+with the original SHA-256 from the capture receipt.
 
 After building both packages and installing the CI dependencies, run
 `python tests/check_session.py`. It also runs the three-temperature replay,

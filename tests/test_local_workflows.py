@@ -15,6 +15,25 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def check_reused_jvm(scripts, runner):
+    # The same release number can refer to different Java artifacts. Use a
+    # child JVM so a deliberately wrong classpath cannot affect later tests.
+    probe = """
+import sys
+import jpype
+sys.path.insert(0, sys.argv[1])
+jpype.startJVM(classpath=[sys.argv[2]])
+from flash import verified_engine
+try:
+    verified_engine()
+except ValueError as exc:
+    assert "JAR differs" in str(exc), exc
+else:
+    raise AssertionError("MCP runner was accepted as the Python wheel library")
+"""
+    subprocess.run([sys.executable, "-c", probe, scripts, runner], check=True)
+
+
 def main():
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
@@ -23,6 +42,8 @@ def main():
         skill = root / "skills/neqsim"
         scripts = skill / "scripts"
         sys.path.insert(0, str(scripts))
+        import flash as direct_api
+        import replay_water
         import local_first
         import orchestrate
         import mcp_session
@@ -31,6 +52,7 @@ def main():
         assert (asyncio.run(local_first.execute("runFlash", flash)))[
             "route"
         ] == "local-stdio"
+        check_reused_jvm(scripts, mcp_session.resolve_jar())
         with patch.dict(
             os.environ,
             {
@@ -46,6 +68,34 @@ def main():
                 result["route"] == "local-jpype"
                 and result["result"]["pressure_bara"] == 40
             )
+            assert (
+                result["result"]["loaded_runtime_sha256"] == direct_api.WHEEL_JAR_SHA256
+            )
+            # Object and string forms must select the same narrowly scoped fallback.
+            equivalent = dict(flash, components={"water": 0.1, "methane": 0.9})
+            same = asyncio.run(local_first.execute("runFlash", equivalent))
+            assert same["route"] == "local-jpype" and same["checks"] == result["checks"]
+            # A user may edit the example before sending it. That must never
+            # change what the fixed lab or a replay claims to have calculated.
+            example = skill / "references/methane-water.json"
+            original = example.read_bytes()
+            try:
+                changed = dict(flash, eos="PR", pressure=55.0)
+                example.write_text(json.dumps(changed))
+                for operation in (
+                    lambda: asyncio.run(local_first.execute("runFlash", changed)),
+                    replay_water.contract,
+                ):
+                    try:
+                        operation()
+                    except ValueError as exc:
+                        assert "public CPA lab" in str(exc), exc
+                    else:
+                        raise AssertionError(
+                            "Edited example changed the public lab contract"
+                        )
+            finally:
+                example.write_bytes(original)
             # Exercise the same cold-cache path without the Python SDK.
             with patch("importlib.util.find_spec", return_value=None):
                 direct = asyncio.run(local_first.execute("runFlash", flash))

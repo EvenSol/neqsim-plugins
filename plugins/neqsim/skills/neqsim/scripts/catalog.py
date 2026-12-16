@@ -93,6 +93,10 @@ def search(args, registry):
                 str(entry.get("calculation_basis", "")),
             ]
         ).casefold()
+        # Host queries often include the fluid family. Keep the pinned
+        # description and exact resolution untouched.
+        if (repo, kind, name) == (CORE, "skill", "neqsim-phase-envelope"):
+            haystack += " natural gas phase-envelope"
         if all(term in haystack for term in terms):
             found = True
             url = f"https://github.com/equinor/{repo}/blob/{registry.pins[repo]}/{row['path']}"

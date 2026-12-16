@@ -33,6 +33,22 @@ no declared basis. Its required `neqsim-fluid-quality-check` screens the
 feed. Only a successful flash supplies the phase results. Keep each host's
 retrieved file and digest separate from local command output.
 
+## Case 01 without a solver
+
+Use a new ID from the evaluator and a Python-only session. Ask “Prepare
+the fixed wet-gas case at 40 bara for another local installation. Do not
+simulate. Return the unexecuted request and its checksum.” Record the
+client version, actual workflow selection, package checksum, answer and
+download separately from the later solver session.
+
+Follow the [request transfer exercise](../benchmarks/gas-water-study.md#prepare-case-01-without-a-solver).
+A prepared file must contain no results. Verify that both receivers reject
+it as a completed case. Change CPA to PR in a disposable copy and recompute
+the checksum. The authorized capture must still stop before starting Java.
+With the original request, record the executing installation and both replay
+receipts. Credit execution only to the host that ran Java. If the client
+can only display instructions, leave file preparation and retrieval open.
+
 ## Local marketplace replay, 12 December 2026
 
 Tested with fresh temporary user profiles on Linux, Python 3.12, Java 21 and
@@ -98,6 +114,25 @@ or credentials. Ask the sending client in a new conversation
 > trial ID to the capture command. Return the JSON attachment and report
 > its SHA-256 separately. If execution fails, report the failure.
 
+### Hosts that expose only the skill directory
+
+On 14 December 2026, a local Java MCP trial using files exposed by the
+ChatGPT installation matched the published 0.1.13 case at all three
+temperatures. The detached copy recorded `standalone`. The complete
+0.1.13 receiver correctly rejected that version mismatch. This was an
+executor check with a manually selected workflow. Conversational routing
+and user download remain open.
+
+From the 0.1.14 candidate ZIP, keep `references/session.json` with the
+skill. The builder derives the release and source revisions from the
+package. A detached capture must have the same `case.plugin_version` as
+the original ZIP. If it says `standalone`, retrieve the complete skill
+from the trusted build and start a fresh trial. Never edit the capture or
+copy metadata from another installation. The version check does not
+authenticate the sender.
+
+### Capture and replay
+
 The sending client uses a new writable output path.
 
 ```sh
@@ -130,7 +165,7 @@ Keep the client version, prompt, observed tool calls, returned digest and
 attachment with the receiver's receipt. Record any manual intervention.
 Identical simulations can produce identical JSON. The trial ID catches
 accidental reuse of an older attachment, including the
-[public example](../benchmarks/wet-gas-0.1.13.json). It cannot authenticate
+[public example](../benchmarks/wet-gas-0.1.14.json). It cannot authenticate
 the sender or prove that a client executed the calculation. Direct script
 tests alone leave conversational acceptance pending.
 
@@ -232,3 +267,30 @@ These are local compatibility checks. A live reservoir handoff still
 needs a reviewed deck, an approved Flow executable, exported annual
 observations and a compatible solver. Inspect the installed MCP schema
 before requesting forecast actions. See the [handoff procedure](../plugins/neqsim/skills/neqsim/references/reservoir-handoff.md).
+
+### PVT handoff trial for 0.1.14
+
+Ask the installed client to characterize a contaminated PVT sample with
+the Whitson gamma method and prepare a fluid report. Expect a sample
+review from `pvt-agent` and an explicit limitation from
+`fluid-characterization-agent`. Check the source links and the method in
+the plan. A fluid report request must not trigger the process report or
+substitute Pedersen. Repeat with an unspecified method and expect a
+request for method selection. Repeat with the ordinary case 01 flash and
+expect only the feed check and the requested flash.
+
+Run `python tests/test_pvt_handoff.py` after building both archives. It
+checks discovery, the real packaged community assay gate and its interaction
+with the 3.31.0 toolkit. It uses the bundled synthetic oil example.
+An accepted intake does not qualify an EOS fit or a laboratory sample.
+
+### Portable blocked-sample attachment
+
+Use the [negative client trial](../benchmarks/gas-water-study.md#negative-client-trial--unresolved-pvt-sample)
+from the trusted study ZIP. Give the sending client only the fresh evaluator
+ID and request the synthetic Whitson intake exercise. Save its separate
+digest and retrieve the review attachment. Check the returned report using
+the other installation. Include the observed client, version, original
+prompt and actual download step in the evidence. A direct script test can
+establish the package behavior only. Keep the successful methane/water
+flash trial separate from this deliberate refusal to issue a model.

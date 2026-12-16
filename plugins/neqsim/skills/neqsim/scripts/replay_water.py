@@ -1,4 +1,4 @@
-"""Capture or independently rerun the fixed public methane/water case via local MCP."""
+"""Prepare, capture or independently rerun the fixed public methane/water case via local MCP."""
 
 import argparse
 import hashlib
@@ -14,17 +14,31 @@ from time import perf_counter
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mcp_stdio
-from mcp_session import RELEASE, SHA256, load_record, resolve_jar, verified
+from flash import WHEEL_JAR_SHA256, lab_temperature
+from local_first import direct_lab, lab_allowed
+from mcp_session import (
+    OfflineRunnerMissing,
+    RELEASE,
+    SHA256,
+    load_record,
+    resolve_jar,
+    validate_arguments,
+    verified,
+)
 from orchestrate import REFS, plan
 from water_lab import material_balance
 
 
 def contract():
-    fixture = json.loads((REFS / "methane-water.json").read_text(encoding="utf-8"))
+    fixture = load_record((REFS / "methane-water.json").read_text(encoding="utf-8"))
+    validate_arguments("runFlash", fixture)
+    lab_temperature(fixture)
     return {
         "schema": "neqsim.wet-gas.v1",
         "plugin_version": mcp_stdio.client_version(),
-        "source_revisions": json.loads((REFS / "sources.json").read_text()),
+        "source_revisions": load_record(
+            (REFS / "sources.json").read_text(encoding="utf-8")
+        ),
         "workflow": plan("pvt flash"),
         "engine": RELEASE,
         "runner_sha256": SHA256,
@@ -34,6 +48,60 @@ def contract():
         "solver_settings": "pinned runner defaults",
         "requests": [{**fixture, "temperature": 273.15 + c} for c in (20, 25, 30)],
     }
+
+
+def direct_contract(case):
+    """Use the same fixed inputs without claiming a server call or MCP verdict."""
+    source = dict(case)
+    del source["runner_sha256"], source["tool"]
+    source.update(
+        route="local-jpype",
+        loaded_runtime_sha256=WHEEL_JAR_SHA256,
+        fallback_reason="offline runner absent",
+        solver_settings="SystemSrkCPAstatoil, rule 10, multiphase TPflash",
+    )
+    return source
+
+
+def physical_result(row):
+    """Only state, phase split and closure are comparable across these routes."""
+    return {
+        "temperature_K": row["temperature_K"],
+        "pressure_bara": row["pressure_bara"],
+        "feed_mole_fraction": row["feed_mole_fraction"],
+        "phases": [
+            {key: phase[key] for key in ("phase", "mole_fraction", "composition")}
+            for phase in sorted(row["phases"], key=lambda p: p["phase"] != "gas")
+        ],
+        "component_residual_mol_per_mol_feed": material_balance(row),
+    }
+
+
+def direct_results(case):
+    rows = []
+    for request in case["requests"]:
+        attempt = direct_lab(request, case["fallback_reason"])
+        result = attempt["result"]
+        if not (
+            attempt["route"] == case["route"]
+            and result["loaded_runtime_sha256"] == case["loaded_runtime_sha256"]
+            and result["neqsim_python_version"] == case["engine"]
+            and result["eos"] == "SRK-CPA (Statoil)"
+            and result["mixing_rule"] == 10
+            and result["temperature_K"] == request["temperature"]
+        ):
+            raise ValueError("Unexpected direct flash basis")
+        # direct_lab already checked balance and fugacity. No MCP status exists.
+        rows.append(physical_result(result))
+    return rows
+
+
+def compare_replay(results, saved, from_jpype):
+    if from_jpype:
+        if any(r["warnings"] or r["applicability_warnings"] for r in results):
+            raise ValueError("Review MCP warnings before accepting direct parity")
+        results = [physical_result(row) for row in results]
+    compare(results, saved)
 
 
 def quantity(entry, unit):
@@ -78,7 +146,8 @@ def extract(response, request):
         }
 
     feed = composition("overall")
-    if feed != json.loads(request["components"]):
+    requested = request["components"]
+    if feed != (load_record(requested) if isinstance(requested, str) else requested):
         raise ValueError("Returned feed differs from request")
     total = quantity(overall["molar flow"], "mole/hr")
     if total <= 0:
@@ -148,9 +217,57 @@ def validate_trial(trial):
         raise ValueError("Expected a public trial ID from --new-trial")
 
 
-def read_replay(replay, case, expected_sha256=None, trial=None):
+def request_bytes(case, trial):
+    """Canonical public inputs only. No runtime lookup or tool invocation."""
+    validate_trial(trial)
+    if trial is None:
+        raise ValueError("Preparing or using a request requires --trial")
+    if case["route"] != "local-stdio" or case["plugin_version"] == "standalone":
+        raise ValueError("Use a packaged session and local MCP for a prepared request")
+    plan = {
+        "schema": "neqsim.wet-gas.request.v1",
+        "status": "unexecuted",
+        "trial": trial,
+        "planned_case": case,
+    }
+    return (json.dumps(plan, sort_keys=True, indent=2, allow_nan=False) + "\n").encode()
+
+
+def prepare(path, trial):
+    raw = request_bytes(contract(), trial)
+    with path.open("xb") as stream:
+        stream.write(raw)
+    return {
+        "operation": "prepared",
+        "status": "unexecuted",
+        "trial": trial,
+        "request_sha256": hashlib.sha256(raw).hexdigest(),
+    }
+
+
+def check_request(case, trial, path, digest):
+    """Accept exactly the local plan. Never dispatch fields from a transfer."""
+    if path is None and digest is None:
+        return None
+    if path is None or digest is None:
+        raise ValueError("Supply both --request and --request-sha256")
+    expected = request_bytes(case, trial)
+    with path.open("rb") as stream:
+        raw = stream.read(len(expected) + 1)
+    if raw != expected:
+        raise ValueError("Request differs from the local case or trial")
+    actual = hashlib.sha256(raw).hexdigest()
+    if actual != digest.lower():
+        raise ValueError("Request SHA-256 mismatch")
+    return actual
+
+
+def read_replay(replay, case, expected_sha256=None, trial=None, *, request_digest=None):
     """Validate a retrieved attachment before either launcher resolves Java."""
     validate_trial(trial)
+    direct = case["route"] == "local-jpype"
+    if direct and trial is None:
+        raise ValueError("Direct replay requires --trial and --sha256")
     if trial is not None and expected_sha256 is None:
         raise ValueError("Trial verification requires --sha256")
     # Hash and parse the same bytes, before any runner resolution or download.
@@ -168,13 +285,24 @@ def read_replay(replay, case, expected_sha256=None, trial=None):
     if trial is not None or "trial" in saved:
         if trial is None or saved.pop("trial", None) != trial:
             raise ValueError("Missing or mismatched trial ID")
+    if request_digest is not None:
+        if saved.pop("request_sha256", None) != request_digest:
+            raise ValueError("Result does not match the prepared request")
+    elif "request_sha256" in saved:
+        raise ValueError("Prepared result requires --request and --request-sha256")
     if set(saved) != {"case", "results"} or saved["case"] != case:
         raise ValueError("Incompatible public case, version or source pins")
     if not isinstance(saved["results"], list) or len(saved["results"]) != len(
         case["requests"]
     ):
         raise ValueError("Incomplete temperature sweep")
-    for row in saved["results"]:
+    for row, request in zip(saved["results"], case["requests"]):
+        if direct:
+            if row["temperature_K"] != request["temperature"]:
+                raise ValueError("Incorrect direct replay temperature")
+            row["phases"].sort(key=lambda phase: phase["phase"] != "gas")
+            compare(physical_result(row), row)
+            continue
         if (
             row["status"] != "success"
             or row["converged"] is not True
@@ -187,61 +315,99 @@ def read_replay(replay, case, expected_sha256=None, trial=None):
     return saved["results"], digest
 
 
-def run(output, replay, expected_sha256=None, trial=None):
+def run(
+    output,
+    replay,
+    expected_sha256=None,
+    trial=None,
+    *,
+    allow_offline_jpype=False,
+    from_jpype=False,
+    request_path=None,
+    request_sha256=None,
+):
     case = contract()
+    if allow_offline_jpype and (not output or replay or not trial):
+        raise ValueError("--allow-offline-jpype requires --capture and --trial")
+    if from_jpype and not replay:
+        raise ValueError("--from-jpype requires --verify")
+    source = direct_contract(case) if from_jpype else case
+    request_digest = check_request(source, trial, request_path, request_sha256)
+    if request_digest and allow_offline_jpype:
+        raise ValueError("Prepared requests require local MCP")
     if replay:
-        saved, digest = read_replay(replay, case, expected_sha256, trial)
+        saved, digest = read_replay(
+            replay, source, expected_sha256, trial, request_digest=request_digest
+        )
     else:
         validate_trial(trial)
         if output.exists():
             raise FileExistsError(output)
 
-    java = shutil.which("java")
-    jar = resolve_jar()
-    if not java or not verified(jar):
-        raise ValueError("Qualification requires Java and the pinned release runner")
-    started = perf_counter()
-    results = []
-    with mcp_stdio.start(java, jar=jar) as session:
-        tools = session.tools()
-        if "runFlash" not in tools:
-            raise ValueError("runFlash unavailable or restricted")
-        for request in case["requests"]:
-            response = mcp_stdio.invoke(session, "runFlash", request)
-            results.append(extract(response, request))
-    if replay:
-        compare(results, saved)
+    try:
+        jar = resolve_jar()
+    except OfflineRunnerMissing:
+        # This exception is raised only before startup. Never retry a tool call,
+        # discovery failure, policy refusal or integrity failure via JPype.
+        if not allow_offline_jpype or not lab_allowed():
+            raise
+        started = perf_counter()
+        source = direct_contract(case)
+        results = direct_results(source)
+        tool_count = None
     else:
-        record = {"case": case, "results": results}
+        java = shutil.which("java")
+        if not java or not verified(jar):
+            raise ValueError(
+                "Qualification requires Java and the pinned release runner"
+            )
+        started = perf_counter()
+        results = []
+        with mcp_stdio.start(java, jar=jar) as session:
+            tools = session.tools()
+            tool_count = len(tools)
+            if "runFlash" not in tools:
+                raise ValueError("runFlash unavailable or restricted")
+            for request in case["requests"]:
+                response = mcp_stdio.invoke(session, "runFlash", request)
+                results.append(extract(response, request))
+    if replay:
+        compare_replay(results, saved, from_jpype)
+    else:
+        record = {"case": source, "results": results}
         if trial is not None:
             record["trial"] = trial
+        if request_digest:
+            record["request_sha256"] = request_digest
         encoded = json.dumps(record, indent=2, allow_nan=False)
         raw = (encoded + "\n").encode("utf-8")
         with output.open("xb") as stream:
             stream.write(raw)
         digest = hashlib.sha256(raw).hexdigest()
-    print(
-        json.dumps(
-            {
-                "operation": "verified" if replay else "captured",
-                "route": case["route"],
-                "artifact_sha256": digest,
-                "transfer_checked": expected_sha256 is not None,
-                "trial": trial,
-                "trial_checked": replay is not None and trial is not None,
-                "runner_peak_rss_bytes": runner_peak_rss_bytes(),
-                "tools": len(tools),
-                "elapsed_s": perf_counter() - started,
-                "wet_gas_water_ppm_mol": [
-                    r["phases"][0]["composition"]["water"] * 1e6 for r in results
-                ],
-            }
-        )
-    )
+    receipt = {
+        "operation": "verified" if replay else "captured",
+        "route": case["route"] if replay else source["route"],
+        "source_route": source["route"],
+        "fallback_reason": source.get("fallback_reason"),
+        "artifact_sha256": digest,
+        "transfer_checked": expected_sha256 is not None,
+        "trial": trial,
+        "trial_checked": replay is not None and trial is not None,
+        "runner_peak_rss_bytes": (runner_peak_rss_bytes() if tool_count else None),
+        "tools": tool_count,
+        "elapsed_s": perf_counter() - started,
+        "wet_gas_water_ppm_mol": [
+            r["phases"][0]["composition"]["water"] * 1e6 for r in results
+        ],
+    }
+    if request_digest:
+        receipt["request_sha256"] = request_digest
+        receipt["request_checked"] = True
+    return receipt, results
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument(
         "--new-trial",
@@ -251,12 +417,36 @@ if __name__ == "__main__":
     parser.add_argument(
         "--trial", help="independently supplied trial ID for this transfer"
     )
+    mode.add_argument(
+        "--prepare", type=Path, help="write unexecuted public inputs only"
+    )
+    parser.add_argument(
+        "--request", type=Path, help="original unexecuted case 01 request"
+    )
+    parser.add_argument("--request-sha256", help="digest issued at preparation")
     mode.add_argument("--capture", type=Path, help="new public JSON result file")
     mode.add_argument("--verify", type=Path, help="rerun and compare a retrieved file")
     parser.add_argument(
         "--sha256", help="expected file digest from the capture receipt"
     )
+    parser.add_argument(
+        "--allow-offline-jpype",
+        action="store_true",
+        help="allow a tagged capture with the pinned wheel only when the offline runner is absent",
+    )
+    parser.add_argument(
+        "--from-jpype",
+        action="store_true",
+        help="expect a tagged direct capture and verify it with local Java MCP",
+    )
     args = parser.parse_args()
+    if (args.new_trial or args.prepare) and (
+        args.allow_offline_jpype
+        or args.from_jpype
+        or args.request is not None
+        or args.request_sha256 is not None
+    ):
+        parser.error("Request and execution options require --capture or --verify")
     if args.sha256 is not None and not args.verify:
         parser.error("--sha256 requires --verify")
     if args.new_trial:
@@ -265,9 +455,23 @@ if __name__ == "__main__":
         print(secrets.token_hex(16))
         sys.exit(0)
     try:
-        run(args.capture, args.verify, args.sha256, args.trial)
+        if args.prepare:
+            print(json.dumps(prepare(args.prepare, args.trial)))
+            sys.exit(0)
+        receipt, _ = run(
+            args.capture,
+            args.verify,
+            args.sha256,
+            args.trial,
+            allow_offline_jpype=args.allow_offline_jpype,
+            from_jpype=args.from_jpype,
+            request_path=args.request,
+            request_sha256=args.request_sha256,
+        )
+        print(json.dumps(receipt))
     except (
         ValueError,
+        ImportError,
         OSError,
         RuntimeError,
         KeyError,

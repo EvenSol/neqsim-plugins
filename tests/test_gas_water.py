@@ -122,6 +122,7 @@ class GasWaterTest(unittest.TestCase):
                     "README.md",
                     "LICENSE",
                     "benchmarks/gas_water.py",
+                    "benchmarks/pvt_hold.py",
                     "tests/FlashReference.java",
                     "tests/full_pack_replay.py",
                     "dist/neqsim.zip",

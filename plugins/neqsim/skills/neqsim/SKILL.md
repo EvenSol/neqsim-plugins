@@ -16,9 +16,55 @@ python scripts/mcp_stdio.py --batch runFlash < cases.json
 
 For a sweep or several cases of one tool, put the argument objects in one JSON array and use `--batch`. It starts Java once, sends each case once and prints one response per line in input order. The scripts locate their own directory, so they also run where the host sets `PYTHONSAFEPATH=1`. The SDK route is used only with the tested `mcp` 1.x. With no SDK or another major version preinstalled, the router uses the bundled client. `--doctor` reports `python_mcp_sdk_supported`.
 
+For `runFlash`, send numeric mole fractions in [0, 1] totaling 1 within
+1e-6. Preserve zero and trace components. Resolve incomplete feeds before
+execution. Check every requested option against the discovered fields.
+NeqSim 3.31.0 does not expose `mixingRule` through this tool. Never discard
+an unsupported option to obtain a successful response. Use a permitted
+direct API with the requested settings or report the limitation.
+
+For a natural gas phase envelope, resolve the PVT agent and the core
+`neqsim-phase-envelope` skill. Check the feed on the same mole fraction
+basis as runFlash. Discover `getPhaseEnvelope` first. In 3.31.0 it accepts
+only `components` and `eos`. Never drop a requested mixing rule or other
+option. Check the returned model, feed, convergence, warnings and point
+count before using the curve. Preserve branch labels and K, °C and bara.
+If a requested branch or extremum is missing, report the gap. Keep
+engineering review flags even when the calculation passes.
+
+For the separate native `runBatch` tool, use one object with base
+`components`, `eos`, `flashType` and 1–500 entries in `cases`. In each
+case write `"temperature":{"value":25,"unit":"C"}` and
+`"pressure":{"value":40,"unit":"bara"}`. Never reuse separate unit
+fields from `runFlash`. Use `model` for a per-case EOS override. Supply
+the entire composition for a feed override. Retain every row's warnings
+and zero-based `caseIndex`. Check exit status, the router's `failed`
+flag and the summary. Stop on partial, missing or inconsistent results.
+
+For a large new native sweep, plan small groups up front with
+`python scripts/mcp_stdio.py --call runBatch --chunk-size 6 --output study.jsonl < cases.json`.
+This takes one runBatch object. Choose a new writable file. Inspect
+`offset + caseIndex` for each row and preserve all review warnings.
+Return the complete file only with permission and provide the receipt
+separately. Check a download with the original input and digest using
+`python scripts/mcp_stdio.py --verify-chunks study.jsonl --chunk-size 6 --sha256 DIGEST < cases.json`.
+This is an offline transfer check. Never automatically split and retry an
+already failed or trimmed request.
+
+Only when asked to reproduce a **completed** sweep, use the original
+request, chunk size and separate receipt hashes (`artifact_sha256`,
+`runner_sha256`) for an explicit local Java MCP replay.
+`python scripts/mcp_stdio.py --replay-chunks study.jsonl --chunk-size 6 --sha256 DIGEST --runner-sha256 RUNNER_DIGEST < cases.json`
+checks the whole transfer first. Never derive replacement hashes or
+execute inputs from the download. Report `replayed` only on full agreement.
+Stop at the first error or differing group and retain its offset. Do not
+retry or forward data. Exact same-build agreement checks reproducibility
+only. Preserve all warnings and qualification limits.
+
 The local router returns the execution route and preserves the MCP envelope.
 It can fall back automatically only for the exact public CPA exercise at 20–30 °C
-before invocation. Set NEQSIM_REQUIRE_MCP=1 to prevent this. Set NEQSIM_OFFLINE=1
+when startup is unavailable. After initialization, stop on discovery,
+policy, invocation or cleanup failures. Set NEQSIM_REQUIRE_MCP=1 to prevent this. Set NEQSIM_OFFLINE=1
 to prohibit runner downloads. Use the plain mcp_stdio.py --call command for
 the unwrapped MCP envelope. Use absolute script paths in a read-only installation.
 
@@ -52,6 +98,31 @@ pinned local Java runner and repeats all three calculations. Report
 warnings, phase fractions, compositions and component residuals. Treat
 a failed verification as a discrepancy. Never substitute this exercise
 for different inputs. The workflow links describe discovery only.
+
+If Python is permitted but there is no permitted solver, offer a separate
+**unexecuted** case 01 request. Use a new evaluator ID and
+`python scripts/replay_water.py --prepare request.json --trial ID`.
+Return the file and its separate `request_sha256`. Report no calculation,
+phase results or convergence. Never forward the file or convert a failed
+call into a prepared success. If even Python is unavailable, give the
+command as unexecuted instructions. Do not invent an attachment or digest.
+
+Only on a separate, authorized local Java installation, add
+`--request request.json --request-sha256 REQUEST_DIGEST` to the tagged
+capture and verification commands above. Keep both original receipts.
+Require `request_checked` in addition to the two transfer checks on
+verification. A prepared request specifies Java MCP and excludes JPype.
+
+For a tagged trial where local Python/JPype is permitted, the sender
+may add `--allow-offline-jpype` to the capture command. This applies
+only when already offline (`NEQSIM_OFFLINE=1`) with no cached runner.
+Keep the configured cache and policy. Use the verified MCP runner
+whenever available. Never switch routes after a call or a policy denial.
+If the receipt says `local-jpype`, report that route explicitly. The
+receiver must add `--from-jpype` to verification with the evaluator's
+trial ID and the sender's digest. Only the receiving session runs MCP
+in that case. Report numerical agreement separately from client or
+experimental qualification.
 
 ## Use the public NeqSim workflows
 
@@ -171,7 +242,10 @@ For engineering, state the decision, input basis and assumptions. Check converge
 
 For the public wet-gas exercise, read `references/water-lab.md` first. Run
 `python scripts/water_lab.py worked` in a writable directory using the script's
-resolved path and a new output directory. Share the generated files as requested.
+resolved path and a new output directory. Use the same local Java MCP and
+trial rules as case 01. Give learners the prediction exercise before the
+results and plot. Keep `solution.md` separate. Return `case.json` for replay
+with its receipt, keeping the original trial ID and digest for the receiver.
 
 Use `python scripts/catalog.py "characterization composition" --kind agent --details`
 in the extracted package to search workflow descriptions as well as IDs.
@@ -212,9 +286,23 @@ run time and regenerate both views after a change.
 
 Discover characterizeFluid, checkProductSpecs and runOptimization in the
 active server before calling them. They are experimental and may be absent
-from the pinned release. For a PVT report use neqsim-lab-report-to-e300
-when the catalog provides it. Otherwise follow the local Java route in
-[the lab workflow](references/lab-to-e300.md). For optimization confirm
+from the pinned release.
+
+For a PVT laboratory report, plan the intake first with
+`python scripts/orchestrate.py --plan "Whitson fluid characterization report"`
+using the actual request. Start with `pvt-agent` for sample evidence and
+contamination review. Hand the original sources, disposition, assay and
+test protocols to `fluid-characterization-agent`. Use its pinned
+`neqsim-pseudocomponent-split-characterization` workflow. If no method is
+specified, ask for it. Hold unresolved samples for review. The 3.31.0
+`pvt_study.py` toolkit qualifies only Pedersen for this plus-fraction
+workflow. For Whitson gamma stop at QC and explain the limitation. Never
+substitute a screening split or Pedersen. After a reviewed Pedersen intake,
+use `neqsim-lab-report-to-e300` for applicable E300 export checks. See
+[the lab workflow](references/lab-to-e300.md). Resume any downstream process
+request only with the reviewed fluid.
+
+For optimization confirm
 the bounds, product methods and utility prices first. Reject a missing
 product result and report optima on bounds explicitly.
 
