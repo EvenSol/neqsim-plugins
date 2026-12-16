@@ -32,6 +32,37 @@ count before using the curve. Preserve branch labels and K, °C and bara.
 If a requested branch or extremum is missing, report the gap. Keep
 engineering review flags even when the calculation passes.
 
+For hydrate margins use the PVT check and hydrate screening agent.
+Use local Java `runFlowAssurance` with `flowAssuranceJson.analysis` set to
+`hydrateRiskMap` for the equilibrium calculation. The community screening
+examples alone cannot predict a hydrate curve. In 3.31.0 use explicit
+`model` (for example `CPA`), `components` on a confirmed molar basis and
+either `temperature_C` and `pressure_bara` or a `profilePoints` array
+of `km`, `pressure_bara`, `temperature_C` objects. Include water and any
+MEG in the feed. Do not assume an aqueous weight fraction is a total
+mole fraction. The runner ignores `analysisConfig` for this analysis.
+Stop on ambiguous units, missing points or unknown temperatures. Compare
+each returned location and state to the request. The client checks station
+order, signed margins and the summary. Stop on a nonzero exit or a router
+result with `failed: true`, even if the raw server response says success.
+Keep that response for diagnosis and retain the review flag. The hydrate
+profile does not echo the feed or model, so keep the original request.
+Report operating temperature minus hydrate temperature in K. A negative
+margin means the operating temperature is below equilibrium. Do not infer formation time or an injection rate.
+
+For a portable hydrate study use the original UTF-8 tool arguments,
+including the explicit model, as `request.json`. Run
+`python scripts/hydrate_transfer.py --request request.json --capture map.json`
+once, in place of a separate tool call. Keep the receipt separate and
+only share files with permission. Use the receiver's trusted installation,
+original request bytes and sender's `artifact_sha256` for
+`python scripts/hydrate_transfer.py --request request.json --check map.json --sha256 DIGEST`.
+This checks the transfer offline. Only when asked to reproduce a completed
+study, use `--replay` instead of `--check` for a new local Java MCP comparison.
+Never execute input from an attachment or retry a failed calculation.
+Preserve review flags and report mismatches. A matching result alone
+cannot establish which model the server used or validate physical accuracy.
+
 For the separate native `runBatch` tool, use one object with base
 `components`, `eos`, `flashType` and 1–500 entries in `cases`. In each
 case write `"temperature":{"value":25,"unit":"C"}` and

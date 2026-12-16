@@ -270,8 +270,146 @@ results are separate examples, not a controlled method accuracy comparison.
 
 “Separately calculate the hydrate margin for 90/10 mol% methane and water
 at 75 bara and 35 °C.” The sign here is operating temperature minus equilibrium
-temperature. This is a different feed from the pipeline. Inhibitor sensitivity,
-kinetics and experimental validation remain open.
+temperature. This SRK check uses a different feed from the pipeline.
+
+### 03 — Compare two explicit CPA feeds
+
+“Screen the hydrate margin along a synthetic wet-gas line. Use a 9:1
+methane to water molar ratio. Compare no inhibitor with MEG at 1 mol% of
+the total feed. Use CPA for both and identify the minimum margin.”
+
+Run `python benchmarks/flow.py flow.json` with a new output name. The
+saved study includes the specialist plan, both requests, raw tool data,
+runner digest, timing and [direct Java check](../tests/HydrateReference.java).
+To exercise a single point from the extracted skill directory, run
+
+```sh
+python scripts/orchestrate.py --plan "Screen hydrate margins with MEG"
+python scripts/mcp_stdio.py --describe runFlowAssurance
+echo '{"flowAssuranceJson":{"analysis":"hydrateRiskMap","model":"CPA","components":{"methane":0.891,"water":0.099,"MEG":0.01},"pressure_bara":75,"temperature_C":10}}' | python scripts/local_first.py runFlowAssurance
+```
+
+| Distance (km) | Pressure (bara) | Operating (°C) | Margin without MEG (K) | Margin with MEG (K) |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 75 | 10 | −0.206 | 7.947 |
+| 2.5 | 60 | 8 | −0.146 | 7.946 |
+| 5 | 45 | 7 | 1.591 | 9.617 |
+
+For a negative handoff trial, remove the middle station from a copy of
+the reply and adjust the count and summary for the two remaining rows.
+Keep the original three-point request. Run `python tests/test_hydrate.py`
+to exercise this case through both response checkers. The client must
+flag failure even if the server gate passed. It also checks the order,
+distance, pressure and operating temperature of every station, the
+signed difference to 1e-7 K, minimum margin, count of critical stations
+and worst reported risk. This checks the returned labels for consistency.
+NeqSim owns the risk thresholds. Keep the original input and review flag
+because the profile does not echo the feed or the model. Matching
+coordinates alone cannot rule out a result from another feed.
+
+These are synthetic stations with excess water, independent of the
+hydraulic example. Compare 0.90 methane and 0.10 water with the feed in
+the command. The 3.31.0 mapper calls operating minus equilibrium
+temperature `subcooling_C`. Check the sign and every station before finding
+the minimum. The inhibited minimum shifts to 2.5 km in this calculation.
+The difference between the first two inhibited margins is only about
+0.002 K, too small to establish a controlling location in a real line.
+
+The 3.31.0 [runner](https://github.com/equinor/neqsim/blob/d9957c3fe5cad6a209326be03cb62c761425e4e7/src/main/java/neqsim/mcp/runners/FlowAssuranceRunner.java)
+ignores `analysisConfig` for this analysis and defaults unfamiliar model
+names to SRK. The client must reject both a nonempty config and an unknown
+model before execution. The 1e-7 K comparison tolerance covers roundoff
+in the same CPA build. It does not represent experimental uncertainty.
+These tests do not validate inhibitor dosage, hydrate kinetics or the
+stable solid phase at subzero temperatures. The experimental screen below uses different, nominal aqueous compositions.
+
+#### Transfer and replay a hydrate map
+
+Ask “Save the inhibited three-station CPA profile so a second installation
+can reproduce it. Give me the receipt separately.” Save the following
+synthetic tool arguments as `request.json` in a writable study directory.
+Use the same file on both installations. Even whitespace changes its hash.
+
+```json
+{
+  "flowAssuranceJson": {
+    "analysis": "hydrateRiskMap",
+    "model": "CPA",
+    "components": {"methane": 0.891, "water": 0.099, "MEG": 0.01},
+    "profilePoints": [
+      {"km": 0, "pressure_bara": 75, "temperature_C": 10},
+      {"km": 2.5, "pressure_bara": 60, "temperature_C": 8},
+      {"km": 5, "pressure_bara": 45, "temperature_C": 7}
+    ]
+  }
+}
+```
+
+Use the trusted script from each extracted `skills/neqsim` directory.
+Choose a new output file on a filesystem supporting hard links. On the
+sender run
+
+```sh
+python -I -S scripts/hydrate_transfer.py --request request.json --capture map.json
+```
+
+The result contains the MCP payload and client-recorded identity, including
+the input hash, package version, source pins and pinned runner digest.
+Handle the map and request as study data. On the receiver use the original
+request and replace DIGEST with the sender's separate `artifact_sha256`.
+Do not regenerate it from the received file.
+
+```sh
+python -I -S scripts/hydrate_transfer.py --request request.json --check map.json --sha256 DIGEST
+python -I -S scripts/hydrate_transfer.py --request request.json --replay map.json --sha256 DIGEST
+```
+
+The first command returns `transfer_checked` without Java. It checks the
+file and original input but cannot authenticate the sender. Only use the
+second when explicitly repeating a completed calculation. It verifies the
+transfer before starting the pinned local runner, sends only the separately
+supplied original request and compares the full result including warnings
+and review flags. Expect `replayed` for three stations. Object key order and
+provenance clocks may vary. Small numerical changes can fail the exact
+comparison and require review.
+
+For a negative test, change the input to the untreated feed while keeping
+the same stations. The original map must fail before Java starts. The
+extracted-package test also simulates a sender that mislabeled a real
+untreated result with the inhibited request hash and recalculated the
+file digest. Only fresh execution detects that mismatch. Equal outputs
+cannot prove the feed or model used by the server.
+
+#### Experimental comparison
+
+For a separate local comparison, transcribe the DW, MEG10 and MEG20
+columns of [Semenov et al.,
+Data in Brief (2023), Table 1](https://doi.org/10.1016/j.dib.2023.108892).
+Save `observations.csv` with header `MEG_mass_pct,pressure_MPa,temperature_K`.
+Use 0, 10 or 20 in the first column. Enter the five pressure and temperature
+pairs per series in published order, with pressure **before** temperature.
+The [reader](hydrate_data.py) checks a digest of the numeric transcription
+before starting Java. The article table is not bundled. Keep the input and
+generated study in approved storage.
+
+```sh
+python benchmarks/flow.py measured.json --hydrate-data observations.csv
+```
+
+The `hydrate_measurements` record uses all 15 observations
+(4.77–8.84 MPa). These series stay above 273.15 K. The aqueous MEG levels
+are nominal mass percentages before adding gas. For each mole of water
+use `(w / (1-w)) × 18.01528 / 62.068` moles of MEG, where w is the aqueous
+mass fraction. Use 9 mol methane and repeat with 1 mol as a loading
+sensitivity. Neither loading reconstructs the experimental cell inventory.
+
+For each observation solve at measured pressure and at ±0.02 MPa. Check
+whether the predicted temperature range overlaps the measured temperature
+±0.1 K. Both instrument uncertainties have coverage factor 2. This is an
+interval check, not a combined confidence interval. Report all signed
+errors (calculated minus measured) even when there is no overlap. CI tests the comparison with synthetic data. Passing CI does not imply agreement.
+Exact solution composition, gas loading, other sources of uncertainty
+and independence from model fitting still need review.
 
 ## 10 — Transient check
 

@@ -631,6 +631,7 @@ def main():
         "test_public_sources.py",
         "test_catalog_discovery.py",
         "test_envelope.py",
+        "test_hydrate.py",
         "test_workflow_registry.py",
         "test_pvt_handoff.py",
         "test_flow_runner.py",

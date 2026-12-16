@@ -10,7 +10,12 @@ import sys
 # Hosts that set PYTHONSAFEPATH=1 (or run python -P) omit the script directory.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from mcp_session import check_flash_fields, read_arguments, validate_arguments
+from mcp_session import (
+    check_flash_fields,
+    read_arguments,
+    response_context,
+    validate_arguments,
+)
 
 
 def lab_allowed():
@@ -34,7 +39,7 @@ def direct_lab(arguments, reason):
 
 async def execute(name, arguments, *, allow_lab=True):
     validate_arguments(name, arguments)
-    batch = arguments if name == "runBatch" else None
+    context = response_context(name, arguments)
     startup = True
     try:
         from mcp_session import (
@@ -58,7 +63,7 @@ async def execute(name, arguments, *, allow_lab=True):
             )
             return {
                 "route": "local-stdio",
-                "failed": engineering_failed(response, batch=batch),
+                "failed": engineering_failed(response, **context),
                 "response": response,
             }
 
@@ -80,7 +85,7 @@ async def execute(name, arguments, *, allow_lab=True):
                     response = await session.call_tool(name, arguments)
                     return {
                         "route": "local-stdio",
-                        "failed": response_failed(response, batch=batch),
+                        "failed": response_failed(response, **context),
                         "response": response.model_dump(
                             mode="json", by_alias=True, exclude_none=True
                         ),
