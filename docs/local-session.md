@@ -44,7 +44,7 @@ python scripts/e300_case.py save references/e300-train.json references/e300-trai
 python scripts/e300_case.py run train.case.json
 ```
 
-The 0.1.13 package's stable 3.31.0 runner uses a private temporary deck
+The 0.1.14 package's stable 3.31.0 runner uses a private temporary deck
 during the final command. [NeqSim merge c8fc8749](https://github.com/equinor/neqsim/commit/c8fc8749f48e7edbf29d5e798e5c111be75ee049)
 combines the checksum-verified embedded E300 envelope from
 [merge d2f1fe7e](https://github.com/equinor/neqsim/commit/d2f1fe7e41bef87d8933e5791f0a3e05de3ee775)
@@ -70,6 +70,13 @@ it to a fresh directory and runs the packaged `e300_case.py`. Equivalent compact
 JSON and XML inputs must create the same saved case and all path/inline reports
 must match. The retained archive, runner and evidence form a review artifact,
 not a published release or a substitute for installation through each client.
+
+The inline E300 workflows run for relevant pull requests and pushes to `main`,
+and can also be started with `workflow_dispatch`. Each retained evidence file
+records the checked-out plugin commit, workflow event, ref and run ID. The
+artifact name includes the exact plugin commit so merged-default evidence
+cannot be confused with a pull-request candidate. This still does not turn the
+candidate runner into an official release.
 
 Transfer only `train.case.json` to a fresh session with the same release. It contains
 the entire fluid definition. Run the second command again or use

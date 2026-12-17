@@ -6,6 +6,13 @@ on:
       - "plugins/neqsim/skills/neqsim/scripts/e300_case.py"
       - "tests/test_e300_case.py"
       - ".github/workflows/e300-inline.yml"
+  push:
+    branches: [main]
+    paths:
+      - "plugins/neqsim/skills/neqsim/scripts/e300_case.py"
+      - "tests/test_e300_case.py"
+      - ".github/workflows/e300-inline.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,4 +30,5 @@ jobs:
           python -m py_compile plugins/neqsim/skills/neqsim/scripts/e300_case.py
           python -m unittest \
             tests.test_e300_case.PortableCase.test_inline_replay_has_no_path_or_temp_file \
-            tests.test_e300_case.PortableMixer.test_inline_named_fluids_without_paths
+            tests.test_e300_case.PortableMixer.test_inline_named_fluids_without_paths \
+            tests.test_e300_case.QualificationWorkflow.test_default_branch_and_manual_triggers
