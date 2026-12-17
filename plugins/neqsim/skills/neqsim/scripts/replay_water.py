@@ -1,4 +1,4 @@
-"""Prepare, capture or independently rerun the fixed public methane/water case via local MCP."""
+"""Prepare, capture, check or independently rerun the fixed public methane/water case via local MCP."""
 
 import argparse
 import hashlib
@@ -313,8 +313,22 @@ def read_replay(replay, case, expected_sha256=None, trial=None, *, request_diges
         if not isinstance(row["phases"], list):
             raise TypeError("Expected a list of saved phases")
         row["phases"].sort(key=lambda phase: phase["phase"] != "gas")
+        # Both routes represent two *present* phases. A zero-flow phase
+        # can pass normalization and component closure with a feed-like gas.
+        if any(phase["mole_fraction"] <= 0 for phase in row["phases"]):
+            raise ValueError("Expected two positive phase fractions")
+        expected = physical_result(row)
+        # These residuals are derived from the very same serialized numbers,
+        # not from a second solve. Allow roundoff in two products, their sum
+        # and the subtraction on a one-mole feed basis (four unit-scale ulps).
+        key = "component_residual_mol_per_mol_feed"
+        for name, value in expected[key].items():
+            if not math.isclose(
+                value, row[key][name], abs_tol=4 * math.ulp(1.0), rel_tol=0
+            ):
+                raise ValueError(f"Numerical mismatch at results[{index}].{key}.{name}")
         if direct:
-            compare(physical_result(row), row)
+            compare(expected, row)
             continue
         if (
             row["status"] != "success"
@@ -329,10 +343,7 @@ def read_replay(replay, case, expected_sha256=None, trial=None, *, request_diges
         ):
             raise ValueError("Expected lists of saved warnings")
 
-        # Recompute closure from the saved phases and check the complete
-        # row shape before resolving Java. Only a fresh replay can verify
-        # the actual phase split and warning contents.
-        expected = physical_result(row)
+        # Only a fresh replay can verify the actual split and warning contents.
         expected.update(
             model=MCP_MODEL,
             mixing_rule=MCP_RULE,
@@ -347,12 +358,32 @@ def read_replay(replay, case, expected_sha256=None, trial=None, *, request_diges
     return saved["results"], digest
 
 
+def attachment_receipt(source, digest, trial, request_digest):
+    """Call only after read_replay, which requires the original SHA for a trial."""
+    if trial is None:
+        raise ValueError("--check requires --trial and --sha256")
+    receipt = {
+        "operation": "attachment_checked",
+        "executed": False,
+        "replayed": False,
+        "source_route": source["route"],
+        "artifact_sha256": digest,
+        "trial": trial,
+        "trial_checked": True,
+        "request_checked": request_digest is not None,
+    }
+    if request_digest:
+        receipt["request_sha256"] = request_digest
+    return receipt
+
+
 def run(
     output,
     replay,
     expected_sha256=None,
     trial=None,
     *,
+    check_only=False,
     allow_offline_jpype=False,
     from_jpype=False,
     request_path=None,
@@ -361,8 +392,10 @@ def run(
     case = contract()
     if allow_offline_jpype and (not output or replay or not trial):
         raise ValueError("--allow-offline-jpype requires --capture and --trial")
+    if check_only and not replay:
+        raise ValueError("--check requires a result file")
     if from_jpype and not replay:
-        raise ValueError("--from-jpype requires --verify")
+        raise ValueError("--from-jpype requires --verify or --check")
     source = direct_contract(case) if from_jpype else case
     request_digest = check_request(source, trial, request_path, request_sha256)
     if request_digest and allow_offline_jpype:
@@ -371,6 +404,8 @@ def run(
         saved, digest = read_replay(
             replay, source, expected_sha256, trial, request_digest=request_digest
         )
+        if check_only:
+            return attachment_receipt(source, digest, trial, request_digest), None
     else:
         validate_trial(trial)
         if output.exists():
@@ -457,6 +492,9 @@ if __name__ == "__main__":
     )
     parser.add_argument("--request-sha256", help="digest issued at preparation")
     mode.add_argument("--capture", type=Path, help="new public JSON result file")
+    mode.add_argument(
+        "--check", type=Path, help="check a retrieved trial file without running a solver"
+    )
     mode.add_argument("--verify", type=Path, help="rerun and compare a retrieved file")
     parser.add_argument(
         "--sha256", help="expected file digest from the capture receipt"
@@ -469,7 +507,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--from-jpype",
         action="store_true",
-        help="expect a tagged direct capture and verify it with local Java MCP",
+        help="expect a tagged direct capture for checking or MCP verification",
     )
     args = parser.parse_args()
     if (args.new_trial or args.prepare) and (
@@ -478,9 +516,9 @@ if __name__ == "__main__":
         or args.request is not None
         or args.request_sha256 is not None
     ):
-        parser.error("Request and execution options require --capture or --verify")
-    if args.sha256 is not None and not args.verify:
-        parser.error("--sha256 requires --verify")
+        parser.error("Request and execution options require --capture, --verify or --check")
+    if args.sha256 is not None and not (args.verify or args.check):
+        parser.error("--sha256 requires --verify or --check")
     if args.new_trial:
         if args.trial is not None:
             parser.error("--new-trial cannot take --trial")
@@ -492,9 +530,10 @@ if __name__ == "__main__":
             sys.exit(0)
         receipt, _ = run(
             args.capture,
-            args.verify,
+            args.verify or args.check,
             args.sha256,
             args.trial,
+            check_only=args.check is not None,
             allow_offline_jpype=args.allow_offline_jpype,
             from_jpype=args.from_jpype,
             request_path=args.request,

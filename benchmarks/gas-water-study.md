@@ -73,8 +73,12 @@ local MCP capture, keep the 20, 25 and 30 °C rows in request order. The
 stored Kelvin setpoints must match the request exactly. Phase order may
 vary because the verifier matches gas and aqueous phases by name. It
 checks the CPA model, mixing rule, status and warning fields and recomputes
-component balances from the saved phase split. A new checksum cannot
-make a mismatched setpoint valid.
+component balances from the saved phase split. Both phases must have
+positive amounts. The component balance limit remains 1e-8 mol/mol feed.
+The reported error must also agree with the error calculated from those
+same numbers within four units in the last place at 1.0 (about 9e-16
+mol/mol feed). A new checksum cannot make a mismatched setpoint or
+inconsistent balance record valid.
 
 After these checks the full pack starts its local Java launcher and
 compares the fresh results, including warning contents, with the attachment. It also checks
@@ -114,6 +118,29 @@ The local client reconstructs the plan from its own pins and compares the
 exact bytes and original digest before starting Java MCP. It runs only its
 own fixed inputs. Reformatting the JSON also invalidates the transfer.
 Retain the printed `artifact_sha256` separately as RESULT_DIGEST.
+
+### Inspect a returned attachment without Java
+
+If the student receives the result on a computer with only Python, check
+the file against the original trial, request and receipts. Use either the
+session skill or the study kit from the matching build.
+
+```sh
+python -I -S scripts/replay_water.py --check result.json --trial ID --sha256 RESULT_DIGEST --request request.json --request-sha256 REQUEST_DIGEST
+python -I -S tests/full_pack_replay.py --check result.json --trial ID --sha256 RESULT_DIGEST --request request.json --request-sha256 REQUEST_DIGEST
+```
+
+For a capture made without a prepared request, omit both request flags.
+For a tagged wheel capture also add `--from-jpype`. Always supply the
+original trial ID and result digest independently of the attachment.
+
+Expect `operation` to be `attachment_checked`, with `executed` and
+`replayed` both false. This receipt records only file checks. It contains
+no calculated values or transfer verdict. Even reversed gas and aqueous
+labels can satisfy component balances. Keep the result pending until an
+approved computer can complete a fresh numerical replay.
+
+### Replay a prepared result with Java
 
 In fresh installations, use the original ID and both independent digests.
 Use the first command from the session skill and the second from the study

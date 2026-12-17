@@ -157,6 +157,7 @@ class OfflineReplay(unittest.TestCase):
         # The receipt authenticates bytes only against a supplied digest.
         # Exercise a sender that recomputed the digest for inconsistent rows.
         self.check_saved_sweep(record, bad, trial, proof)
+        self.check_attachment(output, "local-stdio", issued, proof)
         del record["request_sha256"]
         bad.write_text(json.dumps(record))
         for receiver in (
@@ -187,13 +188,91 @@ class OfflineReplay(unittest.TestCase):
                 checked["wet_gas_water_ppm_mol"], issued["wet_gas_water_ppm_mol"]
             )
 
+    def check_attachment(self, path, route, issued, proof=()):
+        """Retrieval alone must never count as a solver replay."""
+        digest = issued["artifact_sha256"]
+        cli = [sys.executable, "-I", "-S"]
+        direct = ["--from-jpype"] if route == "local-jpype" else []
+        trial = ["--trial", self.trial]
+        sha = ["--sha256", digest]
+        offline = {"PATH": "", "NEQSIM_MCP_JAR": "must-not-resolve.jar"}
+        expected = {
+            "operation": "attachment_checked",
+            "executed": False,
+            "replayed": False,
+            "source_route": route,
+            "artifact_sha256": digest,
+            "trial": self.trial,
+            "trial_checked": True,
+            "request_checked": bool(proof),
+        }
+        if proof:
+            expected["request_sha256"] = proof[-1]
+        for script in (self.script, self.root / "tests/full_pack_replay.py"):
+            check = [*cli, script, "--check", path, *direct]
+            with self.subTest(script=script, route=route):
+                actual = subprocess.check_output(
+                    [*check, *trial, *sha, *proof], env={**self.offline, **offline}
+                )
+                self.assertEqual(json.loads(actual), expected)
+                self.reject([*check, *sha, *proof], "--trial", **offline)
+                self.reject([*check, *trial, *proof], "--sha256", **offline)
+                self.reject(
+                    [*check, *trial, "--sha256", "0" * 64, *proof],
+                    "SHA-256 mismatch",
+                    **offline,
+                )
+                if proof:
+                    self.reject([*check, *trial, *sha], "Prepared result", **offline)
+                elif direct:
+                    self.reject([*check[:-1], *trial, *sha], "Incompatible", **offline)
+        self.reject(
+            [*cli, self.script, "--check", path, *trial, *sha, "--allow-offline-jpype"],
+            "requires --capture",
+        )
+
+    def check_without_runner(self, record):
+        import replay_water as replay
+
+        # An untagged regression case cannot prove retrieval.
+        path = self.root / "trial.json"
+        del record["trial"]
+        path.write_bytes(json.dumps(record).encode())
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        with (
+            patch.object(replay, "resolve_jar") as resolve,
+            patch.object(replay, "direct_results") as direct,
+        ):
+            with self.assertRaisesRegex(ValueError, "--trial"):
+                replay.run(None, path, digest, check_only=True)
+            record["trial"] = self.trial
+            record["results"][0]["phases"].reverse()
+            path.write_bytes(json.dumps(record).encode())
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            receipt, results = replay.run(None, path, digest, self.trial, check_only=True)
+            self.assertIsNone(results)
+            self.assertFalse(receipt["replayed"])
+            resolve.assert_not_called()
+            direct.assert_not_called()
+
     def check_saved_sweep(self, record, path, trial, proof):
         receivers = (
             [sys.executable, "-I", "-S", self.script, "--verify"],
             [sys.executable, "-I", "-S", self.root / "tests/full_pack_replay.py"],
         )
         last = record["results"][-1]
+        # A single phase carrying all the feed closes both balances exactly.
+        gas, aqueous = last["phases"]
+        empty_phase = [
+            dict(gas, mole_fraction=1.0, composition=last["feed_mole_fraction"]),
+            dict(aqueous, mole_fraction=0.0),
+        ]
         for change, reason in (
+            ({"phases": empty_phase}, "positive phase"),
+            (
+                {"component_residual_mol_per_mol_feed": {"water": 9e-9, "methane": 0.0}},
+                "Numerical mismatch",
+            ),
             (
                 {"temperature_K": record["results"][0]["temperature_K"]},
                 "Numerical mismatch",
@@ -347,6 +426,7 @@ class OfflineReplay(unittest.TestCase):
             ],
             "Incompatible public case",
         )
+        self.check_without_runner(json.loads(path.read_bytes()))
 
     def test_transfer(self):
         path = self.root / "direct.json"
@@ -365,6 +445,7 @@ class OfflineReplay(unittest.TestCase):
             "--sha256",
             receipt["artifact_sha256"],
         ]
+        self.check_attachment(path, "local-jpype", receipt)
         for route, command in (
             ("local-stdio", [self.script, "--verify", path]),
             ("full-pack-stdio", [self.root / "tests/full_pack_replay.py", path]),
