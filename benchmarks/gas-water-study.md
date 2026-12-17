@@ -68,8 +68,16 @@ SHA-256 returned separately by the sender.
 python -I -S tests/full_pack_replay.py ../wet-gas.json --trial ID --sha256 DIGEST
 ```
 
-The verifier reads the session contract, starts the full pack's local
-Java launcher and compares the returned phase results. It also checks
+Both verifiers check the entire attachment before looking for Java. For a
+local MCP capture, keep the 20, 25 and 30 °C rows in request order. The
+stored Kelvin setpoints must match the request exactly. Phase order may
+vary because the verifier matches gas and aqueous phases by name. It
+checks the CPA model, mixing rule, status and warning fields and recomputes
+component balances from the saved phase split. A new checksum cannot
+make a mismatched setpoint valid.
+
+After these checks the full pack starts its local Java launcher and
+compares the fresh results, including warning contents, with the attachment. It also checks
 six independent aqueous methane measurements at 25 °C. This aqueous
 check cannot establish gas-phase water accuracy. Run the 22-point study
 above for that comparison.

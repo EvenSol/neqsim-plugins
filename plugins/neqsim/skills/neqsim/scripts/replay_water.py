@@ -17,9 +17,9 @@ import mcp_stdio
 from flash import WHEEL_JAR_SHA256, lab_temperature
 from local_first import direct_lab, lab_allowed
 from mcp_session import (
-    OfflineRunnerMissing,
     RELEASE,
     SHA256,
+    OfflineRunnerMissing,
     load_record,
     resolve_jar,
     validate_arguments,
@@ -27,6 +27,10 @@ from mcp_session import (
 )
 from orchestrate import REFS, plan
 from water_lab import material_balance
+
+# Case 01 uses this resolved system for every MCP flash in the sweep.
+MCP_MODEL = "CPAs-SRK-EOS-statoil"
+MCP_RULE = "CLASSIC_TX_CPA"
 
 
 def contract():
@@ -127,8 +131,8 @@ def extract(response, request):
         payload["status"] == "success"
         and payload["qualityGate"]["verdict"] == "passed"
         and origin["converged"] is True
-        and origin["mixingRule"] == "CLASSIC_TX_CPA"
-        and model == "CPAs-SRK-EOS-statoil"
+        and origin["mixingRule"] == MCP_RULE
+        and model == MCP_MODEL
         and flash["model"] == request["eos"]
         and flash["flashType"] == request["flashType"]
         and sorted(flash["phases"]) == ["aqueous", "gas"]
@@ -158,23 +162,25 @@ def extract(response, request):
         if amount <= 0:
             raise ValueError("Expected two positive phase flows")
         phases.append(
-            dict(
-                phase=name, mole_fraction=amount / total, composition=composition(name)
-            )
+            {
+                "phase": name,
+                "mole_fraction": amount / total,
+                "composition": composition(name),
+            }
         )
-    result = dict(
-        temperature_K=request["temperature"],
-        pressure_bara=request["pressure"],
-        feed_mole_fraction=feed,
-        phases=phases,
-        model=model,
-        mixing_rule=origin["mixingRule"],
-        status=payload["status"],
-        converged=origin["converged"],
-        quality_gate=payload["qualityGate"]["verdict"],
-        warnings=payload.get("warnings", []),
-        applicability_warnings=origin.get("applicabilityWarnings", []),
-    )
+    result = {
+        "temperature_K": request["temperature"],
+        "pressure_bara": request["pressure"],
+        "feed_mole_fraction": feed,
+        "phases": phases,
+        "model": model,
+        "mixing_rule": origin["mixingRule"],
+        "status": payload["status"],
+        "converged": origin["converged"],
+        "quality_gate": payload["qualityGate"]["verdict"],
+        "warnings": payload.get("warnings", []),
+        "applicability_warnings": origin.get("applicabilityWarnings", []),
+    }
     result["component_residual_mol_per_mol_feed"] = material_balance(
         result, pressure_bara=request["pressure"]
     )
@@ -280,11 +286,12 @@ def read_replay(replay, case, expected_sha256=None, trial=None, *, request_diges
         raise ValueError("Retrieved file SHA-256 mismatch")
     saved = load_record(raw.decode("utf-8"))
     if not isinstance(saved, dict):
-        raise ValueError("Expected a public case object")
+        raise TypeError("Expected a public case object")
     # Never trust a trial ID supplied only by the downloaded file.
-    if trial is not None or "trial" in saved:
-        if trial is None or saved.pop("trial", None) != trial:
-            raise ValueError("Missing or mismatched trial ID")
+    if (trial is not None or "trial" in saved) and (
+        trial is None or saved.pop("trial", None) != trial
+    ):
+        raise ValueError("Missing or mismatched trial ID")
     if request_digest is not None:
         if saved.pop("request_sha256", None) != request_digest:
             raise ValueError("Result does not match the prepared request")
@@ -296,11 +303,17 @@ def read_replay(replay, case, expected_sha256=None, trial=None, *, request_diges
         case["requests"]
     ):
         raise ValueError("Incomplete temperature sweep")
-    for row, request in zip(saved["results"], case["requests"]):
-        if direct:
-            if row["temperature_K"] != request["temperature"]:
+    for index, (row, request) in enumerate(zip(saved["results"], case["requests"])):
+        # The sender copies this setpoint from the request. It is not a
+        # calculated value and must not use the phase-result tolerance.
+        if row["temperature_K"] != request["temperature"]:
+            if direct:
                 raise ValueError("Incorrect direct replay temperature")
-            row["phases"].sort(key=lambda phase: phase["phase"] != "gas")
+            raise ValueError(f"Numerical mismatch at results[{index}].temperature_K")
+        if not isinstance(row["phases"], list):
+            raise TypeError("Expected a list of saved phases")
+        row["phases"].sort(key=lambda phase: phase["phase"] != "gas")
+        if direct:
             compare(physical_result(row), row)
             continue
         if (
@@ -309,8 +322,27 @@ def read_replay(replay, case, expected_sha256=None, trial=None, *, request_diges
             or row["quality_gate"] != "passed"
         ):
             raise ValueError("Rejected failed or unqualified saved flash")
-        material_balance(row)
-        row["phases"].sort(key=lambda phase: phase["phase"] != "gas")
+        if row["model"] != MCP_MODEL or row["mixing_rule"] != MCP_RULE:
+            raise ValueError("Unexpected saved model or mixing rule")
+        if not all(
+            isinstance(row[key], list) for key in ("warnings", "applicability_warnings")
+        ):
+            raise ValueError("Expected lists of saved warnings")
+
+        # Recompute closure from the saved phases and check the complete
+        # row shape before resolving Java. Only a fresh replay can verify
+        # the actual phase split and warning contents.
+        expected = physical_result(row)
+        expected.update(
+            model=MCP_MODEL,
+            mixing_rule=MCP_RULE,
+            status="success",
+            converged=True,
+            quality_gate="passed",
+            warnings=row["warnings"],
+            applicability_warnings=row["applicability_warnings"],
+        )
+        compare(expected, row, f"results[{index}]")
 
     return saved["results"], digest
 

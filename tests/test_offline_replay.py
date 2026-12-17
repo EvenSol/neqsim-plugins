@@ -3,11 +3,11 @@
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from zipfile import ZipFile
 
@@ -49,7 +49,11 @@ class OfflineReplay(unittest.TestCase):
 
     def reject(self, args, message, **changes):
         proc = subprocess.run(
-            args, env={**self.offline, **changes}, capture_output=True, text=True
+            args,
+            env={**self.offline, **changes},
+            capture_output=True,
+            text=True,
+            check=False,
         )
         self.assertNotEqual(proc.returncode, 0)
         self.assertFalse(proc.stdout)
@@ -59,9 +63,10 @@ class OfflineReplay(unittest.TestCase):
         import replay_water as replay
 
         request = self.root / "unexecuted.json"
-        with patch.object(replay, "resolve_jar") as resolve, patch.object(
-            replay, "direct_results"
-        ) as direct:
+        with (
+            patch.object(replay, "resolve_jar") as resolve,
+            patch.object(replay, "direct_results") as direct,
+        ):
             receipt = replay.prepare(request, self.trial)
             resolve.assert_not_called()
             direct.assert_not_called()
@@ -149,6 +154,9 @@ class OfflineReplay(unittest.TestCase):
         self.assertEqual(record["case"], json.loads(raw)["planned_case"])
         self.assertEqual(record["request_sha256"], digest)
         bad = self.root / "unlinked.json"
+        # The receipt authenticates bytes only against a supplied digest.
+        # Exercise a sender that recomputed the digest for inconsistent rows.
+        self.check_saved_sweep(record, bad, trial, proof)
         del record["request_sha256"]
         bad.write_text(json.dumps(record))
         for receiver in (
@@ -178,6 +186,51 @@ class OfflineReplay(unittest.TestCase):
             self.assertEqual(
                 checked["wet_gas_water_ppm_mol"], issued["wet_gas_water_ppm_mol"]
             )
+
+    def check_saved_sweep(self, record, path, trial, proof):
+        receivers = (
+            [sys.executable, "-I", "-S", self.script, "--verify"],
+            [sys.executable, "-I", "-S", self.root / "tests/full_pack_replay.py"],
+        )
+        last = record["results"][-1]
+        for change, reason in (
+            (
+                {"temperature_K": record["results"][0]["temperature_K"]},
+                "Numerical mismatch",
+            ),
+            # Much smaller than the tolerance on *calculated* outputs.
+            ({"temperature_K": last["temperature_K"] + 1e-9}, "Numerical mismatch"),
+            ({"model": "PR-EOS"}, "model or mixing rule"),
+            ({"mixing_rule": "CLASSIC"}, "model or mixing rule"),
+            ({"warnings": "none"}, "warnings"),
+            ({"applicability_warnings": None}, "warnings"),
+            (
+                {"component_residual_mol_per_mol_feed": {"water": 0.1, "methane": 0.0}},
+                "Numerical mismatch",
+            ),
+            ({"extra": "unrecognized"}, "Field mismatch"),
+            ({"phases": {}}, "list of saved phases"),
+        ):
+            altered = dict(
+                record, results=[*record["results"][:-1], {**last, **change}]
+            )
+            raw = json.dumps(altered).encode()
+            path.write_bytes(raw)
+            for receiver in receivers:
+                with self.subTest(receiver=receiver[3], change=change):
+                    self.reject(
+                        [
+                            *receiver,
+                            path,
+                            *trial,
+                            "--sha256",
+                            hashlib.sha256(raw).hexdigest(),
+                            *proof,
+                        ],
+                        reason,
+                        PATH="",
+                        NEQSIM_MCP_JAR="must-not-resolve.jar",
+                    )
 
     def test_capture_boundaries(self):
         path = self.root / "blocked.json"
@@ -253,11 +306,12 @@ class OfflineReplay(unittest.TestCase):
     def test_no_retry_after_startup(self):
         import replay_water as replay
 
-        with patch.object(replay, "resolve_jar"), patch.object(
-            replay, "verified", return_value=True
-        ), patch.object(replay.mcp_stdio, "start") as start, patch.object(
-            replay, "direct_results"
-        ) as direct:
+        with (
+            patch.object(replay, "resolve_jar"),
+            patch.object(replay, "verified", return_value=True),
+            patch.object(replay.mcp_stdio, "start") as start,
+            patch.object(replay, "direct_results") as direct,
+        ):
             session = start.return_value.__enter__.return_value
             session.tools.return_value = {"runFlash": {}}
             session.request.side_effect = TimeoutError("after invocation")
@@ -375,6 +429,7 @@ class OfflineReplay(unittest.TestCase):
             ],
             capture_output=True,
             text=True,
+            check=False,
         )
         self.assertNotEqual(failed.returncode, 0)
         self.assertFalse(failed.stdout)
