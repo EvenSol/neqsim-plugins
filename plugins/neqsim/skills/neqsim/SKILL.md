@@ -261,6 +261,32 @@ Stop if the definition cannot be preserved. Never drop a rejected setting.
 
 A session is temporary. For a process model the user will change or resume, build it as a NeqSim process definition (`fluid` plus ordered `process` JSON), solve it with the MCP `runProcess` tool, and ask the user where to keep the JSON: the Google Drive connector (save as a plain `.json` file, no conversion), project files, git or a local download. Never rely on files inside the session. For changes, edit the JSON and run again. For what-if studies use `runParametricStudy`. Do not rely on `manageSession` to edit a model built from a process definition in 3.31.0. For a professional report use the NeqSim `process-study-report` workflow: fetch only `devtools` from `equinor/neqsim` at the pinned revision with a sparse, filtered fetch (about 18 MB), `pip install python-docx matplotlib pymupdf openpyxl pyyaml`, and run `PYTHONPATH=devtools python devtools/neqsim_cli.py process-report process.json --out report --no-word` (see `docs/process-models.md`). Give the user the Word report, the PFD drawing and the validation result, and state that the basis is a draft until confirmed. The report does not flag a valve that raises pressure, so check pressures yourself. Give the user a fallback table or file when a host cannot show a page.  The saved file contains the full fluid composition, so keep it in approved storage. If the process uses an E300 reservoir fluid, bundle the decks with the process using `scripts/e300_case.py save` and keep that case file instead; use `revise` to change it. See `docs/process-models.md`.
 
+## Compressor curves in process JSON (3.31.0)
+
+Put a compressor's performance map in the process JSON of `runProcess`, in the compressor's `properties.compressorChart`, so the model stays replayable. Do not build it only in Python. The key names below are the tested form (checked with a seven-speed map), with one row per speed line; the numbers are only a shape example:
+
+```json
+"compressorChart": {
+  "chartType": "interpolate and extrapolate", "headUnit": "kJ/kg",
+  "speeds": [8550, 9500], "flows": [[7000, 9958, 11452], [7745, 11065, 15491]],
+  "heads": [[91.3, 83.0, 74.7], [112.8, 102.5, 71.8]],
+  "polytropicEfficiencies": [[69, 78, 74], [69, 78, 66]],
+  "surgeCurve": {"active": true, "flow": [7000, 7745], "head": [91.3, 112.8]},
+  "stoneWallCurve": {"active": true, "flow": [11452, 15491], "head": [74.7, 71.8]},
+  "useCompressorChart": true
+}
+```
+
+Use actual inlet flow in m3/h, head in kJ/kg and efficiency in percent (a 78 gave a 0.78 polytropic efficiency at the design point). The returned `processDefinition` writes the same keys back, so it can be stored and replayed. In 3.31.0:
+
+- Unknown `compressorChart` keys are **ignored with no warning**. This includes `speedCurves`, `curves`, `generate` and `template`, so a map written with other names runs as if it were absent. Compare the returned discharge pressure and efficiency with what the map should give.
+- `useCompressorChart: true` without a map fails with only "Failed to run unit operation" (the cause, an array index error, is hidden).
+- The `getCompressorChartAsJson()` report (`speedCurves`, `flow_m3h`, `head_kJkg`) is not the process JSON format. Convert it to `speeds`, `flows`, `heads` and `polytropicEfficiencies`.
+- The screening map `compressorChart.generate` / `template`, and warnings for unsupported chart keys, are documented on NeqSim master ("Compressor maps in single-process JSON" in `docs/process/json_process_models_and_systems.md`) but not in 3.31.0. A generated screening map is no vendor curve: keep it labelled and replace it before any surge or capacity conclusion.
+- In Java, `generateCompressorChartFromDesignPoint(speed, flowM3h, headKJkg, efficiencyFraction, numberOfSpeeds)` takes the efficiency as a fraction (0.78, not 78).
+
+Before calling a missing feature or an error a NeqSim limitation, check upstream `equinor/neqsim` master (a shallow clone is enough: read the JSON builder and `docs/process/`), because master is ahead of the pinned 3.31.0. State which of the two you checked, and if master is also wrong or lacks the feature, open an issue and a pull request through the user's fork.
+
 ## Engineering history (opt-in)
 
 For an engineering study where the user wants persistent history, first agree on an approved project storage path and classification. Read `references/engineering-history.md`. Use `scripts/engineering_history.py --db PATH` to create a study, record candidate, actual simulation, validation, decision and gap events, search earlier studies and export a versioned manifest. Record actual engine provenance, units, failed runs and warnings. Never claim a completed event is independently validated. Do not automatically publish history, execute stored code or transfer private records across projects. If storage is ephemeral, tell the user and offer an export to approved persistent storage. For full reports and core task workflows, continue using the existing pinned upstream skills.
