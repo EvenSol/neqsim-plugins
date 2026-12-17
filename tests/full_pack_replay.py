@@ -3,8 +3,8 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import sys
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
@@ -79,6 +79,7 @@ def verify(
     sha256,
     trial,
     *,
+    check_only=False,
     from_jpype=False,
     request_path=None,
     request_sha256=None,
@@ -121,6 +122,10 @@ def verify(
                 or manifest["version"] != case["plugin_version"]
             ):
                 raise ValueError(f"Incompatible full pack release for {name}")
+        if check_only:
+            from replay_water import attachment_receipt
+
+            return attachment_receipt(source, digest, trial, request_digest)
         community = full / "neqsim-community"
         sys.path.insert(0, str(community / "skills/neqsim-fluid-quality-check/src"))
         from fluid_quality_check import FluidQualityChecker
@@ -191,6 +196,9 @@ def main():
         "--request", type=Path, help="original unexecuted case 01 request"
     )
     parser.add_argument("--request-sha256", help="digest issued at preparation")
+    parser.add_argument(
+        "--check", action="store_true", help="check a trial file without running a solver"
+    )
     parser.add_argument("--trial", help="ID supplied before capture")
     parser.add_argument("--sha256", help="digest from the sender's receipt")
     parser.add_argument(
@@ -211,6 +219,7 @@ def main():
                 args.attachment,
                 args.sha256,
                 args.trial,
+                check_only=args.check,
                 from_jpype=args.from_jpype,
                 request_path=args.request,
                 request_sha256=args.request_sha256,
@@ -218,6 +227,7 @@ def main():
         print(json.dumps(receipt, allow_nan=False))
     except (
         ValueError,
+        ImportError,
         OSError,
         RuntimeError,
         KeyError,
