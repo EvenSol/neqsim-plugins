@@ -29,5 +29,13 @@
   },
   "source": "EvenSol/neqsim-plugins",
   "processSha256": "1e7a579d6a4eab0dd7a24763f6aace4234b14743b8c20ed62a1a7167c125e25c",
-  "drawioFor": "1e7a579d6a4eab0dd7a24763f6aace4234b14743b8c20ed62a1a7167c125e25c"
+  "drawioFor": "1e7a579d6a4eab0dd7a24763f6aace4234b14743b8c20ed62a1a7167c125e25c",
+  "drawingReview": {
+    "neqsim": "3.32.0",
+    "sheets": [
+      "Sheet 1 (wet-gas-cooling-water-knockout-cpa): clean"
+    ],
+    "blocking": false
+  },
+  "drawingKnownIssues": "The knock-out vessel is drawn with a mist-eliminator (gas scrubber) symbol; the process unit is a plain Separator."
 }

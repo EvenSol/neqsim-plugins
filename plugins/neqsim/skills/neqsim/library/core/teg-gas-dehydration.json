@@ -1,0 +1,238 @@
+{
+  "name": "TEG gas dehydration with regeneration loop",
+  "fluid": {
+    "model": "CPA",
+    "temperature": 308.15,
+    "pressure": 85.0,
+    "mixingRule": 10,
+    "components": {
+      "nitrogen": 0.005,
+      "CO2": 0.02,
+      "methane": 0.8642,
+      "ethane": 0.06,
+      "propane": 0.03,
+      "i-butane": 0.005,
+      "n-butane": 0.01,
+      "n-pentane": 0.005,
+      "water": 0.0008,
+      "TEG": 0.0
+    }
+  },
+  "process": [
+    {
+      "type": "Stream",
+      "name": "wet gas",
+      "composition": {
+        "nitrogen": 0.005,
+        "CO2": 0.02,
+        "methane": 0.8642,
+        "ethane": 0.06,
+        "propane": 0.03,
+        "i-butane": 0.005,
+        "n-butane": 0.01,
+        "n-pentane": 0.005,
+        "water": 0.0008,
+        "TEG": 0.0
+      },
+      "properties": {
+        "flowRate": [
+          150000,
+          "kg/hr"
+        ],
+        "temperature": [
+          35,
+          "C"
+        ],
+        "pressure": [
+          85,
+          "bara"
+        ]
+      }
+    },
+    {
+      "type": "Stream",
+      "name": "lean TEG guess",
+      "composition": {
+        "nitrogen": 0.0,
+        "CO2": 0.0,
+        "methane": 0.0,
+        "ethane": 0.0,
+        "propane": 0.0,
+        "i-butane": 0.0,
+        "n-butane": 0.0,
+        "n-pentane": 0.0,
+        "water": 0.03,
+        "TEG": 0.97
+      },
+      "properties": {
+        "flowRate": [
+          5500,
+          "kg/hr"
+        ],
+        "temperature": [
+          48.5,
+          "C"
+        ],
+        "pressure": [
+          85,
+          "bara"
+        ]
+      }
+    },
+    {
+      "type": "DistillationColumn",
+      "name": "contactor",
+      "inlets": [
+        "wet gas",
+        "lean TEG guess"
+      ],
+      "properties": {
+        "numberOfTrays": 4,
+        "hasReboiler": false,
+        "hasCondenser": false,
+        "feedTrays": [
+          0,
+          3
+        ],
+        "topPressure": 85.0,
+        "bottomPressure": 85.0
+      }
+    },
+    {
+      "type": "ThrottlingValve",
+      "name": "rich TEG let-down",
+      "inlet": "contactor.liquidOut",
+      "properties": {
+        "outletPressure": [
+          5.0,
+          "bara"
+        ]
+      }
+    },
+    {
+      "type": "Stream",
+      "name": "hot lean TEG guess",
+      "composition": {
+        "nitrogen": 0.0,
+        "CO2": 0.0,
+        "methane": 0.0,
+        "ethane": 0.0,
+        "propane": 0.0,
+        "i-butane": 0.0,
+        "n-butane": 0.0,
+        "n-pentane": 0.0,
+        "water": 0.015,
+        "TEG": 0.985
+      },
+      "properties": {
+        "flowRate": [
+          5500,
+          "kg/hr"
+        ],
+        "temperature": [
+          200,
+          "C"
+        ],
+        "pressure": [
+          1.3,
+          "bara"
+        ]
+      }
+    },
+    {
+      "type": "HeatExchanger",
+      "name": "lean-rich exchanger",
+      "inlets": [
+        "hot lean TEG guess",
+        "rich TEG let-down"
+      ],
+      "properties": {
+        "UAvalue": 6000.0
+      }
+    },
+    {
+      "type": "Separator",
+      "name": "flash drum",
+      "inlet": "lean-rich exchanger.outlet1"
+    },
+    {
+      "type": "Heater",
+      "name": "still feed heater",
+      "inlet": "flash drum.liquidOut",
+      "properties": {
+        "outTemperature": [
+          150,
+          "C"
+        ]
+      }
+    },
+    {
+      "type": "DistillationColumn",
+      "name": "regenerator",
+      "inlet": "still feed heater",
+      "properties": {
+        "numberOfTrays": 3,
+        "hasReboiler": true,
+        "hasCondenser": true,
+        "feedTray": 1,
+        "reboilerTemperature": [
+          473.15,
+          "K"
+        ],
+        "condenserTemperature": [
+          373.15,
+          "K"
+        ],
+        "refluxRatio": 0.3,
+        "topPressure": 1.2,
+        "bottomPressure": 1.3
+      }
+    },
+    {
+      "type": "Pump",
+      "name": "lean TEG pump",
+      "inlet": "lean-rich exchanger.outlet0",
+      "properties": {
+        "outletPressure": [
+          85.0,
+          "bara"
+        ]
+      }
+    },
+    {
+      "type": "Cooler",
+      "name": "lean TEG cooler",
+      "inlet": "lean TEG pump",
+      "properties": {
+        "outTemperature": [
+          48.5,
+          "C"
+        ]
+      }
+    },
+    {
+      "type": "Splitter",
+      "name": "lean TEG draw-off",
+      "inlet": "lean TEG cooler",
+      "properties": {
+        "flowRates": [
+          5500,
+          -1
+        ],
+        "flowUnit": "kg/hr"
+      }
+    },
+    {
+      "type": "Recycle",
+      "name": "lean TEG recycle",
+      "inlet": "lean TEG draw-off.split0",
+      "outlet": "lean TEG guess"
+    },
+    {
+      "type": "Recycle",
+      "name": "hot lean recycle",
+      "inlet": "regenerator.liquidOut",
+      "outlet": "hot lean TEG guess"
+    }
+  ]
+}

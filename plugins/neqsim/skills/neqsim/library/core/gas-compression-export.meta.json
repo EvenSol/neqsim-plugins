@@ -32,5 +32,13 @@
   },
   "source": "EvenSol/neqsim-plugins",
   "processSha256": "89b14ae39a8601709d2bc6f77088dbcc464cf17877878bf7dbf7507e068db1f2",
-  "drawioFor": "89b14ae39a8601709d2bc6f77088dbcc464cf17877878bf7dbf7507e068db1f2"
+  "drawioFor": "89b14ae39a8601709d2bc6f77088dbcc464cf17877878bf7dbf7507e068db1f2",
+  "drawingReview": {
+    "neqsim": "3.32.0",
+    "sheets": [
+      "Sheet 1 (gas-compression-export): clean"
+    ],
+    "blocking": false
+  },
+  "drawingKnownIssues": "Compressor labels read 'P = x MW': that is shaft power, not pressure. The checker's PHASE_SIDE warnings on streams 3 and 7 are false alarms (zero-flow streams typed as vapour)."
 }

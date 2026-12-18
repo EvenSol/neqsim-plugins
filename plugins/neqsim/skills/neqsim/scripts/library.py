@@ -275,6 +275,14 @@ def trend_check(data):
 # ---------------------------------------------------------------- drawing
 
 
+LAST_REVIEW = None
+
+
+def drawing_title(meta, name):
+    """The title block is short: use `drawingTitle` when the case title is long."""
+    return meta.get("drawingTitle") or meta.get("title", name)
+
+
 def make_drawing(process, path, title, name):
     """A draw.io PFD from the current JSON, by NeqSim's DrawioPfdExporter (Route A).
 
@@ -313,6 +321,15 @@ def make_drawing(process, path, title, name):
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     exporter.export(JClass("java.nio.file.Paths").get(str(path)))
     messages += [str(w) for w in exporter.getWarnings()]
+    # NeqSim checks every sheet while it draws (label and line collisions, crossings) and repairs what it can.
+    # Keep its verdict with the case so a reader sees what was left. The upstream `pfd-layout-review` agent
+    # (neqsim pfd-check) is the second gate and is run by the maintainer, see library/README.md.
+    global LAST_REVIEW
+    LAST_REVIEW = {
+        "neqsim": "3.32.0",
+        "sheets": [str(q) for q in exporter.getQualityReport()],
+        "blocking": bool(exporter.hasBlockingLayoutDefects()),
+    }
     return Path(path), messages
 
 
@@ -348,6 +365,8 @@ def describe(case):
     if meta.get("notes"):
         for note in meta["notes"]:
             print(f"  Note: {note}")
+    if meta.get("drawingKnownIssues"):
+        print(f"  Drawing: {meta['drawingKnownIssues']}")
     units = unit_types(process)
     print("  Units: " + ", ".join(f"{n} ({t})" for n, t in units))
     if meta.get("parameters"):
@@ -415,7 +434,7 @@ def cmd_show(args):
     case = find(args.name)
     describe(case)
     if not args.no_diagram:
-        draw(load_process(case), case["name"], case["meta"].get("title", case["name"]),
+        draw(load_process(case), case["name"], drawing_title(case["meta"], case["name"]),
              args.out or Path("neqsim-library-out") / case["name"])
 
 
@@ -457,7 +476,7 @@ def cmd_run(args):
     write_json(out / "result.json", response)
     print(f"\nFiles in {out}: process.json (the case as run), result.json")
     if not args.no_diagram:
-        draw(process, case["name"], case["meta"].get("title", case["name"]), out)
+        draw(process, case["name"], drawing_title(case["meta"], case["name"]), out)
     if not passed(summary):
         raise SystemExit(2)
 
@@ -645,11 +664,13 @@ def cmd_diagrams(args):
     for c in discover(SHIPPED):
         if c["kind"] != "steady":
             continue
-        path = draw(load_process(c), c["name"], c["meta"].get("title", c["name"]), c["folder"])
+        path = draw(load_process(c), c["name"], drawing_title(c["meta"], c["name"]), c["folder"])
         if path:
             meta = c["meta"]
             meta["processSha256"] = sha(load_process(c))
             meta["drawioFor"] = meta["processSha256"]
+            if LAST_REVIEW:
+                meta["drawingReview"] = LAST_REVIEW
             write_json(c["meta_path"], meta)
     cmd_index(args)
 
@@ -681,6 +702,14 @@ def cmd_check(_args):
                 problems.append(f"{n}: drawing missing; run `library.py diagrams`")
             elif meta.get("drawioFor") != sha(process):
                 problems.append(f"{n}: drawing is older than the process; run `library.py diagrams`")
+            review = meta.get("drawingReview")
+            if not review:
+                problems.append(f"{n}: no drawing review recorded; run `library.py diagrams`")
+            elif review.get("blocking") and not meta.get("drawingKnownIssues"):
+                problems.append(
+                    f"{n}: NeqSim reports blocking layout defects in the drawing; fix the export or "
+                    "describe them in `drawingKnownIssues`"
+                )
         for param in meta.get("parameters", []):
             try:
                 apply_sets(process, [param["set"]])

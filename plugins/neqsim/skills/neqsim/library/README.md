@@ -96,6 +96,12 @@ When you change a shipped case by hand, run `python scripts/library.py diagrams`
 | `experimental` | Known not to hold, or not finished. Wanted: a working version. |
 | `user` | Yours. Tested only as far as `add` or `save` checked it. |
 
+## How the drawings are reviewed
+
+Every drawing carries a review in the case metadata (`drawingReview`): NeqSim checks each sheet while it draws (label and line collisions, crossings), repairs what it can, and the library stores what is left. `library.py check` fails when NeqSim reports blocking layout defects that the case does not describe in `drawingKnownIssues`.
+
+Before a case is merged, the maintainer also runs the upstream `pfd-layout-review` agent (`neqsim pfd-check` on the exported layout specs, then a look at the rendered sheets against the process JSON). The first review of this library returned the TEG and the 22-unit drawings with defects the exporter cannot yet fix; they are listed per case in `drawingKnownIssues` and in [NeqSim-Colab #531](https://github.com/EvenSol/NeqSim-Colab/issues/531). A drawing is a DRAFT: read the flowsheet from the stream table and the JSON when the routing is untidy.
+
 ## Dynamic cases
 
 A dynamic case is a small file, `NAME.dynamic.json`, that names a steady case and gives the duration, the time step and the feed disturbance (`boundarySchedule`). Dynamic runs can take minutes. In NeqSim 3.32.0 the quality gate of `runDynamic` can say `passed` for pressures that are not physical, so `run` adds a **trend check** that flags a pressure transmitter that moves more than 50% from its start, a level transmitter that empties or floods and a controller that sits at its limit. The check is temporary and covers that gap. The numbers behind the findings are in [DYNAMIC-NOTES.md](DYNAMIC-NOTES.md).

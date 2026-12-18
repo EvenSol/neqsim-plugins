@@ -21,5 +21,13 @@
     "notes": "Steady state passes."
   },
   "processSha256": "2853eb30093ad62eb62e31ec6c36db48319e4645000aea0f99d521ab97615b5f",
-  "drawioFor": "2853eb30093ad62eb62e31ec6c36db48319e4645000aea0f99d521ab97615b5f"
+  "drawioFor": "2853eb30093ad62eb62e31ec6c36db48319e4645000aea0f99d521ab97615b5f",
+  "drawingReview": {
+    "neqsim": "3.32.0",
+    "sheets": [
+      "Sheet 1 (two-stage-separation-pressure-level-control): clean"
+    ],
+    "blocking": false
+  },
+  "drawingKnownIssues": "The level and pressure controllers of this case are not drawn, and sheet note 3 ('control not modelled is not shown') is wrong for it. The drawing shows the process only."
 }

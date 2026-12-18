@@ -29,5 +29,13 @@
   },
   "source": "EvenSol/neqsim-plugins",
   "processSha256": "83dba20e43bc2ae64f82baa38fae3ca80c6f3a1e0735015d4061c46d819335d9",
-  "drawioFor": "83dba20e43bc2ae64f82baa38fae3ca80c6f3a1e0735015d4061c46d819335d9"
+  "drawioFor": "83dba20e43bc2ae64f82baa38fae3ca80c6f3a1e0735015d4061c46d819335d9",
+  "drawingReview": {
+    "neqsim": "3.32.0",
+    "sheets": [
+      "Sheet 1 (rich-gas-jt-dewpoint-control): clean"
+    ],
+    "blocking": false
+  },
+  "drawingKnownIssues": "'gas gas exchanger' is a single-sided cooler in the process (no heat integration is modelled); the symbol suggests an exchanger."
 }

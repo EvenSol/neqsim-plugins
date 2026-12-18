@@ -38,6 +38,15 @@ class ShippedLibraryTest(unittest.TestCase):
                 self.assertTrue(case["drawio"].exists(), case["name"])
                 self.assertIn("<mxfile", case["drawio"].read_text(encoding="utf-8")[:200])
 
+    def test_every_steady_case_has_a_drawing_review_and_blocking_defects_are_explained(self):
+        for case in lib.discover(lib.SHIPPED):
+            if case["kind"] != "steady":
+                continue
+            review = case["meta"].get("drawingReview")
+            self.assertIsNotNone(review, case["name"])
+            if review["blocking"]:
+                self.assertTrue(case["meta"].get("drawingKnownIssues"), case["name"])
+
     def test_steady_and_dynamic_cases_both_ship(self):
         kinds = {c["kind"] for c in lib.discover(("core",))}
         self.assertEqual(kinds, {"steady", "dynamic"})
