@@ -15,6 +15,7 @@ This release moves the Java MCP runner, the Python wheel pin and the three publi
 - See what a host is missing with `python scripts/mcp_stdio.py --doctor`. It reports the Java version, the cached runner, the installed wheel and a `next_steps` list. A command that cannot start for lack of Java, the runner or the wheel now prints one line that names the missing part, where it used to print a Python traceback. The MCP route needs only Python 3.10+ and Java 21+, with no Python packages.
 - Load a shorter skill. Hydrate studies, batch sweeps, the public wet-gas exercise, E300 cases and compressor curves moved unchanged from `SKILL.md` to files under `references/`, which the skill names per task. `SKILL.md` went from 33 KB to 18 KB.
 - Start the Java server without its banner, so each call adds less noise to the session.
+- Read a plugin page written for a new user: what to ask, what you get, what you need and what has been tried in each client. Its detailed command examples moved unchanged to the [command-line reference](docs/command-line.md).
 - Give tool arguments with `--input FILE` in `local_first.py`, `mcp_stdio.py` and `mcp_session.py`, for PowerShell and other shells without `<`. Empty input now says what to send.
 
 ## Still open in 3.32.0

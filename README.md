@@ -4,7 +4,7 @@ Run open-source NeqSim thermodynamics and process simulations in the conversatio
 
 Plugin **0.1.15** targets [NeqSim 3.32.0](https://github.com/equinor/neqsim/releases/tag/v3.32.0) and includes the refreshed public community agent and skill catalog. The session and full-pack plugin versions are advanced together so clients can detect upgrades.
 
-See [working with process models](docs/process-models.md) for saving a process, resuming it in a later session and the process report. See [subsea network (SURF) studies](docs/surf-studies.md) for what the NeqSim SURF toolkit solves in a session and its limits in 3.32.0. See the [local execution guide](docs/local-session.md) for Claude and ChatGPT, workflow planning, the two-well field simulation, report generation and the separate opt-in HTTP test.
+See [working with process models](docs/process-models.md) for saving a process, resuming it in a later session and the process report. See [subsea network (SURF) studies](docs/surf-studies.md) for what the NeqSim SURF toolkit solves in a session and its limits in 3.32.0. See the [plugin page](plugins/neqsim/README.md) for what a new user sees and the [command-line reference](docs/command-line.md) for running the scripts directly. See the [local execution guide](docs/local-session.md) for Claude and ChatGPT, workflow planning, the two-well field simulation, report generation and the separate opt-in HTTP test.
 
 ## Use the session plugin
 
