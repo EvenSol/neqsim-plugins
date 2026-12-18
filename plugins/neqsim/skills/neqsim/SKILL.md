@@ -5,6 +5,23 @@ description: Run NeqSim thermodynamic and process calculations in the current se
 
 # Run NeqSim in the session
 
+## Step 0: route the task to the pinned agents and skills
+
+For any study or calculation beyond a single flash or property lookup, run this **before the first calculation, tool call or model build**, even when the user did not mention agents or skills:
+
+```sh
+python scripts/route.py "<the user's request, in their words>"
+```
+
+It uses the catalog in this package and needs no network. It prints the matching agent(s), the skills they require, their pinned source links and a `catalog.py --read` command for each file, and writes `workflow_receipt.json` in the working directory. Then:
+
+1. Read each printed file, required skills first, with `python scripts/catalog.py --read ID --kind KIND --source SOURCE`. It prints the pinned text from a local checkout (`NEQSIM_WORKFLOW_ROOTS`), the cache, or the pinned commit on GitHub, and marks the receipt. If it cannot fetch, open the printed link with the host's file or web tool.
+2. A match is a candidate. When `Basis` says `catalog search`, only the first candidate is for reading; take another only if the first does not fit, and say why. Follow the agent's own rules, including the ones that stop the study (for example an unresolved sample review).
+3. In the answer, name the agents and skills used, with revisions, and any you skipped and why. Reading a workflow is not evidence that a calculation ran or was validated.
+
+Skip routing for a single flash, a property table, a fluid-library lookup or a question about the plugin itself. When in doubt, route: it costs one command.
+
+
 Start the official Java MCP server **inside the current Claude, ChatGPT, Codex or Copilot execution environment first**, even when a hosted connector is visible. Reuse the session-local stdio server. If the requested operation needs the full API or startup is unavailable, prefer local Python/JPype or Java with the exact same case, respecting host policy. Never forward inputs automatically. Only use a hosted connector when explicitly authorized for the data and endpoint. If no route is available, return unexecuted instructions. Do not bypass policy denials, retry failed calculations as successes or disclose credentials. With Java 21 and Python 3.12 available, use the following commands from the skill directory. When the Python MCP SDK is absent, the local router uses the bundled standard-library client. Install `mcp==1.29.0` in a session virtual environment for the asynchronous SDK and multi-call studies.
 
 ```sh
@@ -195,6 +212,8 @@ Never infer missing values or publish a case to an external viewer. Label a save
 run time and regenerate both views after a change.
 
 ## Lab reports and constrained studies
+
+`characterizeFluid` needs a bubble point. In 3.32.0 it fails for gases and gas condensates ("no bubble point exists"), and the fluid library's `-uncharacterized` gas files cannot go through it. Route the task first (Step 0), then use the local Pedersen route in `references/lab-to-e300.md`. Keep molar masses as measured and report which parameters were measured, assumed or tuned, with a hold-out check.
 
 The 3.32.0 runner lists characterizeFluid, checkProductSpecs and
 runOptimization. Discover them in the active server and read each schema

@@ -7,6 +7,8 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import workflow_read
+import workflow_receipt
 from workflow_registry import AGENTS, CORE, SKILLS, Registry
 
 REFERENCES = Path(__file__).resolve().parent.parent / "references"
@@ -40,7 +42,22 @@ def main():
     parser.add_argument(
         "--revision", help="require this exact root commit with --resolve"
     )
+    parser.add_argument(
+        "--read",
+        action="store_true",
+        help="print the pinned text of an exact ID (needs --kind and --source)",
+    )
+    parser.add_argument(
+        "--receipt",
+        help="receipt file to update with --read (default workflow_receipt.json if it exists)",
+    )
     args = parser.parse_args()
+    if args.read and (
+        not args.query or not args.kind or not args.source or args.details or args.resolve
+    ):
+        parser.error("--read requires an ID, --kind and --source, without --details or --resolve")
+    if args.receipt is not None and not args.read:
+        parser.error("--receipt requires --read")
     if args.resolve and (
         not args.query or not args.kind or not args.source or args.details
     ):
@@ -49,6 +66,24 @@ def main():
         parser.error("--revision requires --resolve")
     try:
         registry = Registry(REFERENCES)
+        if args.read:
+            repo = (
+                CORE
+                if args.source == "core"
+                else (AGENTS if args.kind == "agent" else SKILLS)
+            )
+            row = registry.resolve(repo, args.kind, args.query)["workflow"]
+            text, origin = workflow_read.read(row, REFERENCES)
+            sha = workflow_read.digest(text)
+            print(text, end="" if text.endswith("\n") else "\n")
+            print(
+                f"# {row['repo']}/{row['path']} @ {row['revision']} sha256 {sha[:12]} from {origin}",
+                file=sys.stderr,
+            )
+            receipt = Path(args.receipt or workflow_receipt.DEFAULT_NAME)
+            if args.receipt or receipt.exists():
+                workflow_receipt.mark_read(receipt, row, sha, origin)
+            return
         if args.resolve:
             repo = (
                 CORE
@@ -66,7 +101,7 @@ def main():
             print(json.dumps(result, indent=2))
             return
         search(args, registry)
-    except (OSError, ValueError, KeyError) as exc:
+    except (OSError, ValueError, KeyError, workflow_read.ReadError) as exc:
         parser.error(str(exc))
 
 
