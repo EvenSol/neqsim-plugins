@@ -12,6 +12,10 @@ This release moves the Java MCP runner, the Python wheel pin and the three publi
 - Run `scripts/e300_case.py run --inline-e300` with the pinned runner. The default stays path-based.
 - Name a plus fraction `C10+` or `C7+` with the Pedersen model. Earlier releases needed `C10`.
 - Read [SURF studies](docs/surf-studies.md) for the 3.32.0 toolkit: gas injection is now refused by the specification check, and drawings and the report follow the supplied layout.
+- See what a host is missing with `python scripts/mcp_stdio.py --doctor`. It reports the Java version, the cached runner, the installed wheel and a `next_steps` list. A command that cannot start for lack of Java, the runner or the wheel now prints one line that names the missing part, where it used to print a Python traceback. The MCP route needs only Python 3.10+ and Java 21+, with no Python packages.
+- Load a shorter skill. Hydrate studies, batch sweeps, the public wet-gas exercise, E300 cases and compressor curves moved unchanged from `SKILL.md` to files under `references/`, which the skill names per task. `SKILL.md` went from 33 KB to 18 KB.
+- Start the Java server without its banner, so each call adds less noise to the session.
+- Give tool arguments with `--input FILE` in `local_first.py`, `mcp_stdio.py` and `mcp_session.py`, for PowerShell and other shells without `<`. Empty input now says what to send.
 
 ## Still open in 3.32.0
 

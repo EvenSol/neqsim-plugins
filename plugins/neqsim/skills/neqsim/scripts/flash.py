@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 import hashlib
-from importlib.metadata import version
+from importlib.metadata import PackageNotFoundError, version
 import json
 import math
 from pathlib import Path
@@ -59,8 +59,17 @@ def class_jar(java_class, paths):
 @lru_cache(maxsize=1)
 def verified_engine():
     """Check both classes once per JVM before the first direct flash."""
-    if version("neqsim") != RELEASE:
-        raise ValueError(f"Expected the pinned neqsim {RELEASE} wheel")
+    try:
+        installed = version("neqsim")
+    except PackageNotFoundError as exc:
+        raise ImportError(
+            f"the neqsim wheel is not installed. Run: pip install neqsim=={RELEASE}"
+        ) from exc
+    if installed != RELEASE:
+        raise ValueError(
+            f"Expected the pinned neqsim {RELEASE} wheel, found {installed}. "
+            f"Run: pip install neqsim=={RELEASE}"
+        )
     from neqsim import jneqsim, jpype
 
     paths = jpype.JClass("java.nio.file.Paths")
@@ -137,4 +146,7 @@ def methane_water_flash(temperature_k=293.15):
 
 
 if __name__ == "__main__":
-    print(json.dumps(methane_water_flash(), indent=2, allow_nan=False))
+    try:
+        print(json.dumps(methane_water_flash(), indent=2, allow_nan=False))
+    except (ImportError, ValueError) as exc:
+        sys.exit(f"Direct flash not run: {exc}")

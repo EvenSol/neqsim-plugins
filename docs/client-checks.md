@@ -10,7 +10,7 @@ approval or successful host execution.
 | --- | --- | --- |
 | [ChatGPT](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt) | Session ZIP with a compatible executor | Pending |
 | [Codex](https://developers.openai.com/codex/plugins/) | Local marketplace and session skill | 0.172.0-alpha.2 local install and enablement passed. Conversational execution pending |
-| [Claude Code](https://code.claude.com/docs/en/discover-plugins) | Marketplace, skills and agents | 2.1.346 local install and enablement passed. Conversational execution pending |
+| [Claude Code](https://code.claude.com/docs/en/discover-plugins) | Marketplace, skills and agents | 2.1.346 local install and enablement passed. For 0.1.15, 2.1.352 validated the marketplace and the plugin and installed it from a local marketplace (see below). Conversational execution pending |
 | [Claude web](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | Try local stdio in the executor first, then the local API. Hosted MCP requires opt-in | Pending |
 | [Claude Desktop](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | Local session first, hosted connector only with approval | Pending |
 | [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/plugins-finding-installing) | Plugin marketplace | 1.0.125 local install and enablement passed. Conversational execution pending |
@@ -267,6 +267,31 @@ These are local compatibility checks. A live reservoir handoff still
 needs a reviewed deck, an approved Flow executable, exported annual
 observations and a compatible solver. Inspect the installed MCP schema
 before requesting forecast actions. See the [handoff procedure](../plugins/neqsim/skills/neqsim/references/reservoir-handoff.md).
+
+### First-run check for 0.1.15
+
+Run on 18 December 2026 in a Claude Code cloud session (Linux, Java 21,
+Python 3.13 with `mcp` 2.3.0 preinstalled and no NeqSim wheel). Nothing was
+installed with pip.
+
+- `claude plugin validate` passed for the marketplace and for `plugins/neqsim`.
+  `claude plugin marketplace add` with the local checkout and
+  `claude plugin install neqsim@neqsim-plugins` succeeded with Claude Code
+  2.1.352. `claude plugin details` listed one skill at about 100 tokens always
+  on and about 6,100 tokens when it fires.
+- From the extracted `neqsim.zip` with an empty cache, the first
+  `local_first.py runFlash` on the public example took 9 s including the
+  runner download and returned route `local-stdio`. A second call took 4 s.
+  The same call passed with Python 3.11 and 3.12.
+- With no Java on `PATH` and no wheel, `local_first.py`, `flash.py` and
+  `orchestrate.py --field` each printed one line naming what was missing, and
+  `mcp_stdio.py --doctor` exited 2 with a `next_steps` list.
+  `tests/test_mcp_status.py` repeats this.
+
+Not run: a conversation in any client. Starting a second Claude from inside
+the session was not permitted. ChatGPT and VS Code were not available here,
+so their rows above stay pending. Download speed and the available Java
+depend on the host.
 
 ### PVT handoff trial for 0.1.15
 

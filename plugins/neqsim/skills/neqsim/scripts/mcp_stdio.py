@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import queue
+import re
 import shutil
 import subprocess
 import sys
@@ -76,6 +77,71 @@ def runtime_path():
         / JAR_NAME,
         False,
     )
+
+
+def java_major(java):
+    """Major version of the given Java, or None when it cannot be read."""
+    try:
+        shown = subprocess.run(
+            [java, "-version"], capture_output=True, text=True, timeout=30
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    found = re.search(r'version "(\d+)(?:\.(\d+))?', shown.stderr + shown.stdout)
+    if not found:
+        return None
+    major = int(found.group(1))
+    return int(found.group(2) or 0) if major == 1 else major
+
+
+def doctor(java):
+    """Say what this host has and what is still needed, without starting the server."""
+    from importlib.metadata import PackageNotFoundError, version
+
+    path, trusted = runtime_path()
+    usable = path.is_file() and (trusted or verified(path))
+    major = java_major(java) if java else None
+    try:
+        wheel = version("neqsim")
+    except PackageNotFoundError:
+        wheel = None
+    steps = []
+    if not java:
+        steps.append("Install Java 21 or newer and put it on PATH.")
+    elif major is not None and major < 21:
+        steps.append(f"Java {major} found. The runner needs Java 21 or newer.")
+    if not usable:
+        if trusted:
+            steps.append("NEQSIM_MCP_JAR does not point to a runner JAR.")
+        elif os.environ.get("NEQSIM_OFFLINE") == "1":
+            steps.append(
+                "Offline mode is on and no verified runner is cached. "
+                "Cache the runner first or unset NEQSIM_OFFLINE."
+            )
+        else:
+            steps.append(
+                "The runner (about 88 MB) is downloaded from the NeqSim GitHub "
+                "release and verified on the first call."
+            )
+    if wheel != RELEASE:
+        steps.append(
+            f"Optional, for the direct Python route: pip install neqsim=={RELEASE}"
+            + (f" (found {wheel})." if wheel else ".")
+        )
+    java_ok = bool(java) and (major is None or major >= 21)
+    report = {
+        "release": RELEASE,
+        "java": java,
+        "java_version": major,
+        "runner": str(path),
+        "usable": usable,
+        "ready": java_ok and usable,
+        "neqsim_wheel": wheel,
+        "python_mcp_sdk_required": False,
+        "python_mcp_sdk_supported": sdk_supported(),
+        "next_steps": steps,
+    }
+    return report
 
 
 class StdioSession:
@@ -235,6 +301,7 @@ def start(java, *, jar=None):
         "-Dfile.encoding=UTF-8",
         "-Dstdout.encoding=UTF-8",
         "-Dquarkus.profile=stdio",
+        "-Dquarkus.banner.enabled=false",
         "-Dquarkus.http.host=127.0.0.1",
         "-Dquarkus.http.port=0",
         "-jar",
@@ -487,6 +554,12 @@ def main():
     parser.add_argument(
         "--sha256", help="original digest for sweep verification or replay"
     )
+    parser.add_argument(
+        "--input",
+        type=Path,
+        help="read the JSON arguments from this UTF-8 file, not stdin "
+        "(for shells without input redirection, such as PowerShell)",
+    )
     args = parser.parse_args()
     if args.replay_chunks:
         if not args.runner_sha256 or args.runner_sha256.lower() != SHA256:
@@ -506,7 +579,7 @@ def main():
             if not args.sha256 or args.output:
                 parser.error("Sweep verification requires --sha256 and no --output")
             receipt = check_chunks(
-                read_arguments("runBatch"),
+                read_arguments("runBatch", source=args.input),
                 args.chunk_size,
                 args.verify_chunks or args.replay_chunks,
                 args.sha256,
@@ -517,24 +590,14 @@ def main():
         if args.call != "runBatch" or not args.output or args.sha256 is not None:
             parser.error("Chunked capture requires --call runBatch and --output")
     if args.call or args.batch:
-        arguments = read_arguments(args.call or args.batch, batch=bool(args.batch))
+        arguments = read_arguments(
+            args.call or args.batch, batch=bool(args.batch), source=args.input
+        )
     java = shutil.which("java")
     if args.doctor:
-        path, trusted = runtime_path()
-        usable = path.is_file() and (trusted or verified(path))
-        print(
-            json.dumps(
-                {
-                    "release": RELEASE,
-                    "java": java,
-                    "runner": str(path),
-                    "usable": usable,
-                    "python_mcp_sdk_required": False,
-                    "python_mcp_sdk_supported": sdk_supported(),
-                }
-            )
-        )
-        return 0 if java and usable else 2
+        report = doctor(java)
+        print(json.dumps(report))
+        return 0 if report["ready"] else 2
     if not java:
         raise RuntimeError("Java 21+ not found on PATH")
     if args.chunk_size is not None:

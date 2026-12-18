@@ -2,7 +2,7 @@
 
 import argparse
 import asyncio
-from importlib.metadata import version
+from importlib.metadata import PackageNotFoundError, version
 import json
 import math
 from pathlib import Path
@@ -225,6 +225,15 @@ def field(output, kw, kg_h):
         raise ValueError("Limits must be finite and positive")
     if output.exists():
         raise FileExistsError(output)
+    # The study needs both local runtimes. Say so before starting either.
+    try:
+        version("neqsim")
+    except PackageNotFoundError as exc:
+        from mcp_session import RELEASE
+
+        raise ImportError(
+            f"the neqsim wheel is not installed. Run: pip install neqsim=={RELEASE}"
+        ) from exc
     workflow = plan("reservoir to export process optimization report")
     # Start stdio before loading the Python binding or JVM.
     from field_data import FEED
@@ -268,9 +277,13 @@ if __name__ == "__main__":
     parser.add_argument("--return-kg-h", type=float, default=2500)
     args = parser.parse_args()
     if args.field:
-        print(
-            "Selected MP pressure (bara) at 240 and 220 bara",
-            field(args.field, args.power_kw, args.return_kg_h),
-        )
+        try:
+            selected = field(args.field, args.power_kw, args.return_kg_h)
+        except FileExistsError as exc:
+            sys.exit(f"Field study not run: output already exists: {exc}")
+        except (RuntimeError, ImportError, OSError, ValueError) as exc:
+            # One readable line for the host instead of a traceback.
+            sys.exit(f"Field study not run: {exc}")
+        print("Selected MP pressure (bara) at 240 and 220 bara", selected)
     else:
         print(json.dumps(plan(args.plan), indent=2))

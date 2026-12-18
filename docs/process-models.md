@@ -94,14 +94,14 @@ All of these are tools of the NeqSim MCP server the plugin starts in the session
 
 | Task | NeqSim tool | Tested here (NeqSim 3.32.0 unless a row says otherwise) |
 | --- | --- | --- |
-| Build and solve a process definition | `runProcess` | Yes. Matched direct Java API results exactly on 3.31.0 (the comparison was not repeated on 3.32.0) |
+| Build and solve a process definition | `runProcess` | Yes. The reply for the two-stage example equals the direct Java API report exactly |
 | Change an input and re-solve | Edit the JSON, run `runProcess` again | Yes |
 | What-if sweep over one or more inputs | `runParametricStudy` | Yes. Address like `LP valve.outletPressure`, output like `LP separator.liquidOut.flowRate` |
 | Compare two or more cases | `compareProcesses` | No |
 | Edit a model inside a running server | `manageSession` (`create` with `processJson`, `modify`, `run`, `getValues`) | Yes. Lowering the LP valve to 5 bara gave the same 43,570.1 kg/hr as the edited JSON. The session is lost with the server, so keep the JSON |
-| Keep model versions within a server run | `manageModel` (`register`, `revise`, `get`, `list`) | Register only, on 3.31.0. Models live in the running server, not between sessions |
+| Keep model versions within a server run | `manageModel` (`register`, `revise`, `list`) | Yes. A registered model ran by its `modelId`, and after `revise` to 5 bara the same id gave 43,570.1 kg/hr. `get` and the other actions were not run. Models live in the running server, not between sessions |
 | Save and load a solved state to files | `manageState` | Not tested. It writes to a folder inside the session, which is lost with the session |
-| Quick flowsheet sketch and table | `generateVisualization` | Partly. With `type` `flowsheet`, an `equipment` list and `connections` it returns Mermaid text for the topology. It does not read a process definition, and passing one gives an empty diagram. The HTML table was tested on 3.31.0 only. How a host displays them was not tested |
+| Quick flowsheet sketch and table | `generateVisualization` | Partly. With `type` `flowsheet`, an `equipment` list and `connections` it returns Mermaid text for the topology. It does not read a process definition, and passing one gives an empty diagram. With `type` `propertyTable`, `headers` and `rows` it returns an HTML table. How a host displays them was not tested |
 | Equipment list with size, weight and cost (screening) | `EquipmentList` (`neqsim.process.costestimation.equipmentlist`), from the Java API or JPype | Yes, on a 20-unit process on 3.31.0. Lists vessels, exchangers and compressors; valves as bulk items; `TwoFluidPipe`, mixers and splitters are not listed. See the mechanical-design agent |
 | **Professional process report** | [`process-study-report`](https://github.com/equinor/neqsim/blob/1c7032b2a4e9c9494b2bd131f116dc0f424300c7/.github/skills/process-study-report/SKILL.md) agent and skill (`neqsim_cli.py process-report`) | Yes, on the two-stage example. 13 of 13 balances passed, 38 of 40 checks passed, 2 warnings (draft basis, unverified standards list), 0 failures |
 
@@ -170,7 +170,7 @@ Each line says what we saw on 3.32.0 with the pinned runner and the pinned `devt
 - **Utilization basis.** Not tested again. Separator utilization from the gas load factor disagreed with the sizing basis on 3.31.0.
 - **`runProcess` reply size.** Improved: a 22-unit reply is still trimmed, but `report` is kept and `includeStreamSummary` gives a compact reply (above).
 - **PFD sheets.** Fixed: `--colour`, `--sheet-size` and `--single-sheet` exist (above). The default is still A3 in black and white.
-- **Compressor map with `useCompressorChart: true` and no curves.** Still open: it fails with only "Failed to run unit operation". Unsupported chart keys now give a warning, and screening maps can be generated (see the session skill).
+- **Compressor map with `useCompressorChart: true` and no curves.** Still open: it fails with only "Failed to run unit operation". Unsupported chart keys now give a warning, and screening maps can be generated (see [compressor curves](../plugins/neqsim/skills/neqsim/references/compressor-curves.md) in the session skill).
 
 Issues for these (filed in `EvenSol/NeqSim-Colab` because `equinor/neqsim` was not reachable): [#234](https://github.com/EvenSol/NeqSim-Colab/issues/234) valve pressure, [#235](https://github.com/EvenSol/NeqSim-Colab/issues/235) `manageSession`, [#236](https://github.com/EvenSol/NeqSim-Colab/issues/236) Mermaid node, [#238](https://github.com/EvenSol/NeqSim-Colab/issues/238) PFD sheets and colour, [#239](https://github.com/EvenSol/NeqSim-Colab/issues/239) `runProcess` size, [#240](https://github.com/EvenSol/NeqSim-Colab/issues/240) utilization basis. Move them to `equinor/neqsim` when access is available. The issues were written against 3.31.0. Check each against the list above before acting on it.
 

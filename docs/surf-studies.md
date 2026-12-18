@@ -62,6 +62,7 @@ Fixed in 3.32.0 (seen in the runs above): the specification check now refuses a 
 
 - Wells with tubing (`well.tubing`, vertical lift) and oil wells with a linear productivity index.
 - Water injection on a layout other than the demo, and a layout with a ring or parallel lines on 3.32.0.
+- A layout with one small structure per well. On 3.31.0 its field plan labels overlapped and the sheet failed its own layout check.
 - The umbilical, cooldown, DNV-ST-F101 and cost results on a layout other than the demo. They were calculated but not reviewed.
 - The Word to PDF export (`--no-word` was used) and the `--strict` mode.
 - Well paths below the tree and reservoir segments. These are outside the SURF toolkit.

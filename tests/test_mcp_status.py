@@ -625,6 +625,100 @@ class StatusTest(unittest.TestCase):
                 )
                 self.assertEqual(done.returncode, 0, done.stderr)
 
+    def test_host_without_java_gets_one_actionable_line(self):
+        # A chat host may have Python but no Java and no NeqSim wheel. Each entry
+        # point must name what is missing and never print a traceback.
+        from tempfile import TemporaryDirectory
+
+        scripts = Path(local_first.__file__).resolve().parent
+        fixture = (scripts.parent / "references/methane-water.json").read_text()
+        other = json.dumps(
+            {
+                **json.loads(fixture),
+                "components": {"methane": 0.8, "ethane": 0.2},
+                "eos": "SRK",
+            }
+        )
+        with TemporaryDirectory() as empty:
+            env = {**os.environ, "PATH": empty, "NEQSIM_MCP_CACHE": empty}
+            for name in ("NEQSIM_MCP_JAR", "NEQSIM_OFFLINE", "NEQSIM_REQUIRE_MCP"):
+                env.pop(name, None)
+
+            def run(script, *args, data=None):
+                # -S hides site-packages, so the wheel is absent as well.
+                return subprocess.run(
+                    [sys.executable, "-I", "-S", str(scripts / script), *args],
+                    input=data,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                )
+
+            ran = "No calculation was run"
+            for args, data, code, expected in (
+                (["runFlash"], fixture, 1, ["pip install neqsim==", ran]),
+                (["runFlash"], other, 2, ["public CPA lab", "gave no result"]),
+                (["runProcess"], '{"processJson":{}}', 1, [ran]),
+            ):
+                with self.subTest(args=args, data=data[:40]):
+                    done = run("local_first.py", *args, data=data)
+                    self.assertEqual(done.returncode, code, done.stderr)
+                    self.assertFalse(done.stdout)
+                    self.assertNotIn("Traceback", done.stderr)
+                    for text in [
+                        *expected,
+                        "Java 21+ not found",
+                        "Nothing was sent to a remote service",
+                        "--doctor",
+                    ]:
+                        self.assertIn(text, done.stderr)
+            for script, args in (
+                ("flash.py", []),
+                ("orchestrate.py", ["--field", str(Path(empty) / "study")]),
+            ):
+                with self.subTest(script=script):
+                    done = run(script, *args)
+                    self.assertEqual(done.returncode, 1, done.stderr)
+                    self.assertFalse(done.stdout)
+                    self.assertNotIn("Traceback", done.stderr)
+                    self.assertIn("pip install neqsim==", done.stderr)
+            self.assertFalse((Path(empty) / "study").exists())
+            done = run("mcp_stdio.py", "--doctor")
+            self.assertEqual(done.returncode, 2, done.stderr)
+            report = json.loads(done.stdout)
+            self.assertIsNone(report["java"])
+            self.assertIs(report["ready"], False)
+            self.assertIsNone(report["neqsim_wheel"])
+            steps = " ".join(report["next_steps"])
+            for text in ("Java 21", "downloaded", "pip install neqsim=="):
+                self.assertIn(text, steps)
+
+    def test_doctor_reports_java_version_and_offline_cache(self):
+        import mcp_stdio
+
+        shown = SimpleNamespace(stderr='openjdk version "17.0.9" 2023-10-17\n', stdout="")
+        with patch("mcp_stdio.subprocess.run", return_value=shown):
+            self.assertEqual(mcp_stdio.java_major("java"), 17)
+        shown.stderr = 'java version "1.8.0_392"\n'
+        with patch("mcp_stdio.subprocess.run", return_value=shown):
+            self.assertEqual(mcp_stdio.java_major("java"), 8)
+        with patch("mcp_stdio.subprocess.run", side_effect=OSError):
+            self.assertIsNone(mcp_stdio.java_major("java"))
+        from tempfile import TemporaryDirectory
+
+        with (
+            TemporaryDirectory() as empty,
+            patch.dict(os.environ, {"NEQSIM_MCP_CACHE": empty, "NEQSIM_OFFLINE": "1"}),
+            patch("mcp_stdio.java_major", return_value=17),
+        ):
+            os.environ.pop("NEQSIM_MCP_JAR", None)
+            report = mcp_stdio.doctor("java")
+        self.assertIs(report["ready"], False)
+        self.assertEqual(report["java_version"], 17)
+        steps = " ".join(report["next_steps"])
+        self.assertIn("Java 17 found", steps)
+        self.assertIn("Offline mode is on", steps)
+
     def test_reject_ambiguous_arguments_before_any_local_route(self):
         scripts = Path(local_first.__file__).resolve().parent
         fixture = (scripts.parent / "references/methane-water.json").read_text()
@@ -711,6 +805,37 @@ class StatusTest(unittest.TestCase):
         with patch("sys.stdin", io.StringIO("[]")):
             with self.assertRaisesRegex(ValueError, "nonempty"):
                 read_arguments("runFlash", batch=True)
+        # A file works in shells without input redirection. PowerShell may
+        # write a byte order mark. Empty input must say what to send.
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as folder:
+            saved = Path(folder) / "cases.json"
+            saved.write_text(json.dumps(cases), encoding="utf-8-sig")
+            self.assertEqual(
+                read_arguments("runFlash", batch=True, source=saved), cases
+            )
+            scripts = Path(local_first.__file__).resolve().parent
+            fixture = scripts.parent / "references/methane-water.json"
+            for script, args in (
+                ("local_first.py", ["runFlash"]),
+                ("mcp_stdio.py", ["--call", "runFlash"]),
+            ):
+                with self.subTest(script=script):
+                    done = subprocess.run(
+                        [sys.executable, "-I", "-S", str(scripts / script), *args,
+                         "--input", str(Path(folder) / "missing.json")],
+                        capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                    )
+                    self.assertNotEqual(done.returncode, 0)
+                    self.assertFalse(done.stdout)
+                    self.assertNotIn("Traceback", done.stderr)
+                    self.assertIn("missing.json", done.stderr)
+            self.assertTrue(fixture.is_file())
+        for empty in ("", " \n", "\ufeff"):
+            with patch("sys.stdin", io.StringIO(empty)):
+                with self.assertRaisesRegex(ValueError, "--input FILE"):
+                    read_arguments("runFlash")
 
     def test_batch_reuses_one_server(self):
         import io

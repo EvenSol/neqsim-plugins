@@ -113,6 +113,8 @@ async def open_session():
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
 
+    if not shutil.which("java"):
+        raise FileNotFoundError("Java 21+ not found on PATH")
     env = java_environment()
     server = StdioServerParameters(
         env=env,
@@ -121,6 +123,7 @@ async def open_session():
             "-Dfile.encoding=UTF-8",
             "-Dstdout.encoding=UTF-8",
             "-Dquarkus.profile=stdio",
+            "-Dquarkus.banner.enabled=false",
             "-Dquarkus.http.host=127.0.0.1",
             "-Dquarkus.http.port=0",
             "-jar",
@@ -156,11 +159,14 @@ async def main():
     action.add_argument("--list", action="store_true")
     action.add_argument("--describe", metavar="TOOL")
     action.add_argument("--call", metavar="TOOL", help="read JSON arguments from stdin")
+    parser.add_argument(
+        "--input", type=Path, help="read the JSON arguments from this file, not stdin"
+    )
     args = parser.parse_args()
     if args.call:
         try:
-            arguments = read_arguments(args.call)
-        except ValueError as exc:
+            arguments = read_arguments(args.call, source=args.input)
+        except (ValueError, OSError) as exc:
             parser.error(str(exc))
     async with open_session() as session:
         tools = await available_tools(session)
@@ -433,9 +439,23 @@ def check_flash_fields(name, arguments, tool):
             raise ValueError(f"Expected text for {name} field {key}")
 
 
-def read_arguments(name, *, batch=False):
-    """Check all stdin arguments before starting a server or dispatching case one."""
-    data = load_record(sys.stdin.read())
+def read_arguments(name, *, batch=False, source=None):
+    """Check all arguments before starting a server or dispatching case one.
+
+    The JSON comes from stdin, or from a UTF-8 file named with --input. A
+    file also works in shells without input redirection, such as PowerShell.
+    """
+    if source is not None:
+        text = Path(source).read_text(encoding="utf-8-sig")
+    elif sys.stdin.isatty():
+        text = ""
+    else:
+        text = sys.stdin.read().lstrip("\ufeff")
+    if not text.strip():
+        raise ValueError(
+            "No tool arguments received. Send them as JSON on stdin or with --input FILE."
+        )
+    data = load_record(text)
     if batch:
         if not isinstance(data, list) or not data:
             raise ValueError(

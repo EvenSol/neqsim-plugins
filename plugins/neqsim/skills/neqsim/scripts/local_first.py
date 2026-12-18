@@ -17,6 +17,11 @@ from mcp_session import (
     validate_arguments,
 )
 
+NO_REMOTE = (
+    "No remote retry. Nothing was sent to a remote service. "
+    "Run mcp_stdio.py --doctor to see what this host is missing."
+)
+
 
 def lab_allowed():
     return (
@@ -95,25 +100,52 @@ async def execute(name, arguments, *, allow_lab=True):
         if not startup:
             raise
         reason = "local startup failed (" + type(exc).__name__ + ")"
+        cause = str(exc) or type(exc).__name__
     if name == "runFlash" and allow_lab and lab_allowed():
-        return direct_lab(arguments, reason)
-    raise RuntimeError(
-        reason
-        + ". No remote retry. Check local requirements or use an approved local API."
-    )
+        try:
+            return direct_lab(arguments, reason)
+        except ImportError as exc:
+            # The fallback needs the wheel. Report both missing routes together.
+            raise RuntimeError(
+                f"{reason}: {cause}. The direct Python route is also unavailable: "
+                f"{exc}. No calculation was run. {NO_REMOTE}"
+            ) from exc
+        except ValueError as exc:
+            # Lead with the cause. The fallback's own reason follows. It may be
+            # an input outside the public exercise or a failed result check.
+            raise ValueError(
+                f"{reason}: {cause}. The Python fallback gave no result: {exc}. "
+                f"{NO_REMOTE}"
+            ) from exc
+    raise RuntimeError(f"{reason}: {cause}. No calculation was run. {NO_REMOTE}")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tool")
     parser.add_argument("--require-mcp", action="store_true")
+    parser.add_argument(
+        "--input",
+        type=Path,
+        help="read the JSON arguments from this UTF-8 file, not stdin "
+        "(for shells without input redirection, such as PowerShell)",
+    )
     args = parser.parse_args()
     try:
-        arguments = read_arguments(args.tool)
+        arguments = read_arguments(args.tool, source=args.input)
         result = asyncio.run(
             execute(args.tool, arguments, allow_lab=not args.require_mcp)
         )
     except ValueError as exc:
         parser.error(str(exc))
+    except (RuntimeError, ImportError, OSError) as exc:
+        # One readable line for the host. A traceback helps nobody here.
+        print(
+            json.dumps(
+                {"status": "error", "stage": "local_start_or_call", "message": str(exc)}
+            ),
+            file=sys.stderr,
+        )
+        sys.exit(1)
     print(json.dumps(result, allow_nan=False))
     sys.exit(int(result.get("failed", False)))

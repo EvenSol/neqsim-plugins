@@ -5,9 +5,22 @@ environment provided by the host. For a cloud session, that environment can
 be a cloud sandbox. It does not imply execution on the user's laptop.
 Do not enter confidential data unless that environment is approved.
 
-The public package contains no calculation endpoint. Install Python 3.12,
-Java 21, mcp==1.29.0 and neqsim==3.32.0 in the executor. In the installed
-skill directory, run the following commands using a writable output path.
+The public package contains no calculation endpoint. The MCP route needs
+only Python 3.10 or newer and Java 21 or newer in the executor, and no Python
+packages. It was run here with Python 3.11, 3.12 and 3.13. Install
+neqsim==3.32.0 for the direct Python route and the field study, and
+mcp==1.29.0 only for multi-call SDK sessions. To see what a host has, run
+
+```sh
+python scripts/mcp_stdio.py --doctor
+```
+
+It prints the Java found and its version, whether the verified runner is
+cached, the installed neqsim wheel and a `next_steps` list, and exits 0 only
+when the MCP route is ready. When Java, the runner or the wheel is missing,
+each command prints one line that names it and says that nothing was
+calculated. In the installed skill directory, run the following commands
+using a writable output path.
 
 ```sh
 python scripts/local_first.py runFlash < references/methane-water.json
@@ -82,7 +95,7 @@ candidate runner into an official release.
 
 Transfer only `train.case.json` to a fresh session with the same release. It contains
 the entire fluid definition. Run the second command again or use
-[export and revise](../plugins/neqsim/skills/neqsim/SKILL.md#reuse-a-standalone-e300-fluid-in-another-session)
+[export and revise](../plugins/neqsim/skills/neqsim/references/e300-cases.md)
 to change equipment conditions without the source deck. Use plain UTF-8 XML without
 declarations, nested properties or directives. JSON uses a process array and a type
 field for each element. Unknown fields, ambiguous connections and incompatible units

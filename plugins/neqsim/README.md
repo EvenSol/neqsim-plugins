@@ -20,14 +20,14 @@ The plugin is listed as **NeqSim** in Claude, Codex and ChatGPT, and as `neqsim`
 
 ## First calculation
 
-Use Java 21 and Python 3.12. From the installed plugin directory, run the public methane and water example.
+The MCP route needs Java 21 or newer and Python 3.10 or newer, with no Python packages to install. From the installed plugin directory, run the public methane and water example.
 
 ```sh
 cd skills/neqsim
 python scripts/local_first.py runFlash --require-mcp < references/methane-water.json
 ```
 
-The first run downloads and verifies the NeqSim 3.32.0 runner. The bundled client works without the Python MCP SDK and is also used when the host has a different major SDK version preinstalled. Use `python scripts/mcp_stdio.py --batch TOOL` with a JSON array of cases to run a sweep in one Java process. Run `python scripts/mcp_stdio.py --doctor` to inspect Java discovery and runner availability. For offline use, cache the verified runner first and set `NEQSIM_OFFLINE=1`. For multi-call SDK sessions and direct Java calculations through Python, install `mcp==1.29.0` and `neqsim==3.32.0` in a virtual environment.
+The first run downloads and verifies the NeqSim 3.32.0 runner. The bundled client works without the Python MCP SDK and is also used when the host has a different major SDK version preinstalled. Use `python scripts/mcp_stdio.py --batch TOOL` with a JSON array of cases to run a sweep in one Java process. Run `python scripts/mcp_stdio.py --doctor` to see the Java version, the runner, the installed wheel and a `next_steps` list of what is missing. A command that cannot start prints one line that names the missing part. In PowerShell replace `< FILE` with `--input FILE`. For offline use, cache the verified runner first and set `NEQSIM_OFFLINE=1`. For multi-call SDK sessions and direct Java calculations through Python, install `mcp==1.29.0` and `neqsim==3.32.0` in a virtual environment.
 
 ### Check a local fallback
 
