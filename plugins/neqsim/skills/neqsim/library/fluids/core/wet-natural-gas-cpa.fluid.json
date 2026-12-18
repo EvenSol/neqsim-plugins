@@ -1,0 +1,17 @@
+{
+  "model": "CPA",
+  "mixingRule": "10",
+  "temperature": 308.15,
+  "pressure": 85.0,
+  "components": {
+    "nitrogen": 0.005,
+    "CO2": 0.02,
+    "methane": 0.8642,
+    "ethane": 0.06,
+    "propane": 0.03,
+    "i-butane": 0.005,
+    "n-butane": 0.01,
+    "n-pentane": 0.005,
+    "water": 0.0008
+  }
+}

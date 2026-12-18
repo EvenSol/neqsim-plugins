@@ -1,0 +1,10 @@
+{
+  "model": "CPA",
+  "mixingRule": "10",
+  "temperature": 293.15,
+  "pressure": 1.01325,
+  "components": {
+    "MEG": 0.3,
+    "water": 0.7
+  }
+}

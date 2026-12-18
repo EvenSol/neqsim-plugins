@@ -78,6 +78,20 @@ Open the selected workflow and its required skills. Use local pinned checkouts, 
 
 Report the actual engine version, model, input basis, units and numerical results. Preserve model warnings and distinguish component-balance checks from validation against measured data.
 
+## Fluid library
+
+The plugin ships synthetic fluids in `library/fluids/`: characterized reservoir fluids as E300 decks (gas, gas condensate, oil, heavy oil, each with and without water), the same fluids as uncharacterized laboratory input for `characterizeFluid`, natural gases (lean, rich, sales, sour, hydrogen blend) and liquids (LPG, NGL, condensate, LNG, MEG). When the user asks for a fluid, or what fluids exist, use it before building one by hand. Read `library/fluids/README.md` first.
+
+```sh
+python scripts/fluid_library.py list --kind reservoir --type gas-condensate
+python scripts/fluid_library.py show NAME
+python scripts/fluid_library.py flash NAME --temperature 80:C --pressure 50:bara
+python scripts/fluid_library.py process-block NAME   # the fluid block, or the E300 route
+python scripts/fluid_library.py add FILE --name MY_NAME
+```
+
+Show the list as a table. Say that shipped fluids are invented and that their model results are not laboratory data. Fluids the user adds are `confidential` and stay in the private layer until the user approves sharing.
+
 ## Process library
 
 The plugin ships ready-made process cases in `library/` (steady and dynamic, several fluid models), and each user has a private layer for their own. When the user asks what processes exist, wants to start from one, or wants to keep or share one, use the library before building a flowsheet from scratch. Read `library/README.md` first.

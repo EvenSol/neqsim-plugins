@@ -1,0 +1,13 @@
+{
+  "model": "SRK",
+  "mixingRule": "classic",
+  "temperature": 293.15,
+  "pressure": 100.0,
+  "components": {
+    "CO2": 0.95,
+    "nitrogen": 0.02,
+    "methane": 0.02,
+    "oxygen": 0.005,
+    "argon": 0.005
+  }
+}

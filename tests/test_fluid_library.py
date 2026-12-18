@@ -1,0 +1,52 @@
+"""Offline checks of the fluid library: no Java, no network, no NeqSim run."""
+
+import importlib.util
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[1] / "plugins/neqsim/skills/neqsim"
+spec = importlib.util.spec_from_file_location("fluid_library", SKILL / "scripts/fluid_library.py")
+fl = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(fl)
+
+
+class FluidLibrary(unittest.TestCase):
+    def test_offline_checks_pass(self):
+        problems, count = fl.check_offline()
+        self.assertEqual(problems, [])
+        self.assertGreaterEqual(count, 40)
+
+    def test_reservoir_types_and_water(self):
+        entries = {n: e["meta"] for n, e in fl.discover().items() if e["meta"]["kind"] == "reservoir"}
+        self.assertEqual({m["reservoirType"] for m in entries.values()}, {"gas", "gas-condensate", "oil", "heavy-oil"})
+        for name, meta in entries.items():
+            self.assertEqual(fl.has_water(meta), "with-water" in name, name)
+            self.assertEqual("uncharacterized" in name, meta["format"] == "lab-json", name)
+
+    def test_shipped_fluids_are_public_and_synthetic(self):
+        for name, e in fl.discover().items():
+            self.assertEqual(e["meta"]["classification"], "public", name)
+            self.assertEqual(e["meta"]["status"], "synthetic", name)
+
+    def test_add_is_confidential_and_percent_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.environ["NEQSIM_FLUID_LIBRARY_USER"] = tmp
+            try:
+                good = Path(tmp) / "g.json"
+                good.write_text('{"model":"SRK","components":{"methane":0.9,"ethane":0.1}}')
+                fl.main(["add", str(good), "--name", "my-gas"])
+                self.assertEqual(fl.discover(("user",))["my-gas"]["meta"]["classification"], "confidential")
+                bad = Path(tmp) / "b.json"
+                bad.write_text('{"components":{"methane":90,"ethane":10}}')
+                with self.assertRaises(SystemExit):
+                    fl.main(["add", str(bad), "--name", "bad-gas"])
+                with self.assertRaises(SystemExit):
+                    fl.main(["share", "my-gas"])
+            finally:
+                del os.environ["NEQSIM_FLUID_LIBRARY_USER"]
+
+
+if __name__ == "__main__":
+    unittest.main()
