@@ -135,9 +135,13 @@ user these 3.32.0 limits before starting. Injection wells are liquid water
 only. The specification check refuses a gas injection or gas lift fluid,
 so such a line cannot be studied. A study needs at least two concepts. One
 case can take several minutes, and the demo took about 17 minutes here.
-The demo and a production-only layout without templates gave drawings and a
-report. A ring or parallel lines were not run on 3.32.0. If a drawing or the
-report fails, give tables from the solved dataset and say what is missing.
+The demo, a production-only layout without templates and a satellite tie-in
+with a ring and parallel lines gave drawings and a report. In the satellite
+layout two sheets failed the toolkit's layout check on a label overlap
+(readiness `NOT_READY`, results unaffected). Always give an `umbilical` block
+with a `spare` entry: without the block the run stops at once and without
+`spare` the report step stops. If a drawing or the report fails, give
+tables from the solved dataset and say what is missing.
 Never report a non-converged service as a result. Keep the specification and
 output in approved storage. See the [SURF guide](https://github.com/equinor/neqsim-plugins/blob/main/docs/surf-studies.md) when the session has GitHub access.
 
