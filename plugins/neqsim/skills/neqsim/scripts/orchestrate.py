@@ -55,26 +55,24 @@ ROLES = {
 
 
 def characterization_handoff(request):
-    """Declare the packaged toolkit's limit without choosing a substitute model."""
+    """Name the packaged toolkit's methods without choosing a model for the user."""
     methods = [
         method
         for method in ("Pedersen", "Whitson")
         if re.search(r"\b" + method + r"\b", request, re.I)
     ]
-    if "Whitson" in methods:
-        status = "unsupported_by_pinned_toolkit"
-    elif not methods:
-        status = "method_required"
-    else:
-        status = "sample_review_required"
-    return {
+    handoff = {
         "requested_methods": methods,
         "on_hold": "QC report only. Do not issue an EOS or start downstream calculations.",
         "resume": "Replan downstream work after independent sample and fluid review.",
-        "status": status,
+        "status": "sample_review_required" if methods else "method_required",
         "toolkit": "neqsim/toolkit/pvt_study.py",
-        "qualified_plus_fraction_methods": ["Pedersen"],
+        "qualified_plus_fraction_methods": ["Pedersen", "Whitson Gamma Model"],
     }
+    if "Whitson" in methods:
+        # The toolkit takes both gamma parameters from the study. It has no defaults.
+        handoff["method_inputs_required"] = ["gamma_alpha", "gamma_eta_g_mol"]
+    return handoff
 
 
 def plan(request, refs=REFS):

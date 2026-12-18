@@ -1,15 +1,24 @@
-# NeqSim plugin 0.1.14
+# NeqSim plugin 0.1.15
 
-This release adds portable E300 process transfer and refreshed workflow routing. The Java MCP runner and Python wheel remain at NeqSim 3.31.0.
+This release moves the Java MCP runner, the Python wheel pin and the three public source revisions to NeqSim 3.32.0 and refreshes the workflow catalog.
 
 ## Changes
 
-- Qualify equivalent compact JSON and XML E300 cases on relevant pull requests, merged `main` pushes and manual dispatch. Retained evidence identifies the exact plugin commit and workflow run; the runner remains a candidate artifact, not an official release.
-- Find nine additional community study workflows in the pinned catalog. The community skills revision is `aecd55b6`.
-- Bundle an E300 process with its decks using the [process guide](docs/process-models.md). For 3.31.0, use `scripts/e300_case.py unpack` to restore the native project. Use `run --inline-e300` only with a runner that accepts inline deck text and checksums.
-- Verify a retrieved wet-gas case using either the session plugin or the full packs. Use the [0.1.13 reference and checksum](benchmarks/README.md) for local checks. Use a fresh trial ID for client transfer tests.
-- See the [Volve characterization](examples/fluid-characterization/) and [Norwegian gas network](examples/norwegian-gas-network/) examples in the repository.
+- Run NeqSim 3.32.0. The runner checksum and the source revisions are in `scripts/mcp_session.py` and `references/sources.json`. The direct Python route expects `neqsim==3.32.0`, whose Java library is the `neqsim-3.32.0.jar` release asset.
+- Find two more agents (`well-sand-erosion`, `labyrinth-seal-study-agent`) and three more skills (`neqsim-well-sand-erosion`, `neqsim-labyrinth-seal-study`, `neqsim-desktop-dialog-guard`) in the pinned catalog. The community revisions are `22c0735c` (agents) and `d3b5a597` (skills).
+- Use three more MCP tools listed by the 3.32.0 runner: `characterizeFluid`, `checkProductSpecs` and `runOptimization`. Read each schema first. Only `characterizeFluid` was run here, once.
+- Plan a Whitson gamma characterization. The 3.32.0 PVT toolkit runs it, so the plan no longer reports the method as unsupported. It asks for `gamma_alpha` and `gamma_eta_g_mol`.
+- Read the [process guide](docs/process-models.md) for what 3.32.0 fixed: the valve pressure check in `runProcess` and in the process report, `manageSession` on a process definition, the Mermaid flowsheet, warnings for unsupported compressor map keys, generated screening compressor maps, compact `runProcess` replies with `includeStreamSummary`, and colour, larger sheets and one-sheet drawings in the process report.
+- Run `scripts/e300_case.py run --inline-e300` with the pinned runner. The default stays path-based.
+- Name a plus fraction `C10+` or `C7+` with the Pedersen model. Earlier releases needed `C10`.
+- Read [SURF studies](docs/surf-studies.md) for the 3.32.0 toolkit: gas injection is now refused by the specification check, and drawings and the report follow the supplied layout.
+
+## Still open in 3.32.0
+
+- `useCompressorChart: true` with no map fails with only "Failed to run unit operation".
+- A `runProcess` reply for about 20 units is still trimmed. Check `truncation`.
+- Gas injection and gas lift lines cannot be studied with the `surf-study` toolkit.
 
 ## Upgrade
 
-Replace the session plugin with `neqsim.zip`, or update both `neqsim` and `neqsim-community` from `neqsim-public-packs.zip`. The standalone `neqsim-gas-water-study.zip` includes both archives. Keep older replay files with their original plugin and source revisions. Changing the version in a saved file invalidates its checksum.
+Replace the session plugin with `neqsim.zip`, or update both `neqsim` and `neqsim-community` from `neqsim-public-packs.zip`. The standalone `neqsim-gas-water-study.zip` includes both archives. Install `neqsim==3.32.0` for the direct Python route. Keep older replay files with their original plugin and source revisions. Changing the version in a saved file invalidates its checksum. The public wet-gas case, the two-stage separation example and the gas network example gave the same numbers on 3.31.0 and 3.32.0.

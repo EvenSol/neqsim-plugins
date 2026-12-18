@@ -10,7 +10,7 @@ Worked example of turning a public PVT report into a characterized NeqSim fluid 
 - Peng-Robinson, mixing rule 2, volume correction on (the default). Reservoir temperature 106.2 C is an **assumption** (maximum measured test temperature).
 - N2, CO2, C1-nC5 as components. C6-C9 as TBP fractions with generalised single-carbon-number properties (**not from the report**). C10+ (22.90 mol%, 0.916 g/cm3 from the report) as the plus fraction with the Pedersen exponential split, C10-C80, lumped to 6 groups (C10-15, C16-21, C22-27, C28-35, C36-47, C48-79).
 - Two fitted parameters: C10+ molar mass 313.8 g/mol (the report gives none; set so the single-flash GOR is 159.1 Sm3/Sm3) and one methane to heavy-lump kij 0.0265 (set so the bubble point is 273.8 bar).
-- The plus fraction must be named `C10` in NeqSim 3.31.0, not `C10+` ([NeqSim-Colab #250](https://github.com/EvenSol/NeqSim-Colab/issues/250)).
+- The plus fraction must be named `C10` in NeqSim 3.31.0, not `C10+` ([NeqSim-Colab #250](https://github.com/EvenSol/NeqSim-Colab/issues/250)). NeqSim 3.32.0 accepts `C10+` and `C7+`. This was checked on an invented composition, not by repeating this example.
 
 ## Result, bottle TS-29-06
 | Property | Lab | Model | Basis |

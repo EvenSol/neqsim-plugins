@@ -11,8 +11,9 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mcp_session import RELEASE, load_record
 
-# Java library in the published neqsim 3.31.0 Python wheel, distinct from the MCP runner.
-WHEEL_JAR_SHA256 = "dc3ef39e00eb6b5cf743015f1ad7826205b36e7dbd4dce8409984930fda7a61c"
+# Java library in the published neqsim 3.32.0 Python wheel, distinct from the MCP runner.
+# It is the neqsim-3.32.0.jar asset of the NeqSim release.
+WHEEL_JAR_SHA256 = "2c81591cf332bafdd21459e2398699986467769e398623d8b005273fd41de29c"
 PRESSURE_BARA = 40.0
 FEED = {"methane": 0.9, "water": 0.1}
 

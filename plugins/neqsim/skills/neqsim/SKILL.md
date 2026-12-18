@@ -19,13 +19,13 @@ For a sweep or several cases of one tool, put the argument objects in one JSON a
 For `runFlash`, send numeric mole fractions in [0, 1] totaling 1 within
 1e-6. Preserve zero and trace components. Resolve incomplete feeds before
 execution. Check every requested option against the discovered fields.
-NeqSim 3.31.0 does not expose `mixingRule` through this tool. Never discard
+NeqSim 3.32.0 does not expose `mixingRule` through this tool. Never discard
 an unsupported option to obtain a successful response. Use a permitted
 direct API with the requested settings or report the limitation.
 
 For a natural gas phase envelope, resolve the PVT agent and the core
 `neqsim-phase-envelope` skill. Check the feed on the same mole fraction
-basis as runFlash. Discover `getPhaseEnvelope` first. In 3.31.0 it accepts
+basis as runFlash. Discover `getPhaseEnvelope` first. In 3.32.0 it accepts
 only `components` and `eos`. Never drop a requested mixing rule or other
 option. Check the returned model, feed, convergence, warnings and point
 count before using the curve. Preserve branch labels and K, °C and bara.
@@ -35,18 +35,20 @@ engineering review flags even when the calculation passes.
 For hydrate margins use the PVT check and hydrate screening agent.
 Use local Java `runFlowAssurance` with `flowAssuranceJson.analysis` set to
 `hydrateRiskMap` for the equilibrium calculation. The community screening
-examples alone cannot predict a hydrate curve. In 3.31.0 use explicit
+examples alone cannot predict a hydrate curve. In 3.32.0 use explicit
 `model` (for example `CPA`), `components` on a confirmed molar basis and
 either `temperature_C` and `pressure_bara` or a `profilePoints` array
 of `km`, `pressure_bara`, `temperature_C` objects. Include water and any
 MEG in the feed. Do not assume an aqueous weight fraction is a total
-mole fraction. The runner ignores `analysisConfig` for this analysis.
+mole fraction. The runner rejects a non-empty `analysisConfig` and any
+other field for this analysis, so put an inhibitor in `components`.
 Stop on ambiguous units, missing points or unknown temperatures. Compare
 each returned location and state to the request. The client checks station
 order, signed margins and the summary. Stop on a nonzero exit or a router
 result with `failed: true`, even if the raw server response says success.
-Keep that response for diagnosis and retain the review flag. The hydrate
-profile does not echo the feed or model, so keep the original request.
+Keep that response for diagnosis and retain the review flag. The response
+reports the resolved `model`, `mixingRule` and normalized `feed` under
+`data`. Compare them with the request and keep the original request.
 Report operating temperature minus hydrate temperature in K. A negative
 margin means the operating temperature is below equilibrium. Do not infer formation time or an injection rate.
 
@@ -99,11 +101,11 @@ policy, invocation or cleanup failures. Set NEQSIM_REQUIRE_MCP=1 to prevent this
 to prohibit runner downloads. Use the plain mcp_stdio.py --call command for
 the unwrapped MCP envelope. Use absolute script paths in a read-only installation.
 
-The helper downloads the pinned NeqSim 3.31.0 release JAR, verifies its SHA-256 and caches it. Set `NEQSIM_MCP_JAR` to use an existing trusted runner JAR. Each command starts the Java server over stdio and closes it on exit. For a study, import `open_session` from the script and reuse one `async with open_session() as session` block for all discovery and calls. Inspect the advertised input schema before selecting a tool. Check both the MCP response and the engineering status and warnings in the returned payload.
+The helper downloads the pinned NeqSim 3.32.0 release JAR, verifies its SHA-256 and caches it. Set `NEQSIM_MCP_JAR` to use an existing trusted runner JAR. Each command starts the Java server over stdio and closes it on exit. For a study, import `open_session` from the script and reuse one `async with open_session() as session` block for all discovery and calls. Inspect the advertised input schema before selecting a tool. Check both the MCP response and the engineering status and warnings in the returned payload.
 
 Use a tool when it covers the requested calculation **and** the required model, inputs and outputs. For a custom calculation, unsupported model setting or a result the tool does not expose, call the NeqSim Java API directly, from Python through JPype or from Java. If the server cannot start, report the cause and use the direct route when available. Respect deployment restrictions and report failed calculations explicitly.
 
-For the direct route, install `neqsim==3.31.0` in the session environment. The Python wheel supplies the Java library. A fresh Python process starts the JVM on importing `from neqsim import jneqsim`. Use `scripts/flash.py` as an executable example. It uses the same feed and conditions as the MCP example and also checks component balances. For example, to obtain component fugacity coefficients beyond the fields returned by the pinned MCP flash tool, use the direct script’s per-phase `fugacity_coefficients`. Construct the user's actual fluid and model separately and reuse one JVM within a study or sweep. When no execution route is available, label any generated example as unexecuted.
+For the direct route, install `neqsim==3.32.0` in the session environment. The Python wheel supplies the Java library. A fresh Python process starts the JVM on importing `from neqsim import jneqsim`. Use `scripts/flash.py` as an executable example. It uses the same feed and conditions as the MCP example and also checks component balances. For example, to obtain component fugacity coefficients beyond the fields returned by the pinned MCP flash tool, use the direct script’s per-phase `fugacity_coefficients`. Construct the user's actual fluid and model separately and reuse one JVM within a study or sweep. When no execution route is available, label any generated example as unexecuted.
 
 ## Reproduce the public wet-gas exercise
 
@@ -259,11 +261,11 @@ Stop if the definition cannot be preserved. Never drop a rejected setting.
 
 ## Process models across sessions
 
-A session is temporary. For a process model the user will change or resume, build it as a NeqSim process definition (`fluid` plus ordered `process` JSON), solve it with the MCP `runProcess` tool, and ask the user where to keep the JSON: the Google Drive connector (save as a plain `.json` file, no conversion), project files, git or a local download. Never rely on files inside the session. For changes, edit the JSON and run again. For what-if studies use `runParametricStudy`. Do not rely on `manageSession` to edit a model built from a process definition in 3.31.0. For a professional report use the NeqSim `process-study-report` workflow: fetch only `devtools` from `equinor/neqsim` at the pinned revision with a sparse, filtered fetch (about 18 MB), `pip install python-docx matplotlib pymupdf openpyxl pyyaml`, and run `PYTHONPATH=devtools python devtools/neqsim_cli.py process-report process.json --out report --no-word` (see `docs/process-models.md`). Give the user the Word report, the PFD drawing and the validation result, and state that the basis is a draft until confirmed. The report does not flag a valve that raises pressure, so check pressures yourself. Give the user a fallback table or file when a host cannot show a page.  The saved file contains the full fluid composition, so keep it in approved storage. If the process uses an E300 reservoir fluid, bundle the decks with the process using `scripts/e300_case.py save` and keep that case file instead; use `revise` to change it. See `docs/process-models.md`.
+A session is temporary. For a process model the user will change or resume, build it as a NeqSim process definition (`fluid` plus ordered `process` JSON), solve it with the MCP `runProcess` tool, and ask the user where to keep the JSON: the Google Drive connector (save as a plain `.json` file, no conversion), project files, git or a local download. Never rely on files inside the session. For changes, edit the JSON and run again. For what-if studies use `runParametricStudy`. In 3.32.0 `manageSession` can also create a session from a process definition, `modify` an input and `run` it again, but the session lives only in the running server, so the saved JSON stays the record. For a professional report use the NeqSim `process-study-report` workflow: fetch only `devtools` from `equinor/neqsim` at the pinned revision with a sparse, filtered fetch (about 18 MB), `pip install python-docx matplotlib pymupdf openpyxl pyyaml`, and run `PYTHONPATH=devtools python devtools/neqsim_cli.py process-report process.json --out report --no-word` (see `docs/process-models.md`). Give the user the Word report, the PFD drawing and the validation result, and state that the basis is a draft until confirmed. In 3.32.0 a valve set to raise pressure gives `qualityGate.verdict` `failed` and a `VALVE_PRESSURE_RISE` issue under `validation` while `status` still reads `success`, and the report fails its `EQ-VALVE-DP` check. Read the quality gate and the validation, not only `status`. Give the user a fallback table or file when a host cannot show a page.  The saved file contains the full fluid composition, so keep it in approved storage. If the process uses an E300 reservoir fluid, bundle the decks with the process using `scripts/e300_case.py save` and keep that case file instead; use `revise` to change it. See `docs/process-models.md`.
 
-## Compressor curves in process JSON (3.31.0)
+## Compressor curves in process JSON (3.32.0)
 
-Put a compressor's performance map in the process JSON of `runProcess`, in the compressor's `properties.compressorChart`, so the model stays replayable. Do not build it only in Python. The key names below are the tested form (checked with a seven-speed map), with one row per speed line; the numbers are only a shape example:
+Put a compressor's performance map in the process JSON of `runProcess`, in the compressor's `properties.compressorChart`, so the model stays replayable. Do not build it only in Python. The key names below are the tested form for a measured map (checked on 3.32.0 with a two-speed map and on 3.31.0 with a seven-speed map), with one row per speed line; the numbers are only a shape example:
 
 ```json
 "compressorChart": {
@@ -277,15 +279,15 @@ Put a compressor's performance map in the process JSON of `runProcess`, in the c
 }
 ```
 
-Use actual inlet flow in m3/h, head in kJ/kg and efficiency in percent (a 78 gave a 0.78 polytropic efficiency at the design point). The returned `processDefinition` writes the same keys back, so it can be stored and replayed. In 3.31.0:
+Use actual inlet flow in m3/h, head in kJ/kg and efficiency in percent (the 3.32.0 test returned 0.789 next to a 78 point). The returned `processDefinition` writes the same keys back, so it can be stored and replayed. In 3.32.0:
 
-- Unknown `compressorChart` keys are **ignored with no warning**. This includes `speedCurves`, `curves`, `generate` and `template`, so a map written with other names runs as if it were absent. Compare the returned discharge pressure and efficiency with what the map should give.
-- `useCompressorChart: true` without a map fails with only "Failed to run unit operation" (the cause, an array index error, is hidden).
+- An unsupported `compressorChart` key such as `speedCurves` or `curves` is ignored, and the reply now carries a warning that names it ("Unsupported property 'compressorChart.speedCurves' on K1 was ignored"). Read `warnings` and compare the returned discharge pressure and efficiency with what the map should give.
+- `useCompressorChart: true` without a map still fails with only "Failed to run unit operation". Supply a map, or leave the flag out.
+- For an early screening study the server can make the map. Use `"compressorChart": {"generate": {"ratedSpeed": 9000, "designPoint": "operating", "numberOfSpeeds": 7, "option": "normal curves"}}` together with `outletPressure`, `polytropicEfficiency` and `solveSpeed: true`, or `"compressorChart": {"template": "PIPELINE"}` with a `speed`. Both ran here, returned the warning "Generated a screening compressor chart" and wrote explicit curves into `processDefinition`. A request that mixed `generate` with `template` or with `useCompressorChart` was rejected with `INVALID_COMPRESSOR_CHART`. The template run changed the achieved duty (60.2 bara and 0.84 efficiency against the requested 60 bara and 0.80). A generated map is no vendor curve: keep it labelled and replace it before any surge or capacity conclusion. See "Compressor maps in single-process JSON" in `docs/process/json_process_models_and_systems.md` at the pinned NeqSim revision.
 - The `getCompressorChartAsJson()` report (`speedCurves`, `flow_m3h`, `head_kJkg`) is not the process JSON format. Convert it to `speeds`, `flows`, `heads` and `polytropicEfficiencies`.
-- The screening map `compressorChart.generate` / `template`, and warnings for unsupported chart keys, are documented on NeqSim master ("Compressor maps in single-process JSON" in `docs/process/json_process_models_and_systems.md`) but not in 3.31.0. A generated screening map is no vendor curve: keep it labelled and replace it before any surge or capacity conclusion.
-- In Java, `generateCompressorChartFromDesignPoint(speed, flowM3h, headKJkg, efficiencyFraction, numberOfSpeeds)` takes the efficiency as a fraction (0.78, not 78).
+- In Java, `generateCompressorChartFromDesignPoint(speed, flowM3h, headKJkg, efficiencyFraction, numberOfSpeeds)` takes the efficiency as a fraction (0.78, not 78). This call was read in the 3.32.0 source and not run.
 
-Before calling a missing feature or an error a NeqSim limitation, check upstream `equinor/neqsim` master (a shallow clone is enough: read the JSON builder and `docs/process/`), because master is ahead of the pinned 3.31.0. State which of the two you checked, and if master is also wrong or lacks the feature, open an issue and a pull request through the user's fork.
+Before calling a missing feature or an error a NeqSim limitation, check upstream `equinor/neqsim` master (a shallow clone is enough: read the JSON builder and `docs/process/`), because master can be ahead of the pinned 3.32.0. State which of the two you checked, and if master is also wrong or lacks the feature, open an issue and a pull request through the user's fork.
 
 ## Engineering history (opt-in)
 
@@ -332,17 +334,20 @@ specific field. Empty feasible sets require reporting the failed constraints.
 
 For subsea wells, flowlines, loops, risers, injection lines or an umbilical tied
 back to a host, resolve the core `surf-design-study` agent and its required
-skills with `python scripts/catalog.py surf`. No MCP tool runs this network in
-3.31.0. Use local Python/JPype with the `surf-study` toolkit from the pinned
-`devtools`, as for the process report, after removing the fetched root `pom.xml`.
-Run `--demo` first. Tell the user these 3.31.0 limits before starting. Looped
-production networks converged in our tests. Injection wells are liquid only, so
-a gas injection or gas lift line does not converge. Drawings and the report run
-only for a layout like the demo. The specification check does not catch these,
-so a failure comes after the solve. When the drawings fail, give tables from
-the solved dataset and say what is missing. Never report a non-converged
-service as a result. Keep the specification and output in approved storage.
-See `docs/surf-studies.md`.
+skills with `python scripts/catalog.py surf`. No MCP tool runs this study in
+3.32.0. (`runProcess` takes a small `fluid`, `nodes` and `elements` network
+for an isothermal single-fluid pressure and flow check. Only its `two-wells`
+example was run.) Use local Python/JPype with the `surf-study` toolkit from the pinned
+`devtools`, fetched as for the process report. Run `--demo` first. Tell the
+user these 3.32.0 limits before starting. Injection wells are liquid water
+only. The specification check refuses a gas injection or gas lift fluid,
+so such a line cannot be studied. A study needs at least two concepts. One
+case can take several minutes, and the demo took about 17 minutes here.
+The demo and a production-only layout without templates gave drawings and a
+report. A ring or parallel lines were not run on 3.32.0. If a drawing or the
+report fails, give tables from the solved dataset and say what is missing.
+Never report a non-converged service as a result. Keep the specification and
+output in approved storage. See `docs/surf-studies.md`.
 
 ## Present a solved flowsheet
 
@@ -351,15 +356,22 @@ trusted local HTML preview is available, show the flowsheet and stream table
 from the same solved revision together. Otherwise attach the HTML for offline
 viewing and show an SVG or PNG plus the stream table and CSV. In text-only
 clients give the table and artifact links. Keep tags and units identical.
-Check truncation.omitted before using a report. Never infer missing values
-or publish a case to an external viewer. Label a saved snapshot with its
+Check truncation.omitted before using a report. A 22-unit test flowsheet
+exceeded the 3.32.0 reply limit. The server kept `report` and omitted
+`processDefinition`, `pythonScript` and `utilizationSnapshot`. For a larger
+flowsheet set `"includeStreamSummary": true` in the process definition. The
+reply then has `operatingReport.streams` and `operatingReport.equipment`
+(pressure, temperature, flows, duties and power) and no compositions,
+`report` or `processDefinition`, so keep your own copy of the definition.
+Never infer missing values or publish a case to an external viewer. Label a saved snapshot with its
 run time and regenerate both views after a change.
 
 ## Lab reports and constrained studies
 
-Discover characterizeFluid, checkProductSpecs and runOptimization in the
-active server before calling them. They are experimental and may be absent
-from the pinned release.
+The 3.32.0 runner lists characterizeFluid, checkProductSpecs and
+runOptimization. Discover them in the active server and read each schema
+before calling them. Here only characterizeFluid was run, once, on an
+invented composition. Treat all three as untested for a real study.
 
 For a PVT laboratory report, plan the intake first with
 `python scripts/orchestrate.py --plan "Whitson fluid characterization report"`
@@ -367,10 +379,14 @@ using the actual request. Start with `pvt-agent` for sample evidence and
 contamination review. Hand the original sources, disposition, assay and
 test protocols to `fluid-characterization-agent`. Use its pinned
 `neqsim-pseudocomponent-split-characterization` workflow. If no method is
-specified, ask for it. Hold unresolved samples for review. The 3.31.0
-`pvt_study.py` toolkit qualifies only Pedersen for this plus-fraction
-workflow. For Whitson gamma stop at QC and explain the limitation. Never
-substitute a screening split or Pedersen. After a reviewed Pedersen intake,
+specified, ask for it. Hold unresolved samples for review. The 3.32.0
+`pvt_study.py` toolkit runs Pedersen and the Whitson gamma model. Whitson
+needs `gamma_alpha` and `gamma_eta_g_mol` from the user or the laboratory.
+The toolkit has no defaults, so ask for them and never assume a shape.
+Never substitute a screening split or the other method. A Whitson run on
+the bundled synthetic oil completed and failed its fit limits against a
+synthetic reference that the Pedersen run reproduces. This shows the route
+runs, not that it is accurate. After a reviewed intake,
 use `neqsim-lab-report-to-e300` for applicable E300 export checks. See
 [the lab workflow](references/lab-to-e300.md). Resume any downstream process
 request only with the reviewed fluid.

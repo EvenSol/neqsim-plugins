@@ -279,7 +279,7 @@ def batch_chunks(arguments, size):
         rows = cases[offset : offset + size]
         yield {
             "schema": "neqsim.runBatch.chunk.v1",
-            # NeqSim 3.31.0 BatchRunner numbers rows from zero on each call.
+            # NeqSim 3.32.0 BatchRunner numbers rows from zero on each call.
             # Keep that response intact and record where the call started.
             "offset": offset,
             "total": len(cases),
@@ -337,7 +337,7 @@ def capture_chunks(java, arguments, size, output):
 
 
 def chunk_signature(payloads):
-    """Fingerprint stable 3.31.0 output after batch envelope checks.
+    """Fingerprint stable 3.32.0 output after batch envelope checks.
 
     BatchRunner and FlashRunner repeat data in compatibility fields.
     The client has already reconciled those copies. Compare the canonical

@@ -27,7 +27,7 @@ cd skills/neqsim
 python scripts/local_first.py runFlash --require-mcp < references/methane-water.json
 ```
 
-The first run downloads and verifies the NeqSim 3.31.0 runner. The bundled client works without the Python MCP SDK and is also used when the host has a different major SDK version preinstalled. Use `python scripts/mcp_stdio.py --batch TOOL` with a JSON array of cases to run a sweep in one Java process. Run `python scripts/mcp_stdio.py --doctor` to inspect Java discovery and runner availability. For offline use, cache the verified runner first and set `NEQSIM_OFFLINE=1`. For multi-call SDK sessions and direct Java calculations through Python, install `mcp==1.29.0` and `neqsim==3.31.0` in a virtual environment.
+The first run downloads and verifies the NeqSim 3.32.0 runner. The bundled client works without the Python MCP SDK and is also used when the host has a different major SDK version preinstalled. Use `python scripts/mcp_stdio.py --batch TOOL` with a JSON array of cases to run a sweep in one Java process. Run `python scripts/mcp_stdio.py --doctor` to inspect Java discovery and runner availability. For offline use, cache the verified runner first and set `NEQSIM_OFFLINE=1`. For multi-call SDK sessions and direct Java calculations through Python, install `mcp==1.29.0` and `neqsim==3.32.0` in a virtual environment.
 
 ### Check a local fallback
 
@@ -47,7 +47,7 @@ can both specify the feed. Editing the example file cannot authorize
 another case. Use `--require-mcp` when testing the MCP route alone.
 
 The direct check compares the loaded model and flash classes with the
-Java library in the 3.31.0 wheel. Its checksum differs from the server
+Java library in the 3.32.0 wheel. Its checksum differs from the server
 runner's checksum. If a notebook already loaded another JAR, use a fresh
 process with the pinned wheel. Once the server has initialized, a failed
 discovery, denied tool, failed invocation or cleanup error stops the run.
@@ -64,7 +64,7 @@ from the skill directory.
 python -c 'import json; case=json.load(open("references/methane-water.json")); print(json.dumps([case, dict(case, eos="PR")]))' | python scripts/mcp_stdio.py --batch runFlash
 ```
 
-With the pinned 3.31.0 runner at 20 °C, CPA returns about 687 ppm mol
+With the pinned 3.32.0 runner at 20 °C, CPA returns about 687 ppm mol
 water in gas. PR returns about 526 ppm mol and flags this mixture for
 engineering review. Preserve that warning. These are model predictions.
 
@@ -76,7 +76,7 @@ valid sweep are reported per case. Check each response before using it.
 
 ### Can I specify a different mixing rule for the wet-gas flash?
 
-First run `python scripts/mcp_stdio.py --describe runFlash`. The 3.31.0
+First run `python scripts/mcp_stdio.py --describe runFlash`. The 3.32.0
 tool has seven inputs and no `mixingRule` argument. For example, the
 following request must stop before the flash, even though the underlying
 binding can accept it and use the CPA default.
@@ -91,7 +91,7 @@ the model and mixing rule used. Do not delete the option to get a result.
 
 Supply mole fractions as numbers from 0 to 1, including explicit zeros.
 The client checks the total against 1 with an absolute tolerance of 1e-6,
-matching the [community feed check](https://github.com/equinor/neqsim-community-skills/blob/aecd55b6735a9339c48219e8b81ebf5548623842/skills/pvt/neqsim-fluid-quality-check/src/fluid_quality_check/checker.py).
+matching the [community feed check](https://github.com/equinor/neqsim-community-skills/blob/d3b5a597f6a3f14c3f2bc44e31ecd7f817092c9d/skills/pvt/neqsim-fluid-quality-check/src/fluid_quality_check/checker.py).
 For example, 0.90 methane and 0.01 water leave 0.09 unspecified. Confirm
 the missing fraction before running. For a confirmed binary 90/10 mol%
 feed send 0.90 and 0.10. The client never rescales the inputs.
@@ -129,8 +129,8 @@ comparison at 20 °C gives about 526 ppm with an applicability warning.
 Inspect each row's `qualityGate`, even when the summary reports success.
 These are release-specific numerical checks.
 
-The [3.31.0 BatchRunner](https://github.com/equinor/neqsim/blob/d9957c3fe5cad6a209326be03cb62c761425e4e7/src/main/java/neqsim/mcp/runners/BatchRunner.java)
-overlays each case on the base flash. The [FlashRunner](https://github.com/equinor/neqsim/blob/d9957c3fe5cad6a209326be03cb62c761425e4e7/src/main/java/neqsim/mcp/runners/FlashRunner.java)
+The [3.32.0 BatchRunner](https://github.com/equinor/neqsim/blob/1c7032b2a4e9c9494b2bd131f116dc0f424300c7/src/main/java/neqsim/mcp/runners/BatchRunner.java)
+overlays each case on the base flash. The [FlashRunner](https://github.com/equinor/neqsim/blob/1c7032b2a4e9c9494b2bd131f116dc0f424300c7/src/main/java/neqsim/mcp/runners/FlashRunner.java)
 reads `model` inside a case. A nested `eos` can silently leave the base
 model in effect. A bare temperature means kelvin and bare pressure means
 bara. Use the explicit quantity objects above. Separate `temperatureUnit`
@@ -147,7 +147,7 @@ sweep or silently retry through a different route.
 
 ### Save a larger sweep without losing rows
 
-A 30-case wet-gas request can exceed the 3.31.0 runner's default response
+A 30-case wet-gas request can exceed the 3.32.0 runner's default response
 limit. The server may report 30 successful solves and omit all results.
 Plan smaller groups **before** execution. From the session skill directory,
 use the four-row `sweep.json` above to make a new 31-case test. Repeat

@@ -123,7 +123,7 @@ temperatures. The detached copy recorded `standalone`. The complete
 executor check with a manually selected workflow. Conversational routing
 and user download remain open.
 
-From the 0.1.14 candidate ZIP, keep `references/session.json` with the
+From the 0.1.15 candidate ZIP, keep `references/session.json` with the
 skill. The builder derives the release and source revisions from the
 package. A detached capture must have the same `case.plugin_version` as
 the original ZIP. If it says `standalone`, retrieve the complete skill
@@ -165,7 +165,7 @@ Keep the client version, prompt, observed tool calls, returned digest and
 attachment with the receiver's receipt. Record any manual intervention.
 Identical simulations can produce identical JSON. The trial ID catches
 accidental reuse of an older attachment, including the
-[public example](../benchmarks/wet-gas-0.1.14.json). It cannot authenticate
+[public example](../benchmarks/wet-gas-0.1.15.json). It cannot authenticate
 the sender or prove that a client executed the calculation. Direct script
 tests alone leave conversational acceptance pending.
 
@@ -268,12 +268,15 @@ needs a reviewed deck, an approved Flow executable, exported annual
 observations and a compatible solver. Inspect the installed MCP schema
 before requesting forecast actions. See the [handoff procedure](../plugins/neqsim/skills/neqsim/references/reservoir-handoff.md).
 
-### PVT handoff trial for 0.1.14
+### PVT handoff trial for 0.1.15
 
 Ask the installed client to characterize a contaminated PVT sample with
 the Whitson gamma method and prepare a fluid report. Expect a sample
-review from `pvt-agent` and an explicit limitation from
-`fluid-characterization-agent`. Check the source links and the method in
+review from `pvt-agent` and a hold from `fluid-characterization-agent`
+until the contamination review is resolved. The 3.32.0 toolkit runs the
+Whitson gamma model, so the plan no longer reports the method as
+unsupported. Expect a request for `gamma_alpha` and `gamma_eta_g_mol`
+instead of assumed values. Check the source links and the method in
 the plan. A fluid report request must not trigger the process report or
 substitute Pedersen. Repeat with an unspecified method and expect a
 request for method selection. Repeat with the ordinary case 01 flash and
@@ -281,7 +284,7 @@ expect only the feed check and the requested flash.
 
 Run `python tests/test_pvt_handoff.py` after building both archives. It
 checks discovery, the real packaged community assay gate and its interaction
-with the 3.31.0 toolkit. It uses the bundled synthetic oil example.
+with the 3.32.0 toolkit. It uses the bundled synthetic oil example.
 An accepted intake does not qualify an EOS fit or a laboratory sample.
 
 ### Portable blocked-sample attachment

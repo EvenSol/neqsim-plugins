@@ -14,7 +14,7 @@ When in doubt, it belongs upstream. This repository keeps only what would make n
 
 ## Before you write anything
 
-1. **Check what already exists.** List the MCP tools (`python scripts/mcp_stdio.py --list`, `--describe TOOL`), inspect the pinned NeqSim 3.31.0 library, and search the catalog (`python scripts/catalog.py "keywords"`). Prefer an existing tool, agent or skill and test it first. Also check upstream `equinor/neqsim` master (a shallow clone): a feature or fix may exist there but not in the pinned release, and a gap that only exists in 3.31.0 is a guidance item below, not an upstream bug.
+1. **Check what already exists.** List the MCP tools (`python scripts/mcp_stdio.py --list`, `--describe TOOL`), inspect the pinned NeqSim 3.32.0 library, and search the catalog (`python scripts/catalog.py "keywords"`). Prefer an existing tool, agent or skill and test it first. Also check upstream `equinor/neqsim` master (a shallow clone): a feature or fix may exist there but not in the pinned release, and a gap that only exists in 3.32.0 is a guidance item below, not an upstream bug.
 2. **Say where it belongs.** State in your reply which row of the table the change falls in and why.
 3. **If it belongs upstream,** describe the change for NeqSim or the community repository (an issue or pull request text). Do not open a pull request or issue unless the user asks. Do not write the same logic here as a permanent substitute.
 4. **If a temporary workaround here is unavoidable,** keep it small, label it in code and docs as temporary with the upstream gap it covers, and say how to remove it once NeqSim has the feature.
@@ -22,22 +22,22 @@ When in doubt, it belongs upstream. This repository keeps only what would make n
 ## Other rules
 
 - Report what was tested and what was not. Do not describe an untested tool, agent or skill as working.
-- Pin behavior claims to the NeqSim release the plugin targets (currently 3.31.0).
+- Pin behavior claims to the NeqSim release the plugin targets (currently 3.32.0).
 - Do not create a pull request unless the user explicitly asks.
 - Keep saved process files and reports out of shared or public storage unless the user says it is approved. They contain the full fluid composition.
 - Develop on the branch named in the session instructions and push there only.
 
-## Known upstream gaps (NeqSim 3.31.0)
+## Known upstream gaps (NeqSim 3.32.0)
 
-Cover these with guidance in the skill, not with plugin code, until fixed upstream:
+Cover these with guidance in the skill, not with plugin code, until fixed upstream. Each was tested with the pinned 3.32.0 runner or the pinned `devtools` unless it says otherwise:
 
-- No check that a valve lowers pressure, so a valve set to raise pressure passes with no warning. This holds for `runProcess` and for the `process-study-report` validation.
-- Process JSON compressor maps in 3.31.0 read only `speeds`, `flows`, `heads`, `polytropicEfficiencies`, `surgeCurve` and `stoneWallCurve`. Any other `compressorChart` key (`speedCurves`, `curves`, `generate`, `template`) is ignored with no warning, and `useCompressorChart: true` with no map fails with a generic "Failed to run unit operation". NeqSim master (checked at `b24df3a` by reading the JSON builder and docs, not run) warns on unsupported keys, can generate a screening map (`generate`, `template`) and guards empty maps. Guidance is in the skill; remove it when the pin moves past a release that has them.
-- The Mermaid flowsheet from `generateVisualization` adds a stray empty "Feed" node.
-- A `manageSession` session created from a process definition cannot be modified (`modify` fails with "Unit not found", and `run` empties the session).
+- `useCompressorChart: true` with no map fails with a generic "Failed to run unit operation". Unsupported `compressorChart` keys (`speedCurves`, `curves`) are ignored but now give a warning that names them. A screening map can be generated with `compressorChart.generate` (an object) or `compressorChart.template`. It is no vendor curve.
+- `runProcess` replies for flowsheets of about 20 units are still trimmed. In 3.32.0 `report` is kept and `processDefinition`, `pythonScript` and `utilizationSnapshot` are omitted. Check `truncation`, or set `includeStreamSummary` in the process definition for a compact reply.
+- A valve set to raise pressure now fails the `runProcess` quality gate (`VALVE_PRESSURE_RISE`) and the `process-study-report` validation (`EQ-VALVE-DP`), but the `runProcess` `status` still reads `success`. Read `qualityGate` and `validation`.
 - Component amounts given as percentages give a "sum is 100" warning. The warning is correct (NeqSim normalizes them), so give mole fractions that sum to 1.
-- Separator utilization from the gas load factor disagrees with the sizing basis (see `docs/process-models.md`), so state which basis a utilization study uses.
-- `runProcess` replies for flowsheets of about 20 units are truncated and omit `report`. Check `truncation` and use the report toolkit tables.
-- The PFD sheets from `process-report` are A3 only and black and white. Say so when a one-page or coloured drawing is requested, and label any composite as not a controlled drawing.
-- The Pedersen plus-fraction model fails when the plus fraction is named `C10+` or `C7+` (index or number-format error). Name it `C10` (see [NeqSim-Colab #250](https://github.com/EvenSol/NeqSim-Colab/issues/250)). Report which characterization parameters are measured, assumed or tuned, and keep a hold-out check (see `examples/fluid-characterization/`).
-- The `surf-study` toolkit (devtools `d9957c3`) solved the production networks we tried (its demo and a satellite tie-in with a ring and parallel lines), but binds injection wells as liquid only, so a gas injection or gas lift line does not converge. Its drawings and report run only for a layout like its demo (template structures, a water injection service, the demo's node names). Its specification check does not catch any of this. Say so before a SURF study and give dataset tables when the drawings fail (see `docs/surf-studies.md` and [NeqSim-Colab #450](https://github.com/EvenSol/NeqSim-Colab/issues/450)).
+- Separator utilization from the gas load factor disagreed with the sizing basis on 3.31.0 (see `docs/process-models.md`). Not tested again on 3.32.0, so state which basis a utilization study uses.
+- The PFD sheets from `process-report` are A3 and black and white by default. Use `--colour`, `--sheet-size A2` or `A1` and `--single-sheet` when a coloured or one-page drawing is requested. Label any composite as not a controlled drawing.
+- Report which characterization parameters are measured, assumed or tuned, and keep a hold-out check (see `examples/fluid-characterization/`). The Whitson gamma model needs `gamma_alpha` and `gamma_eta_g_mol` from the user. Never assume them.
+- The `surf-study` toolkit (devtools `1c7032b`) ran its demo and a production-only variant of it without templates, with drawings and a report. It binds injection wells as liquid water only, and its specification check now refuses a gas injection or gas lift fluid, so such a line cannot be studied. A ring or parallel lines were not tested on 3.32.0. Say so before a SURF study and give dataset tables if a drawing fails (see `docs/surf-studies.md` and [NeqSim-Colab #450](https://github.com/EvenSol/NeqSim-Colab/issues/450)).
+
+Fixed in 3.32.0 (tested here, guidance removed): the Mermaid flowsheet no longer adds a stray "Feed" node, a `manageSession` session created from a process definition can be modified and run, the Pedersen plus-fraction model accepts a plus fraction named `C10+` or `C7+` ([NeqSim-Colab #250](https://github.com/EvenSol/NeqSim-Colab/issues/250)), and `scripts/e300_case.py run --inline-e300` works with the pinned runner.
