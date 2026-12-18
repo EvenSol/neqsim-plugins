@@ -16,6 +16,9 @@ This release moves the Java MCP runner, the Python wheel pin and the three publi
 - Load a shorter skill. Hydrate studies, batch sweeps, the public wet-gas exercise, E300 cases and compressor curves moved unchanged from `SKILL.md` to files under `references/`, which the skill names per task. `SKILL.md` went from 33 KB to 18 KB.
 - Start the Java server without its banner, so each call adds less noise to the session.
 - Read a plugin page written for a new user: what to ask, what you get, what you need and what has been tried in each client. Its detailed command examples moved unchanged to the [command-line reference](docs/command-line.md).
+- Read the illustrated [user manual](plugins/neqsim/USER_MANUAL.md), shipped with the plugin: creating fluids, fluid calculations, building a process, steady-state and dynamic runs, reports and flow diagrams, saving and opening a process, how the MCP server is used before Python or Java, what to check and what to do when something goes wrong. Its numbers and figures come from runs on NeqSim 3.32.0.
+- Open the help with `/neqsim:help` in Claude Code, or "NeqSim help" in any client. It is a second skill of the plugin and points to the manual.
+- Report a bug or suggestion from the chat with `/neqsim:report-issue`. The assistant drafts the report with the versions in use and gives a GitHub link with the text filled in. The user submits it. Nothing is sent by the plugin, and the draft holds versions only, with no paths or user data. This repository gains issue templates with the same headings.
 - Give tool arguments with `--input FILE` in `local_first.py`, `mcp_stdio.py` and `mcp_session.py`, for PowerShell and other shells without `<`. Empty input now says what to send.
 
 ## Still open in 3.32.0
@@ -23,6 +26,7 @@ This release moves the Java MCP runner, the Python wheel pin and the three publi
 - `useCompressorChart: true` with no map fails with only "Failed to run unit operation".
 - A `runProcess` reply for about 20 units is still trimmed. Check `truncation`.
 - Gas injection and gas lift lines cannot be studied with the `surf-study` toolkit.
+- `runDynamic` can report `passed` for a result that is not physical. Read the trends.
 
 ## Upgrade
 

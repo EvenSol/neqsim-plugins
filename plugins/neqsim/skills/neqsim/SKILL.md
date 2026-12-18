@@ -47,6 +47,14 @@ Use a tool when it covers the requested calculation **and** the required model, 
 
 For the direct route, install `neqsim==3.32.0` in the session environment. The Python wheel supplies the Java library. A fresh Python process starts the JVM on importing `from neqsim import jneqsim`. Use `scripts/flash.py` as an executable example. It uses the same feed and conditions as the MCP example and also checks component balances. For example, to obtain component fugacity coefficients beyond the fields returned by the pinned MCP flash tool, use the direct script’s per-phase `fugacity_coefficients`. Construct the user's actual fluid and model separately and reuse one JVM within a study or sweep. When no execution route is available, label any generated example as unexecuted.
 
+## Help, the manual and feedback
+
+Tell the user which route produced a result (the MCP tool or direct Python or Java) and which NeqSim version ran. When the user asks for help, how to use the plugin or for the manual, use this plugin's `help` skill. The user manual is `USER_MANUAL.md` in the plugin root. When the user wants to report a bug or make a suggestion, or when a NeqSim limitation blocks their task and they want it reported, use the `report-issue` skill. It drafts the report and a link for the user to submit. Never file an issue for them unasked, and keep their data out of it.
+
+## Dynamic runs
+
+For a transient, discover `runDynamic` and send `dynamicJson` with `processJson`, `duration_seconds`, `timeStep_seconds` and, for a disturbance, `boundarySchedule` (`stream` naming a feed, `time_seconds` starting at 0 and rising, and `pressure_bara` or `massFlow_kg_h`). NeqSim adds standard transmitters and controllers when the definition has no `controlPhilosophy`. The reply has `time_seconds`, `transmitters` and controller outputs. Read the trends before reporting. In 3.32.0 the quality gate read `passed` for a two-stage model without outlet valves whose separator pressure rose from 60 to 1,620 bara, and a sudden 20% feed step stopped with a convergence error. Ask for outlet valves, vessel sizes and controllers first, and change a feed gradually. The public example `examples/process-json/three-stage-recompression.json` at the pinned NeqSim revision ran with its documented disturbance.
+
 ## Read the matching reference before these tasks
 
 Each file holds the rules for its task. Open it first and do not work from memory.

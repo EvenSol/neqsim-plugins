@@ -19,6 +19,13 @@ Ask for a thermodynamic or process calculation in plain language and get the ans
 
 Give temperatures, absolute pressures, flows with units, the composition and the equation of state. If something is missing, the assistant should ask or say which assumption it made.
 
+New here? The [user manual](USER_MANUAL.md) shows, with figures and worked examples, how to create fluids, run fluid calculations, build a process, run it at steady state and dynamically, get reports and flow diagrams, and save and open a process.
+
+| To | In Claude Code | In any client |
+| --- | --- | --- |
+| Open the help and the manual | `/neqsim:help` | "NeqSim help" |
+| Report a bug or suggest an improvement | `/neqsim:report-issue` | "Report this as a NeqSim bug" |
+
 ## What you get
 
 - **Results with their basis.** Values with units, the model NeqSim used and any warnings it raised.
@@ -76,9 +83,10 @@ See the [command-line reference](https://github.com/equinor/neqsim-plugins/blob/
 
 ## More
 
-- [Working with process models](https://github.com/equinor/neqsim-plugins/blob/main/docs/process-models.md): prompts, saving, resuming, reports and what to check.
+- [User manual](USER_MANUAL.md): how to use the plugin step by step.
+- [Working with process models](https://github.com/equinor/neqsim-plugins/blob/main/docs/process-models.md): which NeqSim tool does what, what was tested and known gaps.
 - [Subsea network (SURF) studies](https://github.com/equinor/neqsim-plugins/blob/main/docs/surf-studies.md): what runs in a session and its limits.
 - [Running inside a session](https://github.com/equinor/neqsim-plugins/blob/main/docs/local-session.md): requirements, offline use and E300 fluid cases.
 - [Release notes](https://github.com/equinor/neqsim-plugins/blob/main/RELEASE_NOTES.md) and [what was checked in each client](https://github.com/equinor/neqsim-plugins/blob/main/docs/client-checks.md).
 - [The workflow instructions](skills/neqsim/SKILL.md) the assistant follows.
-- Questions and problems: [NeqSim discussions](https://github.com/equinor/neqsim/discussions).
+- Bugs and suggestions: ask the assistant to report it ([manual, chapter 13](USER_MANUAL.md#13-report-a-bug-or-suggest-an-improvement)). It writes the report and gives you a link to submit it. Questions: [NeqSim discussions](https://github.com/equinor/neqsim/discussions).

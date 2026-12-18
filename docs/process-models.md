@@ -6,6 +6,8 @@ The simulation, sweeps, model versions and professional reports all come from Ne
 
 ## Quick start for plugin users
 
+The [user manual](../plugins/neqsim/USER_MANUAL.md) covers the same steps for someone new to the plugin, together with fluid calculations and troubleshooting. This page adds which NeqSim tool does what, what was tested and the known gaps.
+
 You work with a process model by talking to Claude or ChatGPT in plain language. The plugin starts NeqSim in the session, builds the model, solves it and reports the result. The one thing you must do yourself is **keep the process file**, because the session is wiped when it ends.
 
 ### 1. Build and solve
@@ -98,6 +100,7 @@ All of these are tools of the NeqSim MCP server the plugin starts in the session
 | Change an input and re-solve | Edit the JSON, run `runProcess` again | Yes |
 | What-if sweep over one or more inputs | `runParametricStudy` | Yes. Address like `LP valve.outletPressure`, output like `LP separator.liquidOut.flowRate` |
 | Compare two or more cases | `compareProcesses` | No |
+| Follow a process over time | `runDynamic` with a `boundarySchedule` for the feed | Yes. NeqSim's public three-stage example ran with its documented feed disturbance: the high-pressure trip acted at 2.0 s and the inlet valve closed at 4.0 s. The two-stage example ran at constant feed. With a 10% feed ramp it gave 1,620 bara with a `passed` quality gate, because it has no outlet valves, and a 20% step did not converge |
 | Edit a model inside a running server | `manageSession` (`create` with `processJson`, `modify`, `run`, `getValues`) | Yes. Lowering the LP valve to 5 bara gave the same 43,570.1 kg/hr as the edited JSON. The session is lost with the server, so keep the JSON |
 | Keep model versions within a server run | `manageModel` (`register`, `revise`, `list`) | Yes. A registered model ran by its `modelId`, and after `revise` to 5 bara the same id gave 43,570.1 kg/hr. `get` and the other actions were not run. Models live in the running server, not between sessions |
 | Save and load a solved state to files | `manageState` | Not tested. It writes to a folder inside the session, which is lost with the session |
@@ -170,6 +173,7 @@ Each line says what we saw on 3.32.0 with the pinned runner and the pinned `devt
 - **Utilization basis.** Not tested again. Separator utilization from the gas load factor disagreed with the sizing basis on 3.31.0.
 - **`runProcess` reply size.** Improved: a 22-unit reply is still trimmed, but `report` is kept and `includeStreamSummary` gives a compact reply (above).
 - **PFD sheets.** Fixed: `--colour`, `--sheet-size` and `--single-sheet` exist (above). The default is still A3 in black and white.
+- **Dynamic runs.** New finding: `runDynamic` reported `passed` for a model whose pressure rose from 60 to 1,620 bara (above). Read the trends.
 - **Compressor map with `useCompressorChart: true` and no curves.** Still open: it fails with only "Failed to run unit operation". Unsupported chart keys now give a warning, and screening maps can be generated (see [compressor curves](../plugins/neqsim/skills/neqsim/references/compressor-curves.md) in the session skill).
 
 Issues for these (filed in `EvenSol/NeqSim-Colab` because `equinor/neqsim` was not reachable): [#234](https://github.com/EvenSol/NeqSim-Colab/issues/234) valve pressure, [#235](https://github.com/EvenSol/NeqSim-Colab/issues/235) `manageSession`, [#236](https://github.com/EvenSol/NeqSim-Colab/issues/236) Mermaid node, [#238](https://github.com/EvenSol/NeqSim-Colab/issues/238) PFD sheets and colour, [#239](https://github.com/EvenSol/NeqSim-Colab/issues/239) `runProcess` size, [#240](https://github.com/EvenSol/NeqSim-Colab/issues/240) utilization basis. Move them to `equinor/neqsim` when access is available. The issues were written against 3.31.0. Check each against the list above before acting on it.

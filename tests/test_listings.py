@@ -124,5 +124,49 @@ class PortableListingTest(unittest.TestCase):
             self.assertIn(client, readme)
 
 
+class UserFacingPages(unittest.TestCase):
+    """The plugin page, the manual and the help entry points ship together."""
+
+    def test_every_skill_is_named_after_its_folder(self):
+        import re
+
+        folders = sorted(p.name for p in (PLUGIN / "skills").iterdir() if p.is_dir())
+        self.assertEqual(folders, ["help", "neqsim", "report-issue"])
+        for folder in folders:
+            text = (PLUGIN / "skills" / folder / "SKILL.md").read_text(encoding="utf-8")
+            header = text.split("---\n")[1]
+            self.assertEqual(re.search(r"^name: (.+)$", header, re.M).group(1), folder)
+            self.assertRegex(header, r"(?m)^description: .{40,}$")
+
+    def test_manual_links_and_figures_resolve(self):
+        import re
+
+        for page in ("README.md", "USER_MANUAL.md"):
+            text = (PLUGIN / page).read_text(encoding="utf-8")
+            targets = re.findall(r"\]\(([^)#][^)]*)\)", text) + re.findall(r'src="([^"]+)"', text)
+            self.assertTrue(targets, page)
+            for target in targets:
+                if target.startswith("https://"):
+                    continue
+                with self.subTest(page=page, target=target):
+                    self.assertTrue((PLUGIN / target.split("#")[0]).is_file(), target)
+        manual = (PLUGIN / "USER_MANUAL.md").read_text(encoding="utf-8")
+        headings = {
+            re.sub(r"[^a-z0-9 -]", "", title.lower()).replace(" ", "-")
+            for title in re.findall(r"(?m)^#{2,3} (.+)$", manual)
+        }
+        for anchor in set(re.findall(r"\]\(#([^)]+)\)", manual)):
+            with self.subTest(anchor=anchor):
+                self.assertIn(anchor, headings)
+        for word in ("/neqsim:help", "/neqsim:report-issue", "MCP server first"):
+            self.assertIn(word, manual)
+
+    def test_help_skill_points_to_the_manual_and_the_doctor(self):
+        text = (PLUGIN / "skills/help/SKILL.md").read_text(encoding="utf-8")
+        for needle in ("USER_MANUAL.md", "${CLAUDE_PLUGIN_ROOT}", "mcp_stdio.py --doctor"):
+            self.assertIn(needle, text)
+        self.assertTrue((PLUGIN / "skills/neqsim/scripts/report_issue.py").is_file())
+
+
 if __name__ == "__main__":
     unittest.main()

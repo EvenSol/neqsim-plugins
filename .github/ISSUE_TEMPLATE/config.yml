@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A calculation, model or MCP tool in NeqSim
+    url: https://github.com/equinor/neqsim/issues/new
+    about: Problems with NeqSim itself belong in the NeqSim repository.
+  - name: Questions
+    url: https://github.com/equinor/neqsim/discussions
+    about: Ask how to do something with NeqSim.

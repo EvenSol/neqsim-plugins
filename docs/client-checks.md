@@ -277,8 +277,10 @@ installed with pip.
 - `claude plugin validate` passed for the marketplace and for `plugins/neqsim`.
   `claude plugin marketplace add` with the local checkout and
   `claude plugin install neqsim@neqsim-plugins` succeeded with Claude Code
-  2.1.352. `claude plugin details` listed one skill at about 100 tokens always
-  on and about 6,100 tokens when it fires.
+  2.1.352. `claude plugin details` listed three skills (`neqsim`, `help` and
+  `report-issue`) at about 330 tokens always on. The `neqsim` skill costs
+  about 6,800 tokens when it fires, `help` about 800 and `report-issue`
+  about 1,100.
 - From the extracted `neqsim.zip` with an empty cache, the first
   `local_first.py runFlash` on the public example took 9 s including the
   runner download and returned route `local-stdio`. A second call took 4 s.
