@@ -1,0 +1,15 @@
+{
+  "model": "SRK",
+  "mixingRule": "classic",
+  "temperature": 293.15,
+  "pressure": 50.0,
+  "components": {
+    "nitrogen": 0.01,
+    "CO2": 0.12,
+    "H2S": 0.08,
+    "methane": 0.71,
+    "ethane": 0.05,
+    "propane": 0.02,
+    "n-butane": 0.01
+  }
+}
