@@ -3,7 +3,9 @@
 A case is a NeqSim process definition (`fluid` plus ordered `process`) kept as a
 plain JSON file with a small `.meta.json` next to it. Every command that selects,
 runs, changes or saves a case writes a draw.io drawing of the *current* JSON, made
-by NeqSim's own `DrawioPfdExporter`, so the process is always in view.
+by NeqSim's own `DrawioPfdExporter`, and a PNG/SVG of the process flow sheet from
+NeqSim's `process-report` (`pfd_preview.py`) that a chat can show, so the process is
+always in view.
 
     python scripts/library.py                      # list every case
     python scripts/library.py show NAME            # description, parameters, drawing
@@ -340,7 +342,29 @@ def draw(process, case_name, title, out_dir, quiet=False):
         print(f"Drawing: {path}   (open in draw.io; a DRAFT, not a controlled drawing)")
     for message in messages:
         print(f"  note: {message}")
+    if path and not quiet and os.environ.get("NEQSIM_PREVIEW", "1") != "0":
+        show_preview(process, case_name, out_dir)
     return path
+
+
+def show_preview(process, case_name, out_dir):
+    """A PNG/SVG of the process flow sheet, so the chat can show the process at once.
+
+    Made by NeqSim's process-report (see pfd_preview.py). Best effort: the draw.io file and
+    the run do not depend on it. The agent must show every `Preview:` PNG to the user.
+    """
+    try:
+        import pfd_preview
+        files, notes = pfd_preview.preview(process, out_dir, case_name)
+    except Exception as error:  # the preview never stops a run
+        files, notes = [], [f"No preview: {error}"]
+    for file in files:
+        print(f"Preview: {file}")
+    if any(f.suffix == ".png" for f in files):
+        print("  SHOW the Preview PNG to the user now (SendUserFile, display render); "
+              "send the .drawio as well. A DRAFT: the basis is not confirmed.")
+    for note in notes:
+        print(f"  note: {note}")
 
 
 # ---------------------------------------------------------------- printing

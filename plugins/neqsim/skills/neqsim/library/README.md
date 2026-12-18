@@ -33,7 +33,9 @@ python scripts/library.py show gas-compression-export
 
 This prints the description, the units, the numbers you can change and how the case was tested, and writes `gas-compression-export.drawio` to `neqsim-library-out/`. Open it in draw.io (the desktop app, or app.diagrams.net). The shipped cases also have a ready drawing next to the JSON, for example `core/gas-compression-export.drawio`, so you can open it from GitHub or the plugin folder without running anything.
 
-The drawings come from NeqSim's own `DrawioPfdExporter` (the `neqsim-drawio-pfd` skill, black and white, ISO 10628 symbols, stream tables and a title block). They are drafts, not controlled drawings. To make a drawing, the machine needs the Python wheel: `pip install neqsim==3.32.0`. Without it everything else still works and the command tells you what is missing.
+The first `show` or `run` also writes `<case>-pfd.png` and `<case>-pfd.svg`, a picture of the process flow sheet made by NeqSim's `process-report` (the same sheet as in a process report), so an assistant can show the process in the chat at once. The first run fetches the pinned `devtools` of `equinor/neqsim` (about 12 MB) into `~/.neqsim-plugin/`, and needs `pip install python-docx matplotlib pymupdf openpyxl pyyaml`. `NEQSIM_PREVIEW=0` turns it off, `NEQSIM_OFFLINE=1` stops the fetch.
+
+The draw.io drawings come from NeqSim's own `DrawioPfdExporter` (the `neqsim-drawio-pfd` skill, black and white, ISO 10628 symbols, stream tables and a title block). They are drafts, not controlled drawings. To make a drawing, the machine needs the Python wheel: `pip install neqsim==3.32.0`. Without it everything else still works and the command tells you what is missing.
 
 ## Run it, change it
 

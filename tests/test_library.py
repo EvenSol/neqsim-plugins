@@ -147,5 +147,48 @@ class UserLayerTest(unittest.TestCase):
                 del os.environ["NEQSIM_LIBRARY_USER"]
 
 
+class PreviewTest(unittest.TestCase):
+    """The process picture the chat shows: offline checks, no Java and no network."""
+
+    def setUp(self):
+        sys.path.insert(0, str(SKILL / "scripts"))
+        import pfd_preview
+        self.pfd = pfd_preview
+
+    def test_preview_uses_the_pinned_neqsim_revision(self):
+        sources = json.loads((SKILL / "references/sources.json").read_text(encoding="utf-8"))
+        self.assertEqual(self.pfd.pinned_revision(), sources["neqsim"])
+
+    def test_dynamic_wrapper_is_skipped_without_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            files, notes = self.pfd.preview({"processJson": {}}, tmp, "x")
+        self.assertEqual((files, notes), ([], []))
+
+    def test_offline_without_cache_says_why(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old = {k: os.environ.get(k) for k in ("NEQSIM_OFFLINE", "NEQSIM_PLUGIN_CACHE", "NEQSIM_DEVTOOLS")}
+            os.environ.update(NEQSIM_OFFLINE="1", NEQSIM_PLUGIN_CACHE=tmp)
+            os.environ.pop("NEQSIM_DEVTOOLS", None)
+            try:
+                root, message = self.pfd.find_devtools()
+            finally:
+                for k, v in old.items():
+                    os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+        self.assertIsNone(root)
+        self.assertIn("NEQSIM_OFFLINE", message)
+
+    def test_preview_can_be_turned_off(self):
+        calls = []
+        original = lib.show_preview
+        lib.show_preview = lambda *a: calls.append(a)
+        os.environ["NEQSIM_PREVIEW"] = "0"
+        try:
+            lib.draw({"fluid": {}, "process": []}, "x", "t", tempfile.gettempdir(), quiet=False)
+        finally:
+            del os.environ["NEQSIM_PREVIEW"]
+            lib.show_preview = original
+        self.assertEqual(calls, [])
+
+
 if __name__ == "__main__":
     unittest.main()
