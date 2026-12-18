@@ -1,0 +1,18 @@
+{
+  "title": "Two-stage pressure and level control, 5% feed ramp (dynamic, does not hold)",
+  "description": "Does not hold in 3.32.0: the HP gas valve saturates at 100%, the HP level drains to 0 and LP pressure rises from 10 to 21 bara. A starting point for someone who can tune the loops.",
+  "kind": "dynamic",
+  "status": "experimental",
+  "tags": [
+    "experimental",
+    "dynamic",
+    "controls"
+  ],
+  "classification": "public",
+  "validated": {
+    "neqsim": "3.32.0",
+    "date": "2026-12-18",
+    "gate": "passed",
+    "notes": "Quality gate says passed; the trends do not hold, see the description."
+  }
+}

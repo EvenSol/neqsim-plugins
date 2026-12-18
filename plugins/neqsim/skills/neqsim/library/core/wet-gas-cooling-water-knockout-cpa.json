@@ -1,0 +1,52 @@
+{
+  "name": "Wet gas cooling and water knock-out (CPA)",
+  "fluid": {
+    "model": "CPA",
+    "temperature": 313.15,
+    "pressure": 70.0,
+    "mixingRule": 10,
+    "components": {
+      "methane": 0.88,
+      "ethane": 0.05,
+      "propane": 0.02,
+      "CO2": 0.02,
+      "water": 0.03
+    }
+  },
+  "process": [
+    {
+      "type": "Stream",
+      "name": "feed",
+      "properties": {
+        "flowRate": [
+          60000,
+          "kg/hr"
+        ],
+        "temperature": [
+          40.0,
+          "C"
+        ],
+        "pressure": [
+          70.0,
+          "bara"
+        ]
+      }
+    },
+    {
+      "type": "Cooler",
+      "name": "gas cooler",
+      "inlet": "feed",
+      "properties": {
+        "outTemperature": [
+          15.0,
+          "C"
+        ]
+      }
+    },
+    {
+      "type": "Separator",
+      "name": "water knockout",
+      "inlet": "gas cooler.outlet"
+    }
+  ]
+}

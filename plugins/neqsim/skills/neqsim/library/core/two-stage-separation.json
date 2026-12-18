@@ -1,0 +1,61 @@
+{
+  "fluid": {
+    "model": "SRK",
+    "temperature": 323.15,
+    "pressure": 60.0,
+    "mixingRule": "classic",
+    "components": {
+      "nitrogen": 0.005,
+      "CO2": 0.015,
+      "methane": 0.7,
+      "ethane": 0.08,
+      "propane": 0.05,
+      "i-butane": 0.015,
+      "n-butane": 0.025,
+      "n-pentane": 0.015,
+      "n-hexane": 0.02,
+      "nC10": 0.075
+    }
+  },
+  "process": [
+    {
+      "type": "Stream",
+      "name": "feed",
+      "properties": {
+        "flowRate": [
+          100000.0,
+          "kg/hr"
+        ],
+        "temperature": [
+          50.0,
+          "C"
+        ],
+        "pressure": [
+          60.0,
+          "bara"
+        ]
+      }
+    },
+    {
+      "type": "Separator",
+      "name": "HP separator",
+      "inlet": "feed"
+    },
+    {
+      "type": "ThrottlingValve",
+      "name": "LP valve",
+      "inlet": "HP separator.liquidOut",
+      "properties": {
+        "outletPressure": [
+          10.0,
+          "bara"
+        ]
+      }
+    },
+    {
+      "type": "Separator",
+      "name": "LP separator",
+      "inlet": "LP valve.outlet"
+    }
+  ]
+}

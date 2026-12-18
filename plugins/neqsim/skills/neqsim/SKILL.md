@@ -66,6 +66,7 @@ Each file holds the rules for its task. Open it first and do not work from memor
 | The public wet-gas exercise (case 01), trial IDs and replay files | `references/wet-gas-exercise.md` |
 | An E300 reservoir fluid deck in a process, or moving a process with its decks | `references/e300-cases.md` |
 | A compressor performance map in process JSON | `references/compressor-curves.md` |
+| Listing, running, changing, saving or adding a ready-made process case, or showing its draw.io drawing | `library/README.md` |
 
 ## Use the public NeqSim workflows
 
@@ -76,6 +77,23 @@ Search covers IDs, descriptions and calculation bases. Use `--details` to inspec
 Open the selected workflow and its required skills. Use local pinned checkouts, the full public packs, or GitHub access in the session. Resolve relative links and supporting package files against the original source directory. Community agents may distinguish required skills from optional context skills. For a composition/PVT task, start with `pvt-agent` and its required `neqsim-fluid-quality-check` skill. For code-bearing skills, use the package and documented entry point at the same revision.
 
 Report the actual engine version, model, input basis, units and numerical results. Preserve model warnings and distinguish component-balance checks from validation against measured data.
+
+## Process library
+
+The plugin ships ready-made process cases in `library/` (steady and dynamic, several fluid models), and each user has a private layer for their own. When the user asks what processes exist, wants to start from one, or wants to keep or share one, use the library before building a flowsheet from scratch. Read `library/README.md` first.
+
+```sh
+python scripts/library.py                      # the list
+python scripts/library.py show NAME            # description, units, parameters, drawing
+python scripts/library.py run NAME --set "UNIT.property=value:unit"
+python scripts/library.py save NAME --as MY_NAME --set "..."
+python scripts/library.py add FILE --name MY_NAME
+python scripts/library.py share MY_NAME        # copy a public case for a pull request
+```
+
+Show the user the list as a table, and the draw.io drawing whenever a case is selected, run, changed or saved: every one of these commands writes a drawing of the current JSON by NeqSim's `DrawioPfdExporter`. Send the `.drawio` file to the user. It is a draft, not a controlled drawing. Without the `neqsim==3.32.0` wheel there is no drawing, and the command says so.
+
+Read the quality gate and warnings the command prints, not only `status`. Report the status of the case (`tested` is not validation against data; `demonstration` and `experimental` cases need the notes read first). For a dynamic case read the trend check and the trends. Cases the user adds are `confidential` unless they say otherwise, stay in the private layer, and are not shared or published without their approval. A missing feature, for example loading a stored case by name in the MCP server, is an upstream request for `equinor/neqsim`, not plugin code.
 
 ## Process models across sessions
 

@@ -1,0 +1,33 @@
+{
+  "title": "Hydrocarbon dewpoint control by JT valve and cold separator",
+  "description": "Rich gas on Peng-Robinson: inlet separator, chilling, Joule-Thomson expansion and a cold separator that knocks out condensate.",
+  "kind": "steady",
+  "status": "tested",
+  "tags": [
+    "dewpoint",
+    "JT",
+    "gas",
+    "PR",
+    "export specification"
+  ],
+  "classification": "public",
+  "parameters": [
+    {
+      "set": "JT valve.outletPressure=50:bara",
+      "description": "cold separator pressure"
+    },
+    {
+      "set": "gas gas exchanger.outTemperature=-10:C",
+      "description": "chilling temperature"
+    }
+  ],
+  "validated": {
+    "neqsim": "3.32.0",
+    "date": "2026-12-18",
+    "gate": "passed",
+    "notes": "The chiller is a simple cooler to a set temperature, not a gas-gas exchanger model."
+  },
+  "source": "EvenSol/neqsim-plugins",
+  "processSha256": "83dba20e43bc2ae64f82baa38fae3ca80c6f3a1e0735015d4061c46d819335d9",
+  "drawioFor": "83dba20e43bc2ae64f82baa38fae3ca80c6f3a1e0735015d4061c46d819335d9"
+}

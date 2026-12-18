@@ -1,0 +1,25 @@
+{
+  "title": "Two-stage separation with pressure and level control",
+  "description": "Wanted: a working dynamic version. Steady case is fine; the control loops need tuning.",
+  "kind": "steady",
+  "status": "experimental",
+  "tags": [
+    "experimental",
+    "controls"
+  ],
+  "classification": "public",
+  "parameters": [
+    {
+      "set": "HP.separatorLength=7",
+      "description": "HP vessel length"
+    }
+  ],
+  "validated": {
+    "neqsim": "3.32.0",
+    "date": "2026-12-18",
+    "gate": "passed",
+    "notes": "Steady state passes."
+  },
+  "processSha256": "2853eb30093ad62eb62e31ec6c36db48319e4645000aea0f99d521ab97615b5f",
+  "drawioFor": "2853eb30093ad62eb62e31ec6c36db48319e4645000aea0f99d521ab97615b5f"
+}

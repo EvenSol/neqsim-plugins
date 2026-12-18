@@ -1,0 +1,25 @@
+{
+  "title": "Single separator with level control",
+  "description": "Wanted: a working dynamic version. Steady case is fine.",
+  "kind": "steady",
+  "status": "experimental",
+  "tags": [
+    "experimental",
+    "controls"
+  ],
+  "classification": "public",
+  "parameters": [
+    {
+      "set": "Sep.separatorLength=7",
+      "description": "vessel length"
+    }
+  ],
+  "validated": {
+    "neqsim": "3.32.0",
+    "date": "2026-12-18",
+    "gate": "passed",
+    "notes": "Steady state passes."
+  },
+  "processSha256": "bc21a7b4fb0fbdc4ff5b2f6b16456b34839fbdad833ae8836327160e6b104d99",
+  "drawioFor": "bc21a7b4fb0fbdc4ff5b2f6b16456b34839fbdad833ae8836327160e6b104d99"
+}

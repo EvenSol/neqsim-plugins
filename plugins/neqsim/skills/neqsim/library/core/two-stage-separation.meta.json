@@ -1,0 +1,32 @@
+{
+  "title": "Two-stage oil and gas separation",
+  "description": "HP separator, letdown valve and LP separator on a gas-condensate-oil fluid. Smallest complete flowsheet; start here.",
+  "kind": "steady",
+  "status": "tested",
+  "tags": [
+    "separation",
+    "oil",
+    "SRK",
+    "starter"
+  ],
+  "classification": "public",
+  "parameters": [
+    {
+      "set": "feed.flowRate=80000:kg/hr",
+      "description": "feed mass flow"
+    },
+    {
+      "set": "LP valve.outletPressure=8:bara",
+      "description": "LP separator pressure"
+    }
+  ],
+  "validated": {
+    "neqsim": "3.32.0",
+    "date": "2026-12-18",
+    "gate": "passed",
+    "notes": "Same file as examples/process-persistence; LP separator liquid 45,183 kg/h at 41.1 C."
+  },
+  "source": "EvenSol/neqsim-plugins examples/process-persistence",
+  "processSha256": "fa929b328ed0d858dfff52a7ab74d51e2d22a8431d6a0eb4a3c931c25222a67e",
+  "drawioFor": "fa929b328ed0d858dfff52a7ab74d51e2d22a8431d6a0eb4a3c931c25222a67e"
+}

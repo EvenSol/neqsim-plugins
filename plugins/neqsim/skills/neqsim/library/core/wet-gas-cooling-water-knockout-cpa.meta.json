@@ -1,0 +1,33 @@
+{
+  "title": "Wet gas cooling and water knock-out with CPA",
+  "description": "Water-saturated gas cooled from 40 C to 15 C with a free-water separator, on the CPA equation of state (model name CPA in 3.32.0).",
+  "kind": "steady",
+  "status": "tested",
+  "tags": [
+    "water",
+    "CPA",
+    "gas",
+    "hydrate",
+    "cooling"
+  ],
+  "classification": "public",
+  "parameters": [
+    {
+      "set": "gas cooler.outTemperature=5:C",
+      "description": "cooling temperature"
+    },
+    {
+      "set": "feed.flowRate=90000:kg/hr",
+      "description": "gas rate"
+    }
+  ],
+  "validated": {
+    "neqsim": "3.32.0",
+    "date": "2026-12-18",
+    "gate": "passed",
+    "notes": "Check the hydrate margin separately with the hydrate workflow before using the cold case."
+  },
+  "source": "EvenSol/neqsim-plugins",
+  "processSha256": "1e7a579d6a4eab0dd7a24763f6aace4234b14743b8c20ed62a1a7167c125e25c",
+  "drawioFor": "1e7a579d6a4eab0dd7a24763f6aace4234b14743b8c20ed62a1a7167c125e25c"
+}

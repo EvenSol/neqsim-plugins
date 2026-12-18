@@ -1,0 +1,214 @@
+{
+  "release": "3.32.0",
+  "cases": [
+    {
+      "name": "gas-compression-export",
+      "layer": "core",
+      "kind": "steady",
+      "status": "tested",
+      "title": "Two-stage gas compression and export conditioning",
+      "description": "Lean gas from 20 bara to 150 bara: suction scrubber, two compression stages with intercooling and an export cooler.",
+      "tags": [
+        "compression",
+        "gas",
+        "export",
+        "SRK"
+      ],
+      "fluidModel": "SRK",
+      "units": 7,
+      "file": "core/gas-compression-export.json",
+      "drawing": "core/gas-compression-export.drawio",
+      "parameters": [
+        "stage 2.outletPressure=180:bara",
+        "feed.flowRate=120000:kg/hr",
+        "export cooler.outTemperature=30:C"
+      ]
+    },
+    {
+      "name": "rich-gas-jt-dewpoint-control",
+      "layer": "core",
+      "kind": "steady",
+      "status": "tested",
+      "title": "Hydrocarbon dewpoint control by JT valve and cold separator",
+      "description": "Rich gas on Peng-Robinson: inlet separator, chilling, Joule-Thomson expansion and a cold separator that knocks out condensate.",
+      "tags": [
+        "dewpoint",
+        "JT",
+        "gas",
+        "PR",
+        "export specification"
+      ],
+      "fluidModel": "PR",
+      "units": 5,
+      "file": "core/rich-gas-jt-dewpoint-control.json",
+      "drawing": "core/rich-gas-jt-dewpoint-control.drawio",
+      "parameters": [
+        "JT valve.outletPressure=50:bara",
+        "gas gas exchanger.outTemperature=-10:C"
+      ]
+    },
+    {
+      "name": "three-stage-hp-trip",
+      "layer": "core",
+      "kind": "dynamic",
+      "status": "demonstration",
+      "title": "Three-stage separation: feed pressure rise and high-pressure trip (dynamic)",
+      "description": "Feed pressure ramps from 60 to 66 bara over 2 s. The high-pressure trip closes the inlet ESD valve. Shows controllers, anti-surge loops and the trip in a dynamic run.",
+      "tags": [
+        "dynamic",
+        "ESD",
+        "trip",
+        "controls",
+        "recompression"
+      ],
+      "fluidModel": "SRK",
+      "units": 24,
+      "file": "core/three-stage-hp-trip.dynamic.json",
+      "drawing": null,
+      "parameters": []
+    },
+    {
+      "name": "three-stage-separation-recompression",
+      "layer": "core",
+      "kind": "steady",
+      "status": "tested",
+      "title": "Three-stage separation with recompression, controls and ESD trip",
+      "description": "NeqSim's own 22-unit example: HP, IP and LP separators, heated condensate flash, two recompression trains with anti-surge, level controllers and a high-pressure trip on the inlet.",
+      "tags": [
+        "separation",
+        "recompression",
+        "compressor",
+        "controls",
+        "ESD",
+        "large"
+      ],
+      "fluidModel": "SRK",
+      "units": 24,
+      "file": "core/three-stage-separation-recompression.json",
+      "drawing": "core/three-stage-separation-recompression.drawio",
+      "parameters": [
+        "Feed.flowRate=45000:kg/hr",
+        "Reboiler.outTemperature=343.15:K"
+      ]
+    },
+    {
+      "name": "two-stage-separation",
+      "layer": "core",
+      "kind": "steady",
+      "status": "tested",
+      "title": "Two-stage oil and gas separation",
+      "description": "HP separator, letdown valve and LP separator on a gas-condensate-oil fluid. Smallest complete flowsheet; start here.",
+      "tags": [
+        "separation",
+        "oil",
+        "SRK",
+        "starter"
+      ],
+      "fluidModel": "SRK",
+      "units": 4,
+      "file": "core/two-stage-separation.json",
+      "drawing": "core/two-stage-separation.drawio",
+      "parameters": [
+        "feed.flowRate=80000:kg/hr",
+        "LP valve.outletPressure=8:bara"
+      ]
+    },
+    {
+      "name": "wet-gas-cooling-water-knockout-cpa",
+      "layer": "core",
+      "kind": "steady",
+      "status": "tested",
+      "title": "Wet gas cooling and water knock-out with CPA",
+      "description": "Water-saturated gas cooled from 40 C to 15 C with a free-water separator, on the CPA equation of state (model name CPA in 3.32.0).",
+      "tags": [
+        "water",
+        "CPA",
+        "gas",
+        "hydrate",
+        "cooling"
+      ],
+      "fluidModel": "CPA",
+      "units": 3,
+      "file": "core/wet-gas-cooling-water-knockout-cpa.json",
+      "drawing": "core/wet-gas-cooling-water-knockout-cpa.drawio",
+      "parameters": [
+        "gas cooler.outTemperature=5:C",
+        "feed.flowRate=90000:kg/hr"
+      ]
+    },
+    {
+      "name": "separator-level-control-feed-ramp",
+      "layer": "experimental",
+      "kind": "dynamic",
+      "status": "experimental",
+      "title": "Separator level control, 5% feed ramp (dynamic, does not hold)",
+      "description": "Does not hold in 3.32.0: vessel pressure falls from 30 to 20 bara and the level from 0.50 to 0.16 while the quality gate says passed.",
+      "tags": [
+        "experimental",
+        "dynamic",
+        "controls"
+      ],
+      "fluidModel": "SRK",
+      "units": 4,
+      "file": "experimental/separator-level-control-feed-ramp.dynamic.json",
+      "drawing": null,
+      "parameters": []
+    },
+    {
+      "name": "separator-level-control",
+      "layer": "experimental",
+      "kind": "steady",
+      "status": "experimental",
+      "title": "Single separator with level control",
+      "description": "Wanted: a working dynamic version. Steady case is fine.",
+      "tags": [
+        "experimental",
+        "controls"
+      ],
+      "fluidModel": "SRK",
+      "units": 4,
+      "file": "experimental/separator-level-control.json",
+      "drawing": "experimental/separator-level-control.drawio",
+      "parameters": [
+        "Sep.separatorLength=7"
+      ]
+    },
+    {
+      "name": "two-stage-separation-pressure-level-control-feed-ramp",
+      "layer": "experimental",
+      "kind": "dynamic",
+      "status": "experimental",
+      "title": "Two-stage pressure and level control, 5% feed ramp (dynamic, does not hold)",
+      "description": "Does not hold in 3.32.0: the HP gas valve saturates at 100%, the HP level drains to 0 and LP pressure rises from 10 to 21 bara. A starting point for someone who can tune the loops.",
+      "tags": [
+        "experimental",
+        "dynamic",
+        "controls"
+      ],
+      "fluidModel": "SRK",
+      "units": 7,
+      "file": "experimental/two-stage-separation-pressure-level-control-feed-ramp.dynamic.json",
+      "drawing": null,
+      "parameters": []
+    },
+    {
+      "name": "two-stage-separation-pressure-level-control",
+      "layer": "experimental",
+      "kind": "steady",
+      "status": "experimental",
+      "title": "Two-stage separation with pressure and level control",
+      "description": "Wanted: a working dynamic version. Steady case is fine; the control loops need tuning.",
+      "tags": [
+        "experimental",
+        "controls"
+      ],
+      "fluidModel": "SRK",
+      "units": 7,
+      "file": "experimental/two-stage-separation-pressure-level-control.json",
+      "drawing": "experimental/two-stage-separation-pressure-level-control.drawio",
+      "parameters": [
+        "HP.separatorLength=7"
+      ]
+    }
+  ]
+}
