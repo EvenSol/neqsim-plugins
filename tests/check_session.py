@@ -634,6 +634,8 @@ def main():
         "test_hydrate.py",
         "test_workflow_registry.py",
         "test_routing.py",
+        "test_routing_prompts.py",
+        "test_score_routing.py",
         "test_pvt_handoff.py",
         "test_flow_runner.py",
         "test_reservoir_pack.py",
