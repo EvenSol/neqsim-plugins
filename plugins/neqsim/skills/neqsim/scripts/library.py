@@ -296,7 +296,7 @@ def make_drawing(process, path, title, name):
                       + "; ".join(str(e) for e in result.getErrors())]
     system = result.getProcessSystem()
     try:
-        system.setName(title)
+        system.setName(name)
     except Exception:
         pass
     try:
@@ -307,7 +307,7 @@ def make_drawing(process, path, title, name):
         jneqsim.process.processmodel.diagram.DrawioPfdExporter(system)
         .setTitle(title)
         .setPlantName("NeqSim process library")
-        .setDrawingNumber("LIB-" + name[:24].upper().replace(" ", "-"))
+        .setDrawingNumber("LIB-" + "".join(w[:3] for w in name.upper().split("-"))[:14])
         .setRevision("A")
     )
     Path(path).parent.mkdir(parents=True, exist_ok=True)

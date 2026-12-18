@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <mxfile host="neqsim" agent="NeqSim DrawioPfdExporter" type="device">
-  <diagram id="page-1" name="Three-stage separation with recompression, controls and ESD trip - Separation and liquids (1 of 2)">
+  <diagram id="page-1" name="three-stage-separation-recompression - Separation and liquids (1 of 2)">
     <mxGraphModel dx="1654" dy="1169" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" background="#ffffff" math="0" shadow="0">
       <root>
         <mxCell id="0" />
@@ -39,19 +39,19 @@
         <mxCell id="a0n26-cap" value="To Export: HP gas" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=bottom;fontSize=8;fontColor=#000000;connectable=0;" vertex="1" parent="1">
           <mxGeometry x="698" y="510.25" width="180" height="14" as="geometry" />
         </mxCell>
-        <mxCell id="a0n26" value="&lt;b&gt;LIB-THREE-STAGE-SEPARATION-R-004&lt;/b&gt;" style="shape=stencil(jVNBbsMgEHwN18qAGinn1P1Cj9XGWccomEVAkvb3wV3k2m5j+bYzzA7LAEIfYgcehaogemyS0G9CqRsEA0ebaZVXOibVjqGDHpmhtvVwxs+GnMu9FFgQU6AL3s0plU7jOgwm8eqdOSmrAeta6EPpN+TiSGQTMC7N9vtgB5/NekwYmK2Y/Zqh74JeXn/w+6pvvcFXrvnm4s8ZjtBczoGu7sTYwxDHUPV0w6cDT22tcRPhfrdVWbIdpVJvdi2X/K+0WlE2liJO8/g9bgbLLFoKOMPGWn41o8WzuOTmvOTavLMJF1vnYjlgpvif6PoB);strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;strokeWidth=1.2;html=1;whiteSpace=wrap;overflow=hidden;align=center;verticalAlign=middle;fontSize=9;spacingLeft=10;spacingRight=12;" vertex="1" parent="1">
+        <mxCell id="a0n26" value="&lt;b&gt;LIB-THRSTASEPREC-004&lt;/b&gt;" style="shape=stencil(jVNBbsMgEHwN18qAGinn1P1Cj9XGWccomEVAkvb3wV3k2m5j+bYzzA7LAEIfYgcehaogemyS0G9CqRsEA0ebaZVXOibVjqGDHpmhtvVwxs+GnMu9FFgQU6AL3s0plU7jOgwm8eqdOSmrAeta6EPpN+TiSGQTMC7N9vtgB5/NekwYmK2Y/Zqh74JeXn/w+6pvvcFXrvnm4s8ZjtBczoGu7sTYwxDHUPV0w6cDT22tcRPhfrdVWbIdpVJvdi2X/K+0WlE2liJO8/g9bgbLLFoKOMPGWn41o8WzuOTmvOTavLMJF1vnYjlgpvif6PoB);strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;strokeWidth=1.2;html=1;whiteSpace=wrap;overflow=hidden;align=center;verticalAlign=middle;fontSize=9;spacingLeft=10;spacingRight=12;" vertex="1" parent="1">
           <mxGeometry x="713" y="526.25" width="150" height="30" as="geometry" />
         </mxCell>
         <mxCell id="a0n28-cap" value="To IP suction: IP gas" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=bottom;fontSize=8;fontColor=#000000;connectable=0;" vertex="1" parent="1">
           <mxGeometry x="1129" y="510.25" width="180" height="14" as="geometry" />
         </mxCell>
-        <mxCell id="a0n28" value="&lt;b&gt;LIB-THREE-STAGE-SEPARATION-R-004&lt;/b&gt;" style="shape=stencil(jVNBbsMgEHwN18qAGinn1P1Cj9XGWccomEVAkvb3wV3k2m5j+bYzzA7LAEIfYgcehaogemyS0G9CqRsEA0ebaZVXOibVjqGDHpmhtvVwxs+GnMu9FFgQU6AL3s0plU7jOgwm8eqdOSmrAeta6EPpN+TiSGQTMC7N9vtgB5/NekwYmK2Y/Zqh74JeXn/w+6pvvcFXrvnm4s8ZjtBczoGu7sTYwxDHUPV0w6cDT22tcRPhfrdVWbIdpVJvdi2X/K+0WlE2liJO8/g9bgbLLFoKOMPGWn41o8WzuOTmvOTavLMJF1vnYjlgpvif6PoB);strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;strokeWidth=1.2;html=1;whiteSpace=wrap;overflow=hidden;align=center;verticalAlign=middle;fontSize=9;spacingLeft=10;spacingRight=12;" vertex="1" parent="1">
+        <mxCell id="a0n28" value="&lt;b&gt;LIB-THRSTASEPREC-004&lt;/b&gt;" style="shape=stencil(jVNBbsMgEHwN18qAGinn1P1Cj9XGWccomEVAkvb3wV3k2m5j+bYzzA7LAEIfYgcehaogemyS0G9CqRsEA0ebaZVXOibVjqGDHpmhtvVwxs+GnMu9FFgQU6AL3s0plU7jOgwm8eqdOSmrAeta6EPpN+TiSGQTMC7N9vtgB5/NekwYmK2Y/Zqh74JeXn/w+6pvvcFXrvnm4s8ZjtBczoGu7sTYwxDHUPV0w6cDT22tcRPhfrdVWbIdpVJvdi2X/K+0WlE2liJO8/g9bgbLLFoKOMPGWn41o8WzuOTmvOTavLMJF1vnYjlgpvif6PoB);strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;strokeWidth=1.2;html=1;whiteSpace=wrap;overflow=hidden;align=center;verticalAlign=middle;fontSize=9;spacingLeft=10;spacingRight=12;" vertex="1" parent="1">
           <mxGeometry x="1144" y="526.25" width="150" height="30" as="geometry" />
         </mxCell>
         <mxCell id="a0n30-cap" value="To LP: LP letdown out stream" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=bottom;fontSize=8;fontColor=#000000;connectable=0;" vertex="1" parent="1">
           <mxGeometry x="1355.50" y="468.50" width="180" height="14" as="geometry" />
         </mxCell>
-        <mxCell id="a0n30" value="&lt;b&gt;LIB-THREE-STAGE-SEPARATION-R-002&lt;/b&gt;" style="shape=stencil(jVNBbsMgEHwN18qAGinn1P1Cj9XGWccomEVAkvb3wV3k2m5j+bYzzA7LAEIfYgcehaogemyS0G9CqRsEA0ebaZVXOibVjqGDHpmhtvVwxs+GnMu9FFgQU6AL3s0plU7jOgwm8eqdOSmrAeta6EPpN+TiSGQTMC7N9vtgB5/NekwYmK2Y/Zqh74JeXn/w+6pvvcFXrvnm4s8ZjtBczoGu7sTYwxDHUPV0w6cDT22tcRPhfrdVWbIdpVJvdi2X/K+0WlE2liJO8/g9bgbLLFoKOMPGWn41o8WzuOTmvOTavLMJF1vnYjlgpvif6PoB);strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;strokeWidth=1.2;html=1;whiteSpace=wrap;overflow=hidden;align=center;verticalAlign=middle;fontSize=9;spacingLeft=10;spacingRight=12;" vertex="1" parent="1">
+        <mxCell id="a0n30" value="&lt;b&gt;LIB-THRSTASEPREC-002&lt;/b&gt;" style="shape=stencil(jVNBbsMgEHwN18qAGinn1P1Cj9XGWccomEVAkvb3wV3k2m5j+bYzzA7LAEIfYgcehaogemyS0G9CqRsEA0ebaZVXOibVjqGDHpmhtvVwxs+GnMu9FFgQU6AL3s0plU7jOgwm8eqdOSmrAeta6EPpN+TiSGQTMC7N9vtgB5/NekwYmK2Y/Zqh74JeXn/w+6pvvcFXrvnm4s8ZjtBczoGu7sTYwxDHUPV0w6cDT22tcRPhfrdVWbIdpVJvdi2X/K+0WlE2liJO8/g9bgbLLFoKOMPGWn41o8WzuOTmvOTavLMJF1vnYjlgpvif6PoB);strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;strokeWidth=1.2;html=1;whiteSpace=wrap;overflow=hidden;align=center;verticalAlign=middle;fontSize=9;spacingLeft=10;spacingRight=12;" vertex="1" parent="1">
           <mxGeometry x="1370.50" y="484.50" width="150" height="30" as="geometry" />
         </mxCell>
         <mxCell id="a0n0-a0n1-1-38" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=7;strokeWidth=2.0;strokeColor=#000000;exitX=1;exitY=0.50;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.75;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="a0n0" target="a0n1">
@@ -213,13 +213,13 @@
         <mxCell id="p1-tb1" value="&lt;font style=&quot;font-size:8px&quot;&gt;Owner / project&lt;/font&gt;&lt;br&gt;NeqSim process library" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
           <mxGeometry x="1164" y="949" width="470" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="p1-tb2" value="&lt;font style=&quot;font-size:8px&quot;&gt;Title&lt;/font&gt;&lt;br&gt;&lt;b&gt;Three-stage separation with recompression, controls and ESD trip&lt;br&gt;Three-stage separation with recompression, controls and ESD trip - Separation and liquids (1 of 2)&lt;/b&gt;" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=12;" vertex="1" parent="1">
+        <mxCell id="p1-tb2" value="&lt;font style=&quot;font-size:8px&quot;&gt;Title&lt;/font&gt;&lt;br&gt;&lt;b&gt;Three-stage separation with recompression, controls and ESD trip&lt;br&gt;three-stage-separation-recompression - Separation and liquids (1 of 2)&lt;/b&gt;" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=12;" vertex="1" parent="1">
           <mxGeometry x="1164" y="989" width="470" height="56" as="geometry" />
         </mxCell>
         <mxCell id="p1-tb3" value="&lt;font style=&quot;font-size:8px&quot;&gt;Document type&lt;/font&gt;&lt;br&gt;Process flow diagram" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
           <mxGeometry x="1164" y="1045" width="156.67" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="p1-tb4" value="&lt;font style=&quot;font-size:8px&quot;&gt;Drawing no.&lt;/font&gt;&lt;br&gt;LIB-THREE-STAGE-SEPARATION-R-001" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
+        <mxCell id="p1-tb4" value="&lt;font style=&quot;font-size:8px&quot;&gt;Drawing no.&lt;/font&gt;&lt;br&gt;LIB-THRSTASEPREC-001" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
           <mxGeometry x="1320.67" y="1045" width="156.67" height="40" as="geometry" />
         </mxCell>
         <mxCell id="p1-tb5" value="&lt;font style=&quot;font-size:8px&quot;&gt;Sheet&lt;/font&gt;&lt;br&gt;1 of 7" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
@@ -240,7 +240,7 @@
       </root>
     </mxGraphModel>
   </diagram>
-  <diagram id="page-2" name="Three-stage separation with recompression, controls and ESD trip - Separation and liquids (2 of 2)">
+  <diagram id="page-2" name="three-stage-separation-recompression - Separation and liquids (2 of 2)">
     <mxGraphModel dx="1654" dy="1169" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" background="#ffffff" math="0" shadow="0">
       <root>
         <mxCell id="0" />
@@ -269,19 +269,19 @@
         <mxCell id="a0n31-cap" value="From LP letdown out stream" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=bottom;fontSize=8;fontColor=#000000;connectable=0;" vertex="1" parent="1">
           <mxGeometry x="234" y="468.50" width="180" height="14" as="geometry" />
         </mxCell>
-        <mxCell id="a0n31" value="&lt;b&gt;LIB-THREE-STAGE-SEPARATION-R-001&lt;/b&gt;" style="shape=stencil(jVNBbsMgEHwN18qAGinn1P1Cj9XGWccomEVAkvb3wV3k2m5j+bYzzA7LAEIfYgcehaogemyS0G9CqRsEA0ebaZVXOibVjqGDHpmhtvVwxs+GnMu9FFgQU6AL3s0plU7jOgwm8eqdOSmrAeta6EPpN+TiSGQTMC7N9vtgB5/NekwYmK2Y/Zqh74JeXn/w+6pvvcFXrvnm4s8ZjtBczoGu7sTYwxDHUPV0w6cDT22tcRPhfrdVWbIdpVJvdi2X/K+0WlE2liJO8/g9bgbLLFoKOMPGWn41o8WzuOTmvOTavLMJF1vnYjlgpvif6PoB);strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;strokeWidth=1.2;html=1;whiteSpace=wrap;overflow=hidden;align=center;verticalAlign=middle;fontSize=9;spacingLeft=10;spacingRight=12;" vertex="1" parent="1">
+        <mxCell id="a0n31" value="&lt;b&gt;LIB-THRSTASEPREC-001&lt;/b&gt;" style="shape=stencil(jVNBbsMgEHwN18qAGinn1P1Cj9XGWccomEVAkvb3wV3k2m5j+bYzzA7LAEIfYgcehaogemyS0G9CqRsEA0ebaZVXOibVjqGDHpmhtvVwxs+GnMu9FFgQU6AL3s0plU7jOgwm8eqdOSmrAeta6EPpN+TiSGQTMC7N9vtgB5/NekwYmK2Y/Zqh74JeXn/w+6pvvcFXrvnm4s8ZjtBczoGu7sTYwxDHUPV0w6cDT22tcRPhfrdVWbIdpVJvdi2X/K+0WlE2liJO8/g9bgbLLFoKOMPGWn41o8WzuOTmvOTavLMJF1vnYjlgpvif6PoB);strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;strokeWidth=1.2;html=1;whiteSpace=wrap;overflow=hidden;align=center;verticalAlign=middle;fontSize=9;spacingLeft=10;spacingRight=12;" vertex="1" parent="1">
           <mxGeometry x="249" y="484.50" width="150" height="30" as="geometry" />
         </mxCell>
         <mxCell id="a0n32-cap" value="To LP suction: LP gas" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=bottom;fontSize=8;fontColor=#000000;connectable=0;" vertex="1" parent="1">
           <mxGeometry x="737" y="522.25" width="180" height="14" as="geometry" />
         </mxCell>
-        <mxCell id="a0n32" value="&lt;b&gt;LIB-THREE-STAGE-SEPARATION-R-003&lt;/b&gt;" style="shape=stencil(jVNBbsMgEHwN18qAGinn1P1Cj9XGWccomEVAkvb3wV3k2m5j+bYzzA7LAEIfYgcehaogemyS0G9CqRsEA0ebaZVXOibVjqGDHpmhtvVwxs+GnMu9FFgQU6AL3s0plU7jOgwm8eqdOSmrAeta6EPpN+TiSGQTMC7N9vtgB5/NekwYmK2Y/Zqh74JeXn/w+6pvvcFXrvnm4s8ZjtBczoGu7sTYwxDHUPV0w6cDT22tcRPhfrdVWbIdpVJvdi2X/K+0WlE2liJO8/g9bgbLLFoKOMPGWn41o8WzuOTmvOTavLMJF1vnYjlgpvif6PoB);strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;strokeWidth=1.2;html=1;whiteSpace=wrap;overflow=hidden;align=center;verticalAlign=middle;fontSize=9;spacingLeft=10;spacingRight=12;" vertex="1" parent="1">
+        <mxCell id="a0n32" value="&lt;b&gt;LIB-THRSTASEPREC-003&lt;/b&gt;" style="shape=stencil(jVNBbsMgEHwN18qAGinn1P1Cj9XGWccomEVAkvb3wV3k2m5j+bYzzA7LAEIfYgcehaogemyS0G9CqRsEA0ebaZVXOibVjqGDHpmhtvVwxs+GnMu9FFgQU6AL3s0plU7jOgwm8eqdOSmrAeta6EPpN+TiSGQTMC7N9vtgB5/NekwYmK2Y/Zqh74JeXn/w+6pvvcFXrvnm4s8ZjtBczoGu7sTYwxDHUPV0w6cDT22tcRPhfrdVWbIdpVJvdi2X/K+0WlE2liJO8/g9bgbLLFoKOMPGWn41o8WzuOTmvOTavLMJF1vnYjlgpvif6PoB);strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;strokeWidth=1.2;html=1;whiteSpace=wrap;overflow=hidden;align=center;verticalAlign=middle;fontSize=9;spacingLeft=10;spacingRight=12;" vertex="1" parent="1">
           <mxGeometry x="752" y="538.25" width="150" height="30" as="geometry" />
         </mxCell>
         <mxCell id="a0n34-cap" value="To LP suction: Stabiliser flash gas" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=bottom;fontSize=8;fontColor=#000000;connectable=0;" vertex="1" parent="1">
           <mxGeometry x="1240" y="492.25" width="180" height="14" as="geometry" />
         </mxCell>
-        <mxCell id="a0n34" value="&lt;b&gt;LIB-THREE-STAGE-SEPARATION-R-003&lt;/b&gt;" style="shape=stencil(jVNBbsMgEHwN18qAGinn1P1Cj9XGWccomEVAkvb3wV3k2m5j+bYzzA7LAEIfYgcehaogemyS0G9CqRsEA0ebaZVXOibVjqGDHpmhtvVwxs+GnMu9FFgQU6AL3s0plU7jOgwm8eqdOSmrAeta6EPpN+TiSGQTMC7N9vtgB5/NekwYmK2Y/Zqh74JeXn/w+6pvvcFXrvnm4s8ZjtBczoGu7sTYwxDHUPV0w6cDT22tcRPhfrdVWbIdpVJvdi2X/K+0WlE2liJO8/g9bgbLLFoKOMPGWn41o8WzuOTmvOTavLMJF1vnYjlgpvif6PoB);strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;strokeWidth=1.2;html=1;whiteSpace=wrap;overflow=hidden;align=center;verticalAlign=middle;fontSize=9;spacingLeft=10;spacingRight=12;" vertex="1" parent="1">
+        <mxCell id="a0n34" value="&lt;b&gt;LIB-THRSTASEPREC-003&lt;/b&gt;" style="shape=stencil(jVNBbsMgEHwN18qAGinn1P1Cj9XGWccomEVAkvb3wV3k2m5j+bYzzA7LAEIfYgcehaogemyS0G9CqRsEA0ebaZVXOibVjqGDHpmhtvVwxs+GnMu9FFgQU6AL3s0plU7jOgwm8eqdOSmrAeta6EPpN+TiSGQTMC7N9vtgB5/NekwYmK2Y/Zqh74JeXn/w+6pvvcFXrvnm4s8ZjtBczoGu7sTYwxDHUPV0w6cDT22tcRPhfrdVWbIdpVJvdi2X/K+0WlE2liJO8/g9bgbLLFoKOMPGWn41o8WzuOTmvOTavLMJF1vnYjlgpvif6PoB);strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;strokeWidth=1.2;html=1;whiteSpace=wrap;overflow=hidden;align=center;verticalAlign=middle;fontSize=9;spacingLeft=10;spacingRight=12;" vertex="1" parent="1">
           <mxGeometry x="1255" y="508.25" width="150" height="30" as="geometry" />
         </mxCell>
         <mxCell id="a0n6-a0n7-9-46" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=7;strokeWidth=2.0;strokeColor=#000000;exitX=0.50;exitY=1;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.50;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="a0n6" target="a0n7">
@@ -409,13 +409,13 @@
         <mxCell id="p2-tb1" value="&lt;font style=&quot;font-size:8px&quot;&gt;Owner / project&lt;/font&gt;&lt;br&gt;NeqSim process library" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
           <mxGeometry x="1164" y="949" width="470" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="p2-tb2" value="&lt;font style=&quot;font-size:8px&quot;&gt;Title&lt;/font&gt;&lt;br&gt;&lt;b&gt;Three-stage separation with recompression, controls and ESD trip&lt;br&gt;Three-stage separation with recompression, controls and ESD trip - Separation and liquids (2 of 2)&lt;/b&gt;" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=12;" vertex="1" parent="1">
+        <mxCell id="p2-tb2" value="&lt;font style=&quot;font-size:8px&quot;&gt;Title&lt;/font&gt;&lt;br&gt;&lt;b&gt;Three-stage separation with recompression, controls and ESD trip&lt;br&gt;three-stage-separation-recompression - Separation and liquids (2 of 2)&lt;/b&gt;" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=12;" vertex="1" parent="1">
           <mxGeometry x="1164" y="989" width="470" height="56" as="geometry" />
         </mxCell>
         <mxCell id="p2-tb3" value="&lt;font style=&quot;font-size:8px&quot;&gt;Document type&lt;/font&gt;&lt;br&gt;Process flow diagram" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
           <mxGeometry x="1164" y="1045" width="156.67" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="p2-tb4" value="&lt;font style=&quot;font-size:8px&quot;&gt;Drawing no.&lt;/font&gt;&lt;br&gt;LIB-THREE-STAGE-SEPARATION-R-002" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
+        <mxCell id="p2-tb4" value="&lt;font style=&quot;font-size:8px&quot;&gt;Drawing no.&lt;/font&gt;&lt;br&gt;LIB-THRSTASEPREC-002" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
           <mxGeometry x="1320.67" y="1045" width="156.67" height="40" as="geometry" />
         </mxCell>
         <mxCell id="p2-tb5" value="&lt;font style=&quot;font-size:8px&quot;&gt;Sheet&lt;/font&gt;&lt;br&gt;2 of 7" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
@@ -436,7 +436,7 @@
       </root>
     </mxGraphModel>
   </diagram>
-  <diagram id="page-3" name="Three-stage separation with recompression, controls and ESD trip - Gas (1 of 2)">
+  <diagram id="page-3" name="three-stage-separation-recompression - Gas (1 of 2)">
     <mxGraphModel dx="1654" dy="1169" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" background="#ffffff" math="0" shadow="0">
       <root>
         <mxCell id="0" />
@@ -480,19 +480,19 @@
         <mxCell id="a0n33-cap" value="From LP gas" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=bottom;fontSize=8;fontColor=#000000;connectable=0;" vertex="1" parent="1">
           <mxGeometry x="95" y="324.50" width="180" height="14" as="geometry" />
         </mxCell>
-        <mxCell id="a0n33" value="&lt;b&gt;LIB-THREE-STAGE-SEPARATION-R-002&lt;/b&gt;" style="shape=stencil(jVNBbsMgEHwN18qAGinn1P1Cj9XGWccomEVAkvb3wV3k2m5j+bYzzA7LAEIfYgcehaogemyS0G9CqRsEA0ebaZVXOibVjqGDHpmhtvVwxs+GnMu9FFgQU6AL3s0plU7jOgwm8eqdOSmrAeta6EPpN+TiSGQTMC7N9vtgB5/NekwYmK2Y/Zqh74JeXn/w+6pvvcFXrvnm4s8ZjtBczoGu7sTYwxDHUPV0w6cDT22tcRPhfrdVWbIdpVJvdi2X/K+0WlE2liJO8/g9bgbLLFoKOMPGWn41o8WzuOTmvOTavLMJF1vnYjlgpvif6PoB);strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;strokeWidth=1.2;html=1;whiteSpace=wrap;overflow=hidden;align=center;verticalAlign=middle;fontSize=9;spacingLeft=10;spacingRight=12;" vertex="1" parent="1">
+        <mxCell id="a0n33" value="&lt;b&gt;LIB-THRSTASEPREC-002&lt;/b&gt;" style="shape=stencil(jVNBbsMgEHwN18qAGinn1P1Cj9XGWccomEVAkvb3wV3k2m5j+bYzzA7LAEIfYgcehaogemyS0G9CqRsEA0ebaZVXOibVjqGDHpmhtvVwxs+GnMu9FFgQU6AL3s0plU7jOgwm8eqdOSmrAeta6EPpN+TiSGQTMC7N9vtgB5/NekwYmK2Y/Zqh74JeXn/w+6pvvcFXrvnm4s8ZjtBczoGu7sTYwxDHUPV0w6cDT22tcRPhfrdVWbIdpVJvdi2X/K+0WlE2liJO8/g9bgbLLFoKOMPGWn41o8WzuOTmvOTavLMJF1vnYjlgpvif6PoB);strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;strokeWidth=1.2;html=1;whiteSpace=wrap;overflow=hidden;align=center;verticalAlign=middle;fontSize=9;spacingLeft=10;spacingRight=12;" vertex="1" parent="1">
           <mxGeometry x="110" y="340.50" width="150" height="30" as="geometry" />
         </mxCell>
         <mxCell id="a0n35-cap" value="From Stabiliser flash gas" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=bottom;fontSize=8;fontColor=#000000;connectable=0;" vertex="1" parent="1">
           <mxGeometry x="95" y="384.50" width="180" height="14" as="geometry" />
         </mxCell>
-        <mxCell id="a0n35" value="&lt;b&gt;LIB-THREE-STAGE-SEPARATION-R-002&lt;/b&gt;" style="shape=stencil(jVNBbsMgEHwN18qAGinn1P1Cj9XGWccomEVAkvb3wV3k2m5j+bYzzA7LAEIfYgcehaogemyS0G9CqRsEA0ebaZVXOibVjqGDHpmhtvVwxs+GnMu9FFgQU6AL3s0plU7jOgwm8eqdOSmrAeta6EPpN+TiSGQTMC7N9vtgB5/NekwYmK2Y/Zqh74JeXn/w+6pvvcFXrvnm4s8ZjtBczoGu7sTYwxDHUPV0w6cDT22tcRPhfrdVWbIdpVJvdi2X/K+0WlE2liJO8/g9bgbLLFoKOMPGWn41o8WzuOTmvOTavLMJF1vnYjlgpvif6PoB);strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;strokeWidth=1.2;html=1;whiteSpace=wrap;overflow=hidden;align=center;verticalAlign=middle;fontSize=9;spacingLeft=10;spacingRight=12;" vertex="1" parent="1">
+        <mxCell id="a0n35" value="&lt;b&gt;LIB-THRSTASEPREC-002&lt;/b&gt;" style="shape=stencil(jVNBbsMgEHwN18qAGinn1P1Cj9XGWccomEVAkvb3wV3k2m5j+bYzzA7LAEIfYgcehaogemyS0G9CqRsEA0ebaZVXOibVjqGDHpmhtvVwxs+GnMu9FFgQU6AL3s0plU7jOgwm8eqdOSmrAeta6EPpN+TiSGQTMC7N9vtgB5/NekwYmK2Y/Zqh74JeXn/w+6pvvcFXrvnm4s8ZjtBczoGu7sTYwxDHUPV0w6cDT22tcRPhfrdVWbIdpVJvdi2X/K+0WlE2liJO8/g9bgbLLFoKOMPGWn41o8WzuOTmvOTavLMJF1vnYjlgpvif6PoB);strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;strokeWidth=1.2;html=1;whiteSpace=wrap;overflow=hidden;align=center;verticalAlign=middle;fontSize=9;spacingLeft=10;spacingRight=12;" vertex="1" parent="1">
           <mxGeometry x="110" y="400.50" width="150" height="30" as="geometry" />
         </mxCell>
         <mxCell id="a0n36-cap" value="To IP suction: LP split gas" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=bottom;fontSize=8;fontColor=#000000;connectable=0;" vertex="1" parent="1">
           <mxGeometry x="1379" y="397.50" width="180" height="14" as="geometry" />
         </mxCell>
-        <mxCell id="a0n36" value="&lt;b&gt;LIB-THREE-STAGE-SEPARATION-R-004&lt;/b&gt;" style="shape=stencil(jVNBbsMgEHwN18qAGinn1P1Cj9XGWccomEVAkvb3wV3k2m5j+bYzzA7LAEIfYgcehaogemyS0G9CqRsEA0ebaZVXOibVjqGDHpmhtvVwxs+GnMu9FFgQU6AL3s0plU7jOgwm8eqdOSmrAeta6EPpN+TiSGQTMC7N9vtgB5/NekwYmK2Y/Zqh74JeXn/w+6pvvcFXrvnm4s8ZjtBczoGu7sTYwxDHUPV0w6cDT22tcRPhfrdVWbIdpVJvdi2X/K+0WlE2liJO8/g9bgbLLFoKOMPGWn41o8WzuOTmvOTavLMJF1vnYjlgpvif6PoB);strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;strokeWidth=1.2;html=1;whiteSpace=wrap;overflow=hidden;align=center;verticalAlign=middle;fontSize=9;spacingLeft=10;spacingRight=12;" vertex="1" parent="1">
+        <mxCell id="a0n36" value="&lt;b&gt;LIB-THRSTASEPREC-004&lt;/b&gt;" style="shape=stencil(jVNBbsMgEHwN18qAGinn1P1Cj9XGWccomEVAkvb3wV3k2m5j+bYzzA7LAEIfYgcehaogemyS0G9CqRsEA0ebaZVXOibVjqGDHpmhtvVwxs+GnMu9FFgQU6AL3s0plU7jOgwm8eqdOSmrAeta6EPpN+TiSGQTMC7N9vtgB5/NekwYmK2Y/Zqh74JeXn/w+6pvvcFXrvnm4s8ZjtBczoGu7sTYwxDHUPV0w6cDT22tcRPhfrdVWbIdpVJvdi2X/K+0WlE2liJO8/g9bgbLLFoKOMPGWn41o8WzuOTmvOTavLMJF1vnYjlgpvif6PoB);strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;strokeWidth=1.2;html=1;whiteSpace=wrap;overflow=hidden;align=center;verticalAlign=middle;fontSize=9;spacingLeft=10;spacingRight=12;" vertex="1" parent="1">
           <mxGeometry x="1394" y="413.50" width="150" height="30" as="geometry" />
         </mxCell>
         <mxCell id="a0n9-a0n10-14-52" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=7;strokeWidth=2.0;strokeColor=#000000;exitX=0.50;exitY=0.50;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.50;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="a0n9" target="a0n10">
@@ -678,13 +678,13 @@
         <mxCell id="p3-tb1" value="&lt;font style=&quot;font-size:8px&quot;&gt;Owner / project&lt;/font&gt;&lt;br&gt;NeqSim process library" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
           <mxGeometry x="1164" y="949" width="470" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="p3-tb2" value="&lt;font style=&quot;font-size:8px&quot;&gt;Title&lt;/font&gt;&lt;br&gt;&lt;b&gt;Three-stage separation with recompression, controls and ESD trip&lt;br&gt;Three-stage separation with recompression, controls and ESD trip - Gas (1 of 2)&lt;/b&gt;" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=12;" vertex="1" parent="1">
+        <mxCell id="p3-tb2" value="&lt;font style=&quot;font-size:8px&quot;&gt;Title&lt;/font&gt;&lt;br&gt;&lt;b&gt;Three-stage separation with recompression, controls and ESD trip&lt;br&gt;three-stage-separation-recompression - Gas (1 of 2)&lt;/b&gt;" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=12;" vertex="1" parent="1">
           <mxGeometry x="1164" y="989" width="470" height="56" as="geometry" />
         </mxCell>
         <mxCell id="p3-tb3" value="&lt;font style=&quot;font-size:8px&quot;&gt;Document type&lt;/font&gt;&lt;br&gt;Process flow diagram" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
           <mxGeometry x="1164" y="1045" width="156.67" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="p3-tb4" value="&lt;font style=&quot;font-size:8px&quot;&gt;Drawing no.&lt;/font&gt;&lt;br&gt;LIB-THREE-STAGE-SEPARATION-R-003" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
+        <mxCell id="p3-tb4" value="&lt;font style=&quot;font-size:8px&quot;&gt;Drawing no.&lt;/font&gt;&lt;br&gt;LIB-THRSTASEPREC-003" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
           <mxGeometry x="1320.67" y="1045" width="156.67" height="40" as="geometry" />
         </mxCell>
         <mxCell id="p3-tb5" value="&lt;font style=&quot;font-size:8px&quot;&gt;Sheet&lt;/font&gt;&lt;br&gt;3 of 7" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
@@ -705,7 +705,7 @@
       </root>
     </mxGraphModel>
   </diagram>
-  <diagram id="page-4" name="Three-stage separation with recompression, controls and ESD trip - Gas (2 of 2)">
+  <diagram id="page-4" name="three-stage-separation-recompression - Gas (2 of 2)">
     <mxGraphModel dx="1654" dy="1169" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" background="#ffffff" math="0" shadow="0">
       <root>
         <mxCell id="0" />
@@ -757,19 +757,19 @@
         <mxCell id="a0n27-cap" value="From HP gas" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=bottom;fontSize=8;fontColor=#000000;connectable=0;" vertex="1" parent="1">
           <mxGeometry x="1123.18" y="397.50" width="180" height="14" as="geometry" />
         </mxCell>
-        <mxCell id="a0n27" value="&lt;b&gt;LIB-THREE-STAGE-SEPARATION-R-001&lt;/b&gt;" style="shape=stencil(jVNBbsMgEHwN18qAGinn1P1Cj9XGWccomEVAkvb3wV3k2m5j+bYzzA7LAEIfYgcehaogemyS0G9CqRsEA0ebaZVXOibVjqGDHpmhtvVwxs+GnMu9FFgQU6AL3s0plU7jOgwm8eqdOSmrAeta6EPpN+TiSGQTMC7N9vtgB5/NekwYmK2Y/Zqh74JeXn/w+6pvvcFXrvnm4s8ZjtBczoGu7sTYwxDHUPV0w6cDT22tcRPhfrdVWbIdpVJvdi2X/K+0WlE2liJO8/g9bgbLLFoKOMPGWn41o8WzuOTmvOTavLMJF1vnYjlgpvif6PoB);strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;strokeWidth=1.2;html=1;whiteSpace=wrap;overflow=hidden;align=center;verticalAlign=middle;fontSize=9;spacingLeft=10;spacingRight=12;" vertex="1" parent="1">
+        <mxCell id="a0n27" value="&lt;b&gt;LIB-THRSTASEPREC-001&lt;/b&gt;" style="shape=stencil(jVNBbsMgEHwN18qAGinn1P1Cj9XGWccomEVAkvb3wV3k2m5j+bYzzA7LAEIfYgcehaogemyS0G9CqRsEA0ebaZVXOibVjqGDHpmhtvVwxs+GnMu9FFgQU6AL3s0plU7jOgwm8eqdOSmrAeta6EPpN+TiSGQTMC7N9vtgB5/NekwYmK2Y/Zqh74JeXn/w+6pvvcFXrvnm4s8ZjtBczoGu7sTYwxDHUPV0w6cDT22tcRPhfrdVWbIdpVJvdi2X/K+0WlE2liJO8/g9bgbLLFoKOMPGWn41o8WzuOTmvOTavLMJF1vnYjlgpvif6PoB);strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;strokeWidth=1.2;html=1;whiteSpace=wrap;overflow=hidden;align=center;verticalAlign=middle;fontSize=9;spacingLeft=10;spacingRight=12;" vertex="1" parent="1">
           <mxGeometry x="1138.18" y="413.50" width="150" height="30" as="geometry" />
         </mxCell>
         <mxCell id="a0n29-cap" value="From IP gas" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=bottom;fontSize=8;fontColor=#000000;connectable=0;" vertex="1" parent="1">
           <mxGeometry x="82.28" y="312" width="180" height="14" as="geometry" />
         </mxCell>
-        <mxCell id="a0n29" value="&lt;b&gt;LIB-THREE-STAGE-SEPARATION-R-001&lt;/b&gt;" style="shape=stencil(jVNBbsMgEHwN18qAGinn1P1Cj9XGWccomEVAkvb3wV3k2m5j+bYzzA7LAEIfYgcehaogemyS0G9CqRsEA0ebaZVXOibVjqGDHpmhtvVwxs+GnMu9FFgQU6AL3s0plU7jOgwm8eqdOSmrAeta6EPpN+TiSGQTMC7N9vtgB5/NekwYmK2Y/Zqh74JeXn/w+6pvvcFXrvnm4s8ZjtBczoGu7sTYwxDHUPV0w6cDT22tcRPhfrdVWbIdpVJvdi2X/K+0WlE2liJO8/g9bgbLLFoKOMPGWn41o8WzuOTmvOTavLMJF1vnYjlgpvif6PoB);strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;strokeWidth=1.2;html=1;whiteSpace=wrap;overflow=hidden;align=center;verticalAlign=middle;fontSize=9;spacingLeft=10;spacingRight=12;" vertex="1" parent="1">
+        <mxCell id="a0n29" value="&lt;b&gt;LIB-THRSTASEPREC-001&lt;/b&gt;" style="shape=stencil(jVNBbsMgEHwN18qAGinn1P1Cj9XGWccomEVAkvb3wV3k2m5j+bYzzA7LAEIfYgcehaogemyS0G9CqRsEA0ebaZVXOibVjqGDHpmhtvVwxs+GnMu9FFgQU6AL3s0plU7jOgwm8eqdOSmrAeta6EPpN+TiSGQTMC7N9vtgB5/NekwYmK2Y/Zqh74JeXn/w+6pvvcFXrvnm4s8ZjtBczoGu7sTYwxDHUPV0w6cDT22tcRPhfrdVWbIdpVJvdi2X/K+0WlE2liJO8/g9bgbLLFoKOMPGWn41o8WzuOTmvOTavLMJF1vnYjlgpvif6PoB);strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;strokeWidth=1.2;html=1;whiteSpace=wrap;overflow=hidden;align=center;verticalAlign=middle;fontSize=9;spacingLeft=10;spacingRight=12;" vertex="1" parent="1">
           <mxGeometry x="97.28" y="328" width="150" height="30" as="geometry" />
         </mxCell>
         <mxCell id="a0n37-cap" value="From LP split gas" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=bottom;fontSize=8;fontColor=#000000;connectable=0;" vertex="1" parent="1">
           <mxGeometry x="82.28" y="379.50" width="180" height="14" as="geometry" />
         </mxCell>
-        <mxCell id="a0n37" value="&lt;b&gt;LIB-THREE-STAGE-SEPARATION-R-003&lt;/b&gt;" style="shape=stencil(jVNBbsMgEHwN18qAGinn1P1Cj9XGWccomEVAkvb3wV3k2m5j+bYzzA7LAEIfYgcehaogemyS0G9CqRsEA0ebaZVXOibVjqGDHpmhtvVwxs+GnMu9FFgQU6AL3s0plU7jOgwm8eqdOSmrAeta6EPpN+TiSGQTMC7N9vtgB5/NekwYmK2Y/Zqh74JeXn/w+6pvvcFXrvnm4s8ZjtBczoGu7sTYwxDHUPV0w6cDT22tcRPhfrdVWbIdpVJvdi2X/K+0WlE2liJO8/g9bgbLLFoKOMPGWn41o8WzuOTmvOTavLMJF1vnYjlgpvif6PoB);strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;strokeWidth=1.2;html=1;whiteSpace=wrap;overflow=hidden;align=center;verticalAlign=middle;fontSize=9;spacingLeft=10;spacingRight=12;" vertex="1" parent="1">
+        <mxCell id="a0n37" value="&lt;b&gt;LIB-THRSTASEPREC-003&lt;/b&gt;" style="shape=stencil(jVNBbsMgEHwN18qAGinn1P1Cj9XGWccomEVAkvb3wV3k2m5j+bYzzA7LAEIfYgcehaogemyS0G9CqRsEA0ebaZVXOibVjqGDHpmhtvVwxs+GnMu9FFgQU6AL3s0plU7jOgwm8eqdOSmrAeta6EPpN+TiSGQTMC7N9vtgB5/NekwYmK2Y/Zqh74JeXn/w+6pvvcFXrvnm4s8ZjtBczoGu7sTYwxDHUPV0w6cDT22tcRPhfrdVWbIdpVJvdi2X/K+0WlE2liJO8/g9bgbLLFoKOMPGWn41o8WzuOTmvOTavLMJF1vnYjlgpvif6PoB);strokeColor=#000000;fillColor=#ffffff;fontColor=#000000;strokeWidth=1.2;html=1;whiteSpace=wrap;overflow=hidden;align=center;verticalAlign=middle;fontSize=9;spacingLeft=10;spacingRight=12;" vertex="1" parent="1">
           <mxGeometry x="97.28" y="395.50" width="150" height="30" as="geometry" />
         </mxCell>
         <mxCell id="a0n15-a0n16-22-62" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=7;strokeWidth=2.0;strokeColor=#000000;exitX=0.50;exitY=0.50;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.50;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="a0n15" target="a0n16">
@@ -973,13 +973,13 @@
         <mxCell id="p4-tb1" value="&lt;font style=&quot;font-size:8px&quot;&gt;Owner / project&lt;/font&gt;&lt;br&gt;NeqSim process library" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
           <mxGeometry x="1164" y="949" width="470" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="p4-tb2" value="&lt;font style=&quot;font-size:8px&quot;&gt;Title&lt;/font&gt;&lt;br&gt;&lt;b&gt;Three-stage separation with recompression, controls and ESD trip&lt;br&gt;Three-stage separation with recompression, controls and ESD trip - Gas (2 of 2)&lt;/b&gt;" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=12;" vertex="1" parent="1">
+        <mxCell id="p4-tb2" value="&lt;font style=&quot;font-size:8px&quot;&gt;Title&lt;/font&gt;&lt;br&gt;&lt;b&gt;Three-stage separation with recompression, controls and ESD trip&lt;br&gt;three-stage-separation-recompression - Gas (2 of 2)&lt;/b&gt;" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=12;" vertex="1" parent="1">
           <mxGeometry x="1164" y="989" width="470" height="56" as="geometry" />
         </mxCell>
         <mxCell id="p4-tb3" value="&lt;font style=&quot;font-size:8px&quot;&gt;Document type&lt;/font&gt;&lt;br&gt;Process flow diagram" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
           <mxGeometry x="1164" y="1045" width="156.67" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="p4-tb4" value="&lt;font style=&quot;font-size:8px&quot;&gt;Drawing no.&lt;/font&gt;&lt;br&gt;LIB-THREE-STAGE-SEPARATION-R-004" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
+        <mxCell id="p4-tb4" value="&lt;font style=&quot;font-size:8px&quot;&gt;Drawing no.&lt;/font&gt;&lt;br&gt;LIB-THRSTASEPREC-004" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
           <mxGeometry x="1320.67" y="1045" width="156.67" height="40" as="geometry" />
         </mxCell>
         <mxCell id="p4-tb5" value="&lt;font style=&quot;font-size:8px&quot;&gt;Sheet&lt;/font&gt;&lt;br&gt;4 of 7" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
@@ -1000,7 +1000,7 @@
       </root>
     </mxGraphModel>
   </diagram>
-  <diagram id="page-5" name="Three-stage separation with recompression, controls and ESD trip - stream data (1)">
+  <diagram id="page-5" name="three-stage-separation-recompression - stream data (1)">
     <mxGraphModel dx="1654" dy="1169" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" background="#ffffff" math="0" shadow="0">
       <root>
         <mxCell id="0" />
@@ -1008,7 +1008,7 @@
         <mxCell id="p5-frame" value="" style="rounded=0;html=1;fillColor=none;strokeColor=#000000;strokeWidth=1.5;locked=1;connectable=0;" vertex="1" parent="1">
           <mxGeometry x="20" y="20" width="1614" height="1129" as="geometry" />
         </mxCell>
-        <mxCell id="p5t" value="&lt;b&gt;Three-stage separation with recompression, controls and ESD trip - stream data (1)&lt;/b&gt;" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
+        <mxCell id="p5t" value="&lt;b&gt;three-stage-separation-recompression - stream data (1)&lt;/b&gt;" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
           <mxGeometry x="40" y="40" width="900" height="24" as="geometry" />
         </mxCell>
         <mxCell id="p5r0l" value="Stream" style="rounded=0;html=1;whiteSpace=wrap;strokeColor=#000000;fontColor=#000000;strokeWidth=0.6;fontSize=9;fontStyle=1;fillColor=#f2f2f2;align=left;spacingLeft=4;" vertex="1" parent="1">
@@ -1857,19 +1857,19 @@
         <mxCell id="p5-nb" value="" style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;locked=1;connectable=0;" vertex="1" parent="1">
           <mxGeometry x="20" y="949" width="1144" height="200" as="geometry" />
         </mxCell>
-        <mxCell id="p5-nt" value="&lt;b&gt;NOTES&lt;/b&gt;&lt;br&gt;1. Stream numbers as on the process flow sheets of Three-stage separation with recompression, controls and ESD trip.&lt;br&gt;2. Overall compositions in mol% of the whole stream; values from the last NeqSim calculation.&lt;br&gt;3. Blank cells: value not calculated; a dash: basis not applicable to the phase of the stream.&lt;br&gt;4. Sm3/hr: ideal gas at 15 deg C and 1.01325 bara, given for streams with a vapour phase; idSm3/hr: ideal liquid volume at standard conditions, given for streams with a liquid phase; both are for the whole stream." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=9;fontColor=#000000;spacing=6;overflow=hidden;" vertex="1" parent="1">
+        <mxCell id="p5-nt" value="&lt;b&gt;NOTES&lt;/b&gt;&lt;br&gt;1. Stream numbers as on the process flow sheets of three-stage-separation-recompression.&lt;br&gt;2. Overall compositions in mol% of the whole stream; values from the last NeqSim calculation.&lt;br&gt;3. Blank cells: value not calculated; a dash: basis not applicable to the phase of the stream.&lt;br&gt;4. Sm3/hr: ideal gas at 15 deg C and 1.01325 bara, given for streams with a vapour phase; idSm3/hr: ideal liquid volume at standard conditions, given for streams with a liquid phase; both are for the whole stream." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=9;fontColor=#000000;spacing=6;overflow=hidden;" vertex="1" parent="1">
           <mxGeometry x="20" y="949" width="1144" height="200" as="geometry" />
         </mxCell>
         <mxCell id="p5-tb1" value="&lt;font style=&quot;font-size:8px&quot;&gt;Owner / project&lt;/font&gt;&lt;br&gt;NeqSim process library" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
           <mxGeometry x="1164" y="949" width="470" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="p5-tb2" value="&lt;font style=&quot;font-size:8px&quot;&gt;Title&lt;/font&gt;&lt;br&gt;&lt;b&gt;Three-stage separation with recompression, controls and ESD trip&lt;br&gt;Three-stage separation with recompression, controls and ESD trip - stream data (1)&lt;/b&gt;" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=12;" vertex="1" parent="1">
+        <mxCell id="p5-tb2" value="&lt;font style=&quot;font-size:8px&quot;&gt;Title&lt;/font&gt;&lt;br&gt;&lt;b&gt;Three-stage separation with recompression, controls and ESD trip&lt;br&gt;three-stage-separation-recompression - stream data (1)&lt;/b&gt;" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=12;" vertex="1" parent="1">
           <mxGeometry x="1164" y="989" width="470" height="56" as="geometry" />
         </mxCell>
         <mxCell id="p5-tb3" value="&lt;font style=&quot;font-size:8px&quot;&gt;Document type&lt;/font&gt;&lt;br&gt;Stream data (heat and material balance)" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
           <mxGeometry x="1164" y="1045" width="156.67" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="p5-tb4" value="&lt;font style=&quot;font-size:8px&quot;&gt;Drawing no.&lt;/font&gt;&lt;br&gt;LIB-THREE-STAGE-SEPARATION-R-005" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
+        <mxCell id="p5-tb4" value="&lt;font style=&quot;font-size:8px&quot;&gt;Drawing no.&lt;/font&gt;&lt;br&gt;LIB-THRSTASEPREC-005" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
           <mxGeometry x="1320.67" y="1045" width="156.67" height="40" as="geometry" />
         </mxCell>
         <mxCell id="p5-tb5" value="&lt;font style=&quot;font-size:8px&quot;&gt;Sheet&lt;/font&gt;&lt;br&gt;5 of 7" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
@@ -1890,7 +1890,7 @@
       </root>
     </mxGraphModel>
   </diagram>
-  <diagram id="page-6" name="Three-stage separation with recompression, controls and ESD trip - stream data (2)">
+  <diagram id="page-6" name="three-stage-separation-recompression - stream data (2)">
     <mxGraphModel dx="1654" dy="1169" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" background="#ffffff" math="0" shadow="0">
       <root>
         <mxCell id="0" />
@@ -1898,7 +1898,7 @@
         <mxCell id="p6-frame" value="" style="rounded=0;html=1;fillColor=none;strokeColor=#000000;strokeWidth=1.5;locked=1;connectable=0;" vertex="1" parent="1">
           <mxGeometry x="20" y="20" width="1614" height="1129" as="geometry" />
         </mxCell>
-        <mxCell id="p6t" value="&lt;b&gt;Three-stage separation with recompression, controls and ESD trip - stream data (2)&lt;/b&gt;" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
+        <mxCell id="p6t" value="&lt;b&gt;three-stage-separation-recompression - stream data (2)&lt;/b&gt;" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
           <mxGeometry x="40" y="40" width="900" height="24" as="geometry" />
         </mxCell>
         <mxCell id="p6r0l" value="Stream" style="rounded=0;html=1;whiteSpace=wrap;strokeColor=#000000;fontColor=#000000;strokeWidth=0.6;fontSize=9;fontStyle=1;fillColor=#f2f2f2;align=left;spacingLeft=4;" vertex="1" parent="1">
@@ -2747,19 +2747,19 @@
         <mxCell id="p6-nb" value="" style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;locked=1;connectable=0;" vertex="1" parent="1">
           <mxGeometry x="20" y="949" width="1144" height="200" as="geometry" />
         </mxCell>
-        <mxCell id="p6-nt" value="&lt;b&gt;NOTES&lt;/b&gt;&lt;br&gt;1. Stream numbers as on the process flow sheets of Three-stage separation with recompression, controls and ESD trip.&lt;br&gt;2. Overall compositions in mol% of the whole stream; values from the last NeqSim calculation.&lt;br&gt;3. Blank cells: value not calculated; a dash: basis not applicable to the phase of the stream.&lt;br&gt;4. Sm3/hr: ideal gas at 15 deg C and 1.01325 bara, given for streams with a vapour phase; idSm3/hr: ideal liquid volume at standard conditions, given for streams with a liquid phase; both are for the whole stream." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=9;fontColor=#000000;spacing=6;overflow=hidden;" vertex="1" parent="1">
+        <mxCell id="p6-nt" value="&lt;b&gt;NOTES&lt;/b&gt;&lt;br&gt;1. Stream numbers as on the process flow sheets of three-stage-separation-recompression.&lt;br&gt;2. Overall compositions in mol% of the whole stream; values from the last NeqSim calculation.&lt;br&gt;3. Blank cells: value not calculated; a dash: basis not applicable to the phase of the stream.&lt;br&gt;4. Sm3/hr: ideal gas at 15 deg C and 1.01325 bara, given for streams with a vapour phase; idSm3/hr: ideal liquid volume at standard conditions, given for streams with a liquid phase; both are for the whole stream." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=9;fontColor=#000000;spacing=6;overflow=hidden;" vertex="1" parent="1">
           <mxGeometry x="20" y="949" width="1144" height="200" as="geometry" />
         </mxCell>
         <mxCell id="p6-tb1" value="&lt;font style=&quot;font-size:8px&quot;&gt;Owner / project&lt;/font&gt;&lt;br&gt;NeqSim process library" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
           <mxGeometry x="1164" y="949" width="470" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="p6-tb2" value="&lt;font style=&quot;font-size:8px&quot;&gt;Title&lt;/font&gt;&lt;br&gt;&lt;b&gt;Three-stage separation with recompression, controls and ESD trip&lt;br&gt;Three-stage separation with recompression, controls and ESD trip - stream data (2)&lt;/b&gt;" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=12;" vertex="1" parent="1">
+        <mxCell id="p6-tb2" value="&lt;font style=&quot;font-size:8px&quot;&gt;Title&lt;/font&gt;&lt;br&gt;&lt;b&gt;Three-stage separation with recompression, controls and ESD trip&lt;br&gt;three-stage-separation-recompression - stream data (2)&lt;/b&gt;" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=12;" vertex="1" parent="1">
           <mxGeometry x="1164" y="989" width="470" height="56" as="geometry" />
         </mxCell>
         <mxCell id="p6-tb3" value="&lt;font style=&quot;font-size:8px&quot;&gt;Document type&lt;/font&gt;&lt;br&gt;Stream data (heat and material balance)" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
           <mxGeometry x="1164" y="1045" width="156.67" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="p6-tb4" value="&lt;font style=&quot;font-size:8px&quot;&gt;Drawing no.&lt;/font&gt;&lt;br&gt;LIB-THREE-STAGE-SEPARATION-R-006" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
+        <mxCell id="p6-tb4" value="&lt;font style=&quot;font-size:8px&quot;&gt;Drawing no.&lt;/font&gt;&lt;br&gt;LIB-THRSTASEPREC-006" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
           <mxGeometry x="1320.67" y="1045" width="156.67" height="40" as="geometry" />
         </mxCell>
         <mxCell id="p6-tb5" value="&lt;font style=&quot;font-size:8px&quot;&gt;Sheet&lt;/font&gt;&lt;br&gt;6 of 7" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
@@ -2780,7 +2780,7 @@
       </root>
     </mxGraphModel>
   </diagram>
-  <diagram id="page-7" name="Three-stage separation with recompression, controls and ESD trip - stream data (3)">
+  <diagram id="page-7" name="three-stage-separation-recompression - stream data (3)">
     <mxGraphModel dx="1654" dy="1169" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" background="#ffffff" math="0" shadow="0">
       <root>
         <mxCell id="0" />
@@ -2788,7 +2788,7 @@
         <mxCell id="p7-frame" value="" style="rounded=0;html=1;fillColor=none;strokeColor=#000000;strokeWidth=1.5;locked=1;connectable=0;" vertex="1" parent="1">
           <mxGeometry x="20" y="20" width="1614" height="1129" as="geometry" />
         </mxCell>
-        <mxCell id="p7t" value="&lt;b&gt;Three-stage separation with recompression, controls and ESD trip - stream data (3)&lt;/b&gt;" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
+        <mxCell id="p7t" value="&lt;b&gt;three-stage-separation-recompression - stream data (3)&lt;/b&gt;" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
           <mxGeometry x="40" y="40" width="900" height="24" as="geometry" />
         </mxCell>
         <mxCell id="p7r0l" value="Stream" style="rounded=0;html=1;whiteSpace=wrap;strokeColor=#000000;fontColor=#000000;strokeWidth=0.6;fontSize=9;fontStyle=1;fillColor=#f2f2f2;align=left;spacingLeft=4;" vertex="1" parent="1">
@@ -3277,19 +3277,19 @@
         <mxCell id="p7-nb" value="" style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;locked=1;connectable=0;" vertex="1" parent="1">
           <mxGeometry x="20" y="949" width="1144" height="200" as="geometry" />
         </mxCell>
-        <mxCell id="p7-nt" value="&lt;b&gt;NOTES&lt;/b&gt;&lt;br&gt;1. Stream numbers as on the process flow sheets of Three-stage separation with recompression, controls and ESD trip.&lt;br&gt;2. Overall compositions in mol% of the whole stream; values from the last NeqSim calculation.&lt;br&gt;3. Blank cells: value not calculated; a dash: basis not applicable to the phase of the stream.&lt;br&gt;4. Sm3/hr: ideal gas at 15 deg C and 1.01325 bara, given for streams with a vapour phase; idSm3/hr: ideal liquid volume at standard conditions, given for streams with a liquid phase; both are for the whole stream." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=9;fontColor=#000000;spacing=6;overflow=hidden;" vertex="1" parent="1">
+        <mxCell id="p7-nt" value="&lt;b&gt;NOTES&lt;/b&gt;&lt;br&gt;1. Stream numbers as on the process flow sheets of three-stage-separation-recompression.&lt;br&gt;2. Overall compositions in mol% of the whole stream; values from the last NeqSim calculation.&lt;br&gt;3. Blank cells: value not calculated; a dash: basis not applicable to the phase of the stream.&lt;br&gt;4. Sm3/hr: ideal gas at 15 deg C and 1.01325 bara, given for streams with a vapour phase; idSm3/hr: ideal liquid volume at standard conditions, given for streams with a liquid phase; both are for the whole stream." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=9;fontColor=#000000;spacing=6;overflow=hidden;" vertex="1" parent="1">
           <mxGeometry x="20" y="949" width="1144" height="200" as="geometry" />
         </mxCell>
         <mxCell id="p7-tb1" value="&lt;font style=&quot;font-size:8px&quot;&gt;Owner / project&lt;/font&gt;&lt;br&gt;NeqSim process library" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
           <mxGeometry x="1164" y="949" width="470" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="p7-tb2" value="&lt;font style=&quot;font-size:8px&quot;&gt;Title&lt;/font&gt;&lt;br&gt;&lt;b&gt;Three-stage separation with recompression, controls and ESD trip&lt;br&gt;Three-stage separation with recompression, controls and ESD trip - stream data (3)&lt;/b&gt;" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=12;" vertex="1" parent="1">
+        <mxCell id="p7-tb2" value="&lt;font style=&quot;font-size:8px&quot;&gt;Title&lt;/font&gt;&lt;br&gt;&lt;b&gt;Three-stage separation with recompression, controls and ESD trip&lt;br&gt;three-stage-separation-recompression - stream data (3)&lt;/b&gt;" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=12;" vertex="1" parent="1">
           <mxGeometry x="1164" y="989" width="470" height="56" as="geometry" />
         </mxCell>
         <mxCell id="p7-tb3" value="&lt;font style=&quot;font-size:8px&quot;&gt;Document type&lt;/font&gt;&lt;br&gt;Stream data (heat and material balance)" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
           <mxGeometry x="1164" y="1045" width="156.67" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="p7-tb4" value="&lt;font style=&quot;font-size:8px&quot;&gt;Drawing no.&lt;/font&gt;&lt;br&gt;LIB-THREE-STAGE-SEPARATION-R-007" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
+        <mxCell id="p7-tb4" value="&lt;font style=&quot;font-size:8px&quot;&gt;Drawing no.&lt;/font&gt;&lt;br&gt;LIB-THRSTASEPREC-007" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
           <mxGeometry x="1320.67" y="1045" width="156.67" height="40" as="geometry" />
         </mxCell>
         <mxCell id="p7-tb5" value="&lt;font style=&quot;font-size:8px&quot;&gt;Sheet&lt;/font&gt;&lt;br&gt;7 of 7" style="rounded=0;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;align=left;verticalAlign=top;spacingLeft=5;spacingTop=2;fontColor=#000000;locked=1;connectable=0;fontSize=10;" vertex="1" parent="1">
