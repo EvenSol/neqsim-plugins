@@ -59,6 +59,7 @@ agent	heat-exchanger-condition-agent	neqsim-community-agents	agents/heat-exchang
 agent	hydrate-screening-agent	neqsim-community-agents	agents/hydrate-screening-agent/AGENT.md
 agent	installation-weather-agent	neqsim-community-agents	agents/installation-weather-agent/AGENT.md
 agent	jv-cost-control-agent	neqsim-community-agents	agents/jv-cost-control-agent/AGENT.md
+agent	labyrinth-seal-study-agent	neqsim-community-agents	agents/labyrinth-seal-study-agent/AGENT.md
 agent	literature-scout	neqsim	.github/agents/literature-scout.agent.md
 agent	lng-value-chain	neqsim	.github/agents/lng-value-chain.agent.md
 agent	mechanical-design	neqsim	.github/agents/mechanical-design.agent.md
@@ -142,6 +143,7 @@ agent	utility-design	neqsim	.github/agents/utility-design.agent.md
 agent	vfp-lift-curve-agent	neqsim-community-agents	agents/vfp-lift-curve-agent/AGENT.md
 agent	well-design-study-agent	neqsim-community-agents	agents/well-design-study-agent/AGENT.md
 agent	well-planning-engineer	neqsim-community-agents	agents/well-planning-engineer/AGENT.md
+agent	well-sand-erosion	neqsim	.github/agents/well-sand-erosion.agent.md
 agent	well-trajectory-anticollision-agent	neqsim-community-agents	agents/well-trajectory-anticollision-agent/AGENT.md
 skill	analyze-convergence	neqsim	.github/skills/analyze-convergence/SKILL.md
 skill	analyze-gibbs-convergence	neqsim	.github/skills/analyze-gibbs-convergence/SKILL.md
@@ -205,6 +207,7 @@ skill	neqsim-debottlenecking-options	neqsim-community-skills	skills/process/neqs
 skill	neqsim-depressurization-mdmt	neqsim	.github/skills/neqsim-depressurization-mdmt/SKILL.md
 skill	neqsim-depressurization-screening	neqsim-community-skills	skills/safety/neqsim-depressurization-screening/SKILL.md
 skill	neqsim-design-basis-screening	neqsim-community-skills	skills/field-development/neqsim-design-basis-screening/SKILL.md
+skill	neqsim-desktop-dialog-guard	neqsim-community-skills	skills/devtools/neqsim-desktop-dialog-guard/SKILL.md
 skill	neqsim-dexpi-conformance-validation	neqsim	.github/skills/neqsim-dexpi-conformance-validation/SKILL.md
 skill	neqsim-distillation-design	neqsim	.github/skills/neqsim-distillation-design/SKILL.md
 skill	neqsim-document-intelligence-extraction	neqsim	.github/skills/neqsim-document-intelligence-extraction/SKILL.md
@@ -275,6 +278,7 @@ skill	neqsim-jurisdiction-regulatory-basis	neqsim	.github/skills/neqsim-jurisdic
 skill	neqsim-jurisdiction-regulatory-basis	neqsim-community-skills	skills/engineering-data/neqsim-jurisdiction-regulatory-basis/SKILL.md
 skill	neqsim-jv-cost-control-screening	neqsim-community-skills	skills/field-development/neqsim-jv-cost-control-screening/SKILL.md
 skill	neqsim-lab-report-to-e300	neqsim-community-skills	skills/pvt/neqsim-lab-report-to-e300/SKILL.md
+skill	neqsim-labyrinth-seal-study	neqsim-community-skills	skills/process/neqsim-labyrinth-seal-study/SKILL.md
 skill	neqsim-line-velocity-check	neqsim-community-skills	skills/process/neqsim-line-velocity-check/SKILL.md
 skill	neqsim-literature-search	neqsim	.github/skills/neqsim-literature-search/SKILL.md
 skill	neqsim-lng-liquefaction	neqsim	.github/skills/neqsim-lng-liquefaction/SKILL.md
@@ -446,6 +450,7 @@ skill	neqsim-wax-margin-check	neqsim-community-skills	skills/flow-assurance/neqs
 skill	neqsim-weather-data	neqsim-community-skills	skills/environment/neqsim-weather-data/SKILL.md
 skill	neqsim-well-design-study	neqsim-community-skills	skills/subsurface/neqsim-well-design-study/SKILL.md
 skill	neqsim-well-log-reading	neqsim-community-skills	skills/subsurface/neqsim-well-log-reading/SKILL.md
+skill	neqsim-well-sand-erosion	neqsim	.github/skills/neqsim-well-sand-erosion/SKILL.md
 skill	neqsim-well-test-calibration	neqsim-community-skills	skills/subsurface/neqsim-well-test-calibration/SKILL.md
 skill	neqsim-well-trajectory-anticollision	neqsim-community-skills	skills/subsurface/neqsim-well-trajectory-anticollision/SKILL.md
 skill	paperlab-book-release-orchestration	neqsim	.github/skills/paperlab-book-release-orchestration/SKILL.md

@@ -62,7 +62,7 @@ class GasWaterTest(unittest.TestCase):
     def test_version_mismatch_is_not_a_missing_wheel(self):
         with patch.object(gas_water, "version", return_value="unexpected"):
             with self.assertRaisesRegex(ValueError, "wheel differs"):
-                gas_water.reference_route("3.31.0")
+                gas_water.reference_route("3.32.0")
 
     def test_java_batch_rejects_missing_duplicate_or_wrong_state(self):
         gas = "STATE 283.0 43.74 gas 0.9 0.999 0.001 1 1".replace(" ", "\t")
@@ -233,7 +233,7 @@ class GasWaterTest(unittest.TestCase):
             self.assertEqual(report["converged_flashes"], 26)
             self.assertEqual(report["warning_count"], 0)
             self.assertIsNone(report["fraction_within_uncertainty"])
-            # Guard against degradation from the pinned 3.31.0 baseline.
+            # Guard against degradation from the 3.31.0 baseline, unchanged on 3.32.0.
             # A model improvement can pass without preserving an old outlier.
             self.assertLessEqual(report["aad_pct"], 2.750)
             self.assertLessEqual(report["max_abs_pct"], 9.115)

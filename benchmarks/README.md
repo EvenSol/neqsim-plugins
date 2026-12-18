@@ -20,17 +20,27 @@ Check these prompts against the generated records when testing a client.
 20, 25 and 30 °C. Check both phase compositions and component balances.
 Return the replay file and give its SHA-256 separately.”
 
-For 0.1.14, download [the public case](wet-gas-0.1.14.json) as raw bytes.
-The agent revision is now `1d5e2aa1`. Use the matching extracted skill
-with the cached runner.
+For 0.1.15, download [the public case](wet-gas-0.1.15.json) as raw bytes.
+It uses NeqSim 3.32.0, agent revision `22c0735c` and skills revision
+`d3b5a597`. Use the matching extracted skill with the cached runner.
+
+```sh
+NEQSIM_OFFLINE=1 python -I -S scripts/replay_water.py --verify wet-gas-0.1.15.json --sha256 6a4c61d52f0ee7be55866ce84ee51ba3b08d97984ce1ceb9987ac754fc38177a
+```
+
+This fixed example was captured on 18 December 2026 through local Java MCP.
+Its results are identical to the 0.1.14 case on NeqSim 3.31.0. Verify each
+attachment with its matching build before comparing results. A digest from
+an earlier release cannot override the engine and revision checks.
+
+For 0.1.14 with NeqSim 3.31.0 and agent revision `1d5e2aa1`, download
+[the earlier case](wet-gas-0.1.14.json) as raw bytes and run
 
 ```sh
 NEQSIM_OFFLINE=1 python -I -S scripts/replay_water.py --verify wet-gas-0.1.14.json --sha256 51f3f921f7d80ad8d9f6623f6911d162a28335333a766a29491ddb02c114a664
 ```
 
-The two releases use the same 3.31.0 engine. Verify each attachment with
-its matching build before comparing results. A digest from the earlier
-release cannot override the agent revision check.
+The 0.1.13 and 0.1.14 releases use the same 3.31.0 engine.
 
 For 0.1.13 with community skills revision `aecd55b6`, download
 [the public replay](wet-gas-0.1.13.json) as raw bytes.
@@ -40,7 +50,7 @@ With the matching session skill and cached Java runner, run
 NEQSIM_OFFLINE=1 python -I -S scripts/replay_water.py --verify wet-gas-0.1.13.json --sha256 5951f53307d2f7e3045a0a63b945868bb150aecde44cd9d6ec130df885e132e1
 ```
 
-This fixed example was captured on 13 December 2026 through local Java MCP.
+The 0.1.13 example was captured on 13 December 2026 through local Java MCP.
 For a [client transfer trial](../docs/client-checks.md#public-case-01-across-installations),
 request a fresh capture with the evaluator's trial ID. A fixed example cannot
 pass that check.
@@ -106,7 +116,7 @@ method. The archive lists compiler-evaluated expanded uncertainty of
 ±0.0043 mol/kg at 95% confidence for each point. The colder isotherm is
 outside this lab's range.
 
-| Pressure (bara) | Measured (mol/kg water) | NeqSim 3.31.0 (mol/kg water) |
+| Pressure (bara) | Measured (mol/kg water) | NeqSim 3.32.0 (mol/kg water) |
 | ---: | ---: | ---: |
 | 32.00 | 0.0424 | 0.042503 |
 | 41.11 | 0.0527 | 0.053152 |
@@ -119,7 +129,7 @@ The packaged ThermoML skill converts integer kPa to absolute bar and
 scores the predictions. Preserve two decimal places in bara to avoid
 binary conversion noise. Divide the aqueous methane mole fraction by
 the aqueous water mole fraction times 0.018015 kg/mol, the water molar
-mass in the [pinned component table](https://github.com/equinor/neqsim/blob/d9957c3fe5cad6a209326be03cb62c761425e4e7/src/main/resources/data/COMP.csv).
+mass in the [pinned component table](https://github.com/equinor/neqsim/blob/1c7032b2a4e9c9494b2bd131f116dc0f424300c7/src/main/resources/data/COMP.csv).
 
 Require six converged, warning-free results with zero skips and every
 absolute residual within its reported expanded uncertainty. This gate uses
@@ -176,7 +186,7 @@ blocked tool or failed MCP calculation stops the study. No direct check
 can replace a failed MCP result.
 
 
-**Expected outcome for NeqSim 3.31.0** The command writes the report and
+**Expected outcome for NeqSim 3.32.0** The command writes the report and
 exits 2 because the largest error exceeds the comparison target. Without
 `--require-targets`, a completed comparison returns 0 and still reports
 `meets_both_targets`. A failed flash stops the study. CI tests the numerical
@@ -211,7 +221,7 @@ bara the table gives 3.13 × 0.0001 × 1,000,000 = 313 ppm. SRK-CPA gives
 6.65% low. A common multiplicative correction would move one result
 further from the measurement.
 
-| Metric over 22 points | NeqSim 3.31.0 | Comparison target |
+| Metric over 22 points | NeqSim 3.32.0 | Comparison target |
 | --- | ---: | ---: |
 | Mean absolute percentage deviation | 2.7494% | ≤ 3.1% |
 | Largest absolute percentage deviation | 9.1146% | ≤ 8.6% |
@@ -247,7 +257,7 @@ echo '{"components":{"methane":0.85,"ethane":0.08,"propane":0.04,"n-butane":0.02
 
 Expect the PVT agent, feed check and pinned core envelope skill. Inspect
 the model and preserve the review requirement. Requesting `mixingRule`
-must stop before dispatch with the 3.31.0 binding. An incomplete feed
+must stop before dispatch with the 3.32.0 binding. An incomplete feed
 must fail even when supplied as a JSON string.
 
 From the repository root, `python benchmarks/flow.py flow.json` saves the
@@ -309,16 +319,16 @@ coordinates alone cannot rule out a result from another feed.
 
 These are synthetic stations with excess water, independent of the
 hydraulic example. Compare 0.90 methane and 0.10 water with the feed in
-the command. The 3.31.0 mapper calls operating minus equilibrium
+the command. The 3.32.0 mapper calls operating minus equilibrium
 temperature `subcooling_C`. Check the sign and every station before finding
 the minimum. The inhibited minimum shifts to 2.5 km in this calculation.
 The difference between the first two inhibited margins is only about
 0.002 K, too small to establish a controlling location in a real line.
 
-The 3.31.0 [runner](https://github.com/equinor/neqsim/blob/d9957c3fe5cad6a209326be03cb62c761425e4e7/src/main/java/neqsim/mcp/runners/FlowAssuranceRunner.java)
-ignores `analysisConfig` for this analysis and defaults unfamiliar model
-names to SRK. The client must reject both a nonempty config and an unknown
-model before execution. The 1e-7 K comparison tolerance covers roundoff
+The 3.32.0 [runner](https://github.com/equinor/neqsim/blob/1c7032b2a4e9c9494b2bd131f116dc0f424300c7/src/main/java/neqsim/mcp/runners/FlowAssuranceRunner.java)
+rejects a nonempty `analysisConfig`, an unknown field and an unfamiliar
+model name for this analysis. In 3.31.0 it ignored the config and used SRK
+for an unfamiliar name. The client rejects the same inputs before execution. The 1e-7 K comparison tolerance covers roundoff
 in the same CPA build. It does not represent experimental uncertainty.
 These tests do not validate inhibitor dosage, hydrate kinetics or the
 stable solid phase at subzero temperatures. The experimental screen below uses different, nominal aqueous compositions.
@@ -451,7 +461,7 @@ outputs separate from these tests.
 
 ## Optional release check against upstream scientific contracts
 
-Use Java 21 with the compiler module and the installed 3.31.0 wheel. Obtain
+Use Java 21 with the compiler module and the installed 3.32.0 wheel. Obtain
 [JUnit Platform Console Standalone 1.11.4](https://repo.maven.apache.org/maven2/org/junit/platform/junit-platform-console-standalone/1.11.4/junit-platform-console-standalone-1.11.4.jar).
 The script checks the JUnit SHA-256 before execution. Supply the NeqSim core
 checkout from the public build and the local JUnit JAR as positional arguments.
@@ -486,9 +496,9 @@ provenance and scope before drawing conclusions.
 ## PVT package trial — synthetic oil report and E300 replay
 
 Use the matching session and full public ZIPs in `dist/`. The synthetic
-case uses the packed community assay review and NeqSim's 3.31.0 Pedersen
-toolkit through local JPype. The pinned MCP server has no equivalent
-end-to-end characterization tool. Use Python 3.12, Java 21, the pinned
+case uses the packed community assay review and NeqSim's 3.32.0 Pedersen
+toolkit through local JPype. The pinned MCP server's `characterizeFluid`
+tool does not produce this report package. Use Python 3.12, Java 21, the pinned
 NeqSim wheel, PyYAML, NumPy, SciPy, Matplotlib, Pillow, python-docx and
 ReportLab in a prepared environment. Choose a new local output directory.
 

@@ -70,11 +70,11 @@ class PVTIntake(unittest.TestCase):
         for request, status in (
             (
                 "Characterize a contaminated PVT sample with Whitson and prepare a fluid report",
-                "unsupported_by_pinned_toolkit",
+                "sample_review_required",
             ),
             (
                 "Compare Pedersen and Whitson gamma for this plus fraction",
-                "unsupported_by_pinned_toolkit",
+                "sample_review_required",
             ),
             ("PVT report from separator tests", "method_required"),
             ("Pedersen well-fluid characterisation", "sample_review_required"),
@@ -84,7 +84,19 @@ class PVTIntake(unittest.TestCase):
                 self.assertEqual(first["id"], "pvt-agent")
                 self.assertEqual(second["id"], SPECIALIST)
                 self.assertEqual(second["requires"], [first["id"]])
-                self.assertEqual(second["intake"]["status"], status)
+                intake = second["intake"]
+                self.assertEqual(intake["status"], status)
+                self.assertEqual(
+                    intake["qualified_plus_fraction_methods"],
+                    ["Pedersen", "Whitson Gamma Model"],
+                )
+                # Whitson has no default shape or lower molar mass in the toolkit.
+                self.assertEqual(
+                    intake.get("method_inputs_required"),
+                    ["gamma_alpha", "gamma_eta_g_mol"]
+                    if "Whitson" in intake["requested_methods"]
+                    else None,
+                )
                 skill = next(s for s in second["skills"] if s["id"] == SPLIT)
                 self.assertEqual(
                     skill["revision"], self.pins["neqsim-community-skills"]
@@ -177,9 +189,10 @@ class PVTIntake(unittest.TestCase):
             self.assertEqual(
                 [s["id"] for s in ticket["workflow"]], ["pvt-agent", SPECIALIST]
             )
+            # The hold comes from the unreviewed sample, not from the method.
             self.assertEqual(
                 ticket["workflow"][1]["intake"]["status"],
-                "unsupported_by_pinned_toolkit",
+                "sample_review_required",
             )
             raw = report.read_bytes()
             self.assertIn(b"unresolved contamination review", raw)
@@ -487,14 +500,18 @@ class PVTIntake(unittest.TestCase):
         self.assertAlmostEqual(audit["calculated"]["mole_fraction"], 0.27)
         self.assertTrue(audit["requires_review"])
         self.assertNotIn("heavy_end_audit", sample)
-        study["fluid"]["characterization"].update(
-            plus_fraction_model="Whitson Gamma Model",
-            gamma_alpha=1.2,
-            gamma_eta_g_mol=125,
-        )
-        with self.assertRaisesRegex(
-            ValueError, "unsupported characterization settings"
-        ):
+        # The 3.32.0 toolkit accepts Whitson gamma with both parameters
+        # stated. A model name alone, or another model, stays on hold.
+        settings = study["fluid"]["characterization"]
+        settings["plus_fraction_model"] = "Whitson Gamma Model"
+        with self.assertRaises(ValueError):
+            prepare()
+        settings.update(gamma_alpha=1.2, gamma_eta_g_mol=125)
+        gamma = prepare()["fluid"]["characterization"]
+        self.assertEqual(gamma["plus_fraction_model"], "Whitson Gamma Model")
+        self.assertEqual((gamma["gamma_alpha"], gamma["gamma_eta_g_mol"]), (1.2, 125))
+        settings["plus_fraction_model"] = "Screening split"
+        with self.assertRaises(ValueError):
             prepare()
 
 

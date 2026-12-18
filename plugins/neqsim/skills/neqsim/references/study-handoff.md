@@ -22,7 +22,7 @@ Use a fresh run folder so an old result cannot be mistaken for completion.
 
 ```sh
 python -m venv .venv
-.venv/bin/python -m pip install neqsim==3.31.0 matplotlib
+.venv/bin/python -m pip install neqsim==3.32.0 matplotlib
 mkdir run-01 || exit 1
 ( .venv/bin/python study.py --seed 17 --out run-01/result.tmp &&
   mv run-01/result.tmp run-01/result.json ) >run-01/run.log 2>&1 &
@@ -47,7 +47,7 @@ copying anything. Keep a relative-path manifest in the same access boundary.
 Use an immutable workflow commit and actual engine version. Example fields:
 
 ```json
-{"classification":"project-restricted","neqsim":"3.31.0",
+{"classification":"project-restricted","neqsim":"3.32.0",
  "workflowCommit":"replace-with-resolved-commit","inputs":{"seed":17},
  "assumptions":["C6-C9 densities estimated"],
  "files":[{"path":"case.e300","sha256":"replace-with-computed-digest"}]}

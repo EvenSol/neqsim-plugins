@@ -1,4 +1,4 @@
-# Norwegian gas export trunklines: screening model (NeqSim 3.31.0)
+# Norwegian gas export trunklines: screening model (NeqSim 3.32.0)
 
 **Placement (per `CLAUDE.md`):** this is an example case, not plugin logic. All hydraulics come from the existing NeqSim MCP tool `runPipeline` (Beggs-Brill, SRK), called through the plugin's `mcp_stdio.py --batch`. `model.py` only holds the data table, builds the cases and inverts the results. A reusable "gas network" workflow or a looped-network study belongs upstream (NeqSim `LoopedPipeNetwork`, see skill `neqsim-pipeline-and-terminal-networks`). This was not tested here.
 
@@ -34,7 +34,7 @@ Plausibility check: a public source gives Langeled design pressures of 250 bar (
 - Segments with two diameters in the Gassco table (Åsgard Transport 28/42 in, Europipe 40/42 in) are modelled at one diameter (40 in for Europipe).
 - Zeepipe IIB feeds both Europipe I and Franpipe, whose combined nameplate flow (102.2) is above the IIB capacity (80). The routes are run one at a time, so this overload is not modelled.
 - Not modelled: upstream rich-gas lines (Åsgard Transport, Statpipe Rich Gas, Kvitebjørn, Polarled, Gjøa, Tampen Link), which carry two-phase gas that needs another composition; Haltenpipe and Vestprosess; compression; processing plants; transients; booking and nomination limits. Entry and exit points are listed in the segment table only.
-- Known NeqSim 3.31.0 gaps from `CLAUDE.md` do not apply to this single-tool use. The model has no valves.
+- The known NeqSim gaps in `CLAUDE.md` do not apply to this single-tool use. The model has no valves. Rerunning `model.py` on 3.32.0 gave the same `results.json` as on 3.31.0.
 
 ## Not tested
 No comparison with measured flows or pressures. `runPipeline` was checked only for convergence of each point.

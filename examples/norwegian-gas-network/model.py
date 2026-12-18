@@ -7,7 +7,7 @@ that curve to find the inlet pressure needed for an assumed delivery pressure. R
 chained from the delivery end back to the entry point.
 
 Usage:  python model.py OUTDIR [--pout 70]
-Targets NeqSim 3.31.0. See README.md for sources and assumptions.
+Targets NeqSim 3.32.0. See README.md for sources and assumptions.
 """
 import json, subprocess, sys, os, argparse
 import numpy as np
@@ -117,7 +117,7 @@ def main():
                          "ID_m": round(id_m(v[4]), 3), "capacity_MSm3d": v[5],
                          "pin_required_for_%gbar_out" % a.pout: None if pin_for(s, v[5], a.pout) is None else round(pin_for(s, v[5], a.pout), 1),
                          "pout_at_pin200": None if pout_at(s, v[5], 200) is None else round(pout_at(s, v[5], 200), 1)})
-    out = {"neqsim": "3.31.0", "tool": "runPipeline", "composition": COMP, "T_in_C": T_IN_C, "roughness_m": ROUGH_M,
+    out = {"neqsim": "3.32.0", "tool": "runPipeline", "composition": COMP, "T_in_C": T_IN_C, "roughness_m": ROUGH_M,
            "routes": rows, "segments": seg_rows,
            "failed_points": sum(1 for r in res if r.get("status") != "success"), "total_points": len(res)}
     json.dump(out, open(os.path.join(a.outdir, "results.json"), "w"), indent=1, ensure_ascii=False)

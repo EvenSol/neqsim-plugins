@@ -76,6 +76,9 @@
     ]
   },
   "neqsim-community-agents/agents/community-router-agent/AGENT.md": {
+    "context_skills": [
+      "neqsim-plugin-status"
+    ],
     "description": "Front door for the public NeqSim community agent catalog. Classifies a plain-language engineering request and routes it to the right community agent, or composes a short multi-agent pipeline when the task spans disciplines. Does no engineering itself."
   },
   "neqsim-community-agents/agents/compressor-antisurge-agent/AGENT.md": {
@@ -102,7 +105,8 @@
   },
   "neqsim-community-agents/agents/concept-selection-agent/AGENT.md": {
     "context_skills": [
-      "neqsim-subsea-3d-illustration"
+      "neqsim-subsea-3d-illustration",
+      "neqsim-prose-english"
     ],
     "description": "Coordinates early-stage concept-selection screening for a field-development opportunity, chaining resource classification, CAPEX/OPEX, asset-value (NPV), energy/emissions, and step-out screening into a comparable concept summary before a validated study.",
     "required_skills": [
@@ -144,7 +148,10 @@
   "neqsim-community-agents/agents/debottlenecking-agent/AGENT.md": {
     "context_skills": [
       "neqsim-ageing-life-extension-screening",
-      "neqsim-capacity-increase-screening"
+      "neqsim-capacity-increase-screening",
+      "neqsim-debottlenecking-options",
+      "neqsim-gor-rate-sweep",
+      "neqsim-process-model-lifecycle"
     ],
     "description": "Screens a simple process train to identify the most likely capacity bottleneck \\u2014 separator capacity, compressor operating window, line velocity, or line pressure drop \\u2014 and ranks units by public screening-level utilization before a validated NeqSim study.",
     "required_skills": [
@@ -170,6 +177,9 @@
     ]
   },
   "neqsim-community-agents/agents/e300-fluid-agent/AGENT.md": {
+    "context_skills": [
+      "neqsim-lab-report-to-e300"
+    ],
     "description": "Reads Eclipse E300 files into NeqSim fluids, writes NeqSim fluids to E300, and adds water with the public PVTsim water parameters.",
     "required_skills": [
       "neqsim-e300-fluid-io"
@@ -218,7 +228,8 @@
       "neqsim-pipe-wall-thickness-screening",
       "neqsim-hydrate-screening",
       "neqsim-crs-geodetic-checks",
-      "neqsim-open-marine-constraints"
+      "neqsim-open-marine-constraints",
+      "neqsim-export-product-check"
     ],
     "description": "Screens a new export or tie-in line between two facilities end to end: ranked landing points on neighbouring hosts, seabed profile, pressure drop, thermal decay, wall thickness and size, and conceptual P&ID sketches of both connection ends with open options, before a validated NeqSim pipeline study.",
     "required_skills": [
@@ -290,7 +301,8 @@
     "context_skills": [
       "neqsim-co2-corrosion-profile",
       "neqsim-meg-loop",
-      "neqsim-ccs-transport-chain"
+      "neqsim-ccs-transport-chain",
+      "neqsim-flowline-solids-study"
     ],
     "description": "Provides early-stage flow assurance screening that checks operating points against public hydrate-margin and wax-margin guidelines.",
     "required_skills": [
@@ -307,13 +319,16 @@
       "neqsim-meg-loop",
       "neqsim-fluid-commingling-compatibility",
       "neqsim-ccs-transport-chain",
-      "neqsim-final-report-writing-style"
+      "neqsim-final-report-writing-style",
+      "neqsim-flowline-solids-study",
+      "neqsim-prose-english"
     ],
     "description": "Coordinates a reviewable flow-assurance study by freezing the engineering basis, delegating calculations to existing NeqSim and OLGA specialist agents, and enforcing like-for-like validation gates."
   },
   "neqsim-community-agents/agents/fluid-characterization-agent/AGENT.md": {
     "context_skills": [
-      "neqsim-sodir-open-data"
+      "neqsim-sodir-open-data",
+      "neqsim-lab-report-to-e300"
     ],
     "description": "Pedersen or Whitson well-fluid characterization from PVT reports, contaminated sample QC, laboratory validation and fluid reports; also split-factor regression, synthetic fluids and no-data analogues.",
     "required_skills": [
@@ -327,7 +342,8 @@
     "context_skills": [
       "neqsim-hydrate-screening",
       "neqsim-wax-margin-check",
-      "neqsim-active-learning-surrogate"
+      "neqsim-active-learning-surrogate",
+      "neqsim-water-mixing-scale-study"
     ],
     "description": "Screens whether two fluids that will be commingled (tie-in into a host, two zones in one well, shared flowline) behave worse together than apart, running a NeqSim blend sweep for asphaltene destabilisation (with the onset pressure of each blend when a host onset was measured), gas breakout, blend hydrate and wax temperature, naphthenates, sour gas and produced-water scale.",
     "required_skills": [
@@ -373,7 +389,8 @@
   },
   "neqsim-community-agents/agents/gas-treatment-agent/AGENT.md": {
     "context_skills": [
-      "neqsim-adsorbent-capillary-condensation-screening"
+      "neqsim-adsorbent-capillary-condensation-screening",
+      "neqsim-export-product-check"
     ],
     "description": "Provides early-stage gas treatment screening that checks gas water content and dehydration against a sales-gas spec and estimates single-stage compression power.",
     "required_skills": [
@@ -414,7 +431,8 @@
       "neqsim-surf-cooldown-screening",
       "neqsim-root-cause-analysis",
       "neqsim-autonomous-investigation",
-      "neqsim-ncs-infrastructure-network"
+      "neqsim-ncs-infrastructure-network",
+      "neqsim-marine-operations-weather-window"
     ],
     "description": "Reads live, forecast and historical weather, wind and sea-state data for an installation from open APIs (worldwide via Open-Meteo, with a Norwegian Continental Shelf cross-check via MET Norway and the Sodir facility register) and hands it to other screening agents.",
     "required_skills": [
@@ -432,6 +450,16 @@
       "neqsim-jv-cost-control-screening"
     ]
   },
+  "neqsim-community-agents/agents/labyrinth-seal-study-agent/AGENT.md": {
+    "context_skills": [
+      "neqsim-rotating-equipment-design",
+      "neqsim-dry-gas-seal-screening"
+    ],
+    "description": "Screens straight-through compressor labyrinth or balance-piston leakage, compares five NeqSim methods and reconciles seal-gas measurements by end. Flags choking, wet gas, unsupported rotation and uncertain flow boundaries.",
+    "required_skills": [
+      "neqsim-labyrinth-seal-study"
+    ]
+  },
   "neqsim-community-agents/agents/ncs-ownership-equity-agent/AGENT.md": {
     "description": "Reads who owns Norwegian Continental Shelf fields, discoveries and licences from Sodir (partners, equity %, operator, history, company portfolio) and turns it into net-equity inputs for field evaluation and economics. Prospect equity is not public, so it is user-supplied or shown as a labelled licence proxy.",
     "required_skills": [
@@ -447,7 +475,8 @@
   "neqsim-community-agents/agents/ncs-production-analysis-agent/AGENT.md": {
     "context_skills": [
       "neqsim-ncs-infrastructure-network",
-      "neqsim-ncs-value-chain-optimization"
+      "neqsim-ncs-value-chain-optimization",
+      "neqsim-production-loss-accounting"
     ],
     "description": "Screens Norwegian Continental Shelf production, resources, host trends, nearby discoveries and export availability using attributed Sodir data and user-supplied Gassco notices. Coordinates depletion, value and emissions screening before detailed modelling.",
     "required_skills": [
@@ -539,6 +568,11 @@
     ]
   },
   "neqsim-community-agents/agents/piping-integrity-agent/AGENT.md": {
+    "context_skills": [
+      "neqsim-polymeric-flowline-screening",
+      "neqsim-subsea-hot-tap-screening",
+      "neqsim-standard-equipment-sizes"
+    ],
     "description": "Provides early-stage piping integrity screening that checks line velocity, pressure drop, wall thickness, flow-induced vibration and internal CO2 corrosion along a flowline against public guidelines.",
     "required_skills": [
       "neqsim-line-velocity-check",
@@ -561,7 +595,13 @@
       "neqsim-control-valve-cv-screening",
       "neqsim-design-basis-screening",
       "neqsim-gas-scrubber-sizing-screening",
-      "neqsim-pump-hydraulics-screening"
+      "neqsim-pump-hydraulics-screening",
+      "neqsim-hmb-equipment-bridge",
+      "neqsim-process-model-lifecycle",
+      "neqsim-standard-equipment-sizes",
+      "neqsim-screening-plot-plan",
+      "neqsim-pid-pdf-to-dexpi",
+      "neqsim-export-product-check"
     ],
     "description": "Provides early-stage process engineering screening that checks unit operations against public line-velocity and compressor operating-window guidelines.",
     "required_skills": [
@@ -623,7 +663,9 @@
       "neqsim-firewater-deluge-design",
       "neqsim-final-report-writing-style",
       "neqsim-standard-engineering-english",
-      "neqsim-professional-reporting"
+      "neqsim-professional-reporting",
+      "neqsim-desktop-dialog-guard",
+      "neqsim-prose-english"
     ],
     "description": "Coordinates a full process safety study of a tie-in, modification or new facility in a vendor-neutral way - scope and evidence gates, document register, HAZID, consequence, relief and flare, transient and OLGA verification, SIL, explosion CFD, QRA, HAZOP preparation, barriers and ESD cause and effect - and keeps every result at its evidence status.",
     "required_skills": [
@@ -637,6 +679,9 @@
     ]
   },
   "neqsim-community-agents/agents/produced-water-scale-agent/AGENT.md": {
+    "context_skills": [
+      "neqsim-water-mixing-scale-study"
+    ],
     "description": "Provides early-stage produced-water brine building and screening-level scale evaluation, turning ion analyses, presets, or TDS values into NeqSim-ready electrolyte ion mappings and public scale-risk indicators.",
     "required_skills": [
       "neqsim-produced-water-scale-screening"
@@ -647,7 +692,10 @@
       "neqsim-agentic-process-optimization",
       "neqsim-optimization-and-doe",
       "neqsim-dynamic-model-identification",
-      "neqsim-well-test-calibration"
+      "neqsim-well-test-calibration",
+      "neqsim-flowsheet-optimization",
+      "neqsim-gor-rate-sweep",
+      "neqsim-production-loss-accounting"
     ],
     "description": "Performs early-stage production-optimization screening that searches operating setpoints (separation pressures, compressor discharge, routing) for higher throughput or lower compression power while respecting public capacity and operating-window guidelines.",
     "required_skills": [
@@ -661,7 +709,8 @@
     "context_skills": [
       "neqsim-benchmark-reference-data",
       "neqsim-thermoml-experimental-data",
-      "neqsim-forward-separator-train"
+      "neqsim-forward-separator-train",
+      "neqsim-lab-report-to-e300"
     ],
     "description": "Reviews PVT data, contaminated samples, composition and phase behavior; routes detailed Pedersen or Whitson characterization and fluid reports.",
     "required_skills": [
@@ -733,7 +782,8 @@
       "neqsim-well-log-reading",
       "neqsim-seismic-segy-reading",
       "neqsim-seismic-structure-to-reservoir",
-      "neqsim-multisegment-well-completion"
+      "neqsim-multisegment-well-completion",
+      "neqsim-simulator-state-proxy"
     ],
     "description": "Sets up a screening-level reservoir simulation from whatever data exists - starting from open data such as an NCS field page and refining as appraisal, well-test and PVT data arrive - and hands a provenance-traced specification to the NeqSim reservoir workflow. Also covers gas-condensate vaporised-oil PVT, models sized backwards from a mandated profile, and best-guess structures calibrated to published volumes with an assumption register.",
     "required_skills": [
@@ -760,7 +810,8 @@
   "neqsim-community-agents/agents/reservoir-to-facility-screening-agent/AGENT.md": {
     "context_skills": [
       "neqsim-reservoir-surface-coupling",
-      "neqsim-subsea-3d-illustration"
+      "neqsim-subsea-3d-illustration",
+      "neqsim-simulator-state-proxy"
     ],
     "description": "Screens reservoir-to-facility profiles and evaluates stable well/template/route candidates with placement-dependent NeqSim network constraints and candidate-specific reservoir-surface coupling on one evidence-bound basis.",
     "required_skills": [
@@ -779,6 +830,9 @@
     ]
   },
   "neqsim-community-agents/agents/sand-erosion-agent/AGENT.md": {
+    "context_skills": [
+      "neqsim-sand-management"
+    ],
     "description": "Provides early-stage subsea and topside line sand-erosion screening that checks erosional velocity and remaining wall life against public integrity guidelines.",
     "required_skills": [
       "neqsim-sand-erosion-screening"
@@ -857,6 +911,10 @@
     ]
   },
   "neqsim-community-agents/agents/subsea-layout-screening-agent/AGENT.md": {
+    "context_skills": [
+      "neqsim-polymeric-flowline-screening",
+      "neqsim-riser-well-assignment"
+    ],
     "description": "Coordinates early-stage subsea layout screening that turns a supplied subsea map into a well and tie-back inventory with step-out distances, route profiles, and seabed slope flags.",
     "required_skills": [
       "neqsim-field-layout-import",
@@ -878,7 +936,8 @@
       "neqsim-professional-reporting",
       "neqsim-crs-geodetic-checks",
       "neqsim-open-marine-constraints",
-      "neqsim-asset-scene"
+      "neqsim-asset-scene",
+      "neqsim-riser-well-assignment"
     ],
     "description": "Designs a screening subsea (SURF) field layout and places the host from open map, bathymetry and licence-block data, routes and sizes every flowline, riser and umbilical, renders a presentation-grade reservoir-to-host illustration carrying the study's headline numbers, and hands a georeferenced layout to flow assurance, cost estimation and NeqSim production-network workflows.",
     "required_skills": [
@@ -902,6 +961,9 @@
     ]
   },
   "neqsim-community-agents/agents/technical-document-intelligence-agent/AGENT.md": {
+    "context_skills": [
+      "neqsim-pid-pdf-to-dexpi"
+    ],
     "description": "Classifies mixed engineering documents and images and produces source-traceable evidence packages before NeqSim analysis.",
     "required_skills": [
       "neqsim-document-intelligence-extraction"
@@ -927,7 +989,8 @@
       "neqsim-meg-loop",
       "neqsim-tie-in-pid-sketch",
       "neqsim-norwegian-continental-shelf-data",
-      "neqsim-subsea-3d-illustration"
+      "neqsim-subsea-3d-illustration",
+      "neqsim-subsea-hot-tap-screening"
     ],
     "description": "Provides early-stage screening of tie-in opportunities with fluid, flow assurance, and process checks.",
     "required_skills": [
@@ -974,7 +1037,8 @@
   },
   "neqsim-community-agents/agents/well-design-study-agent/AGENT.md": {
     "context_skills": [
-      "neqsim-well-trajectory-anticollision"
+      "neqsim-well-trajectory-anticollision",
+      "neqsim-prose-english"
     ],
     "description": "DEPRECATED - superseded by well-planning-engineer (integrated well planning). Still available for a drilling-focused screening study: offset-well evidence, pressure window, casing seats, kick tolerance, casing and tubing design, torque and drag, time and cost P10/P50/P90, well-plan graphics and report from public educational methods.",
     "required_skills": [
@@ -1010,6 +1074,10 @@
       "neqsim-well-trajectory-anticollision",
       "neqsim-erd-reach-screening"
     ]
+  },
+  "neqsim-community-skills/skills/devtools/neqsim-desktop-dialog-guard/SKILL.md": {
+    "calculation_basis": "advisory",
+    "description": "Keeps pop-up dialogs from stopping desktop automation: a watcher answers modal dialogs of UniSim, UniSim Flare, PRO/II, Excel, NETool, Petex and other Windows apps driven via COM or batch - rules first, OK-only at once, unknown dialogs Cancel/Close/No after 20 s, sign-in/licence prompts left for the user - and reports every answer. USE WHEN: a script drives a Windows desktop application or a run hangs silently."
   },
   "neqsim-community-skills/skills/devtools/neqsim-plugin-status/SKILL.md": {
     "calculation_basis": "advisory",
@@ -1318,6 +1386,10 @@
   "neqsim-community-skills/skills/process/neqsim-hmb-equipment-bridge/SKILL.md": {
     "calculation_basis": "screening",
     "description": "Early-phase equipment sizing from a process-simulator heat and mass balance: turn a UniSim/HYSYS extraction (or an equipment-summary table) into one NeqSim unit per equipment item, run EquipmentList in SIZED mode with NORSOK P-002 design pressure and a design flow factor, and check NeqSim power/duty against the simulator. USE WHEN: concept, DG1-DG2 or FEED-screening sizing, MEL, weights and cost from an existing H&MB without datasheets."
+  },
+  "neqsim-community-skills/skills/process/neqsim-labyrinth-seal-study/SKILL.md": {
+    "calculation_basis": "data-retrieval",
+    "description": "Prepare compressor labyrinth seal XML for a NeqSim leakage study. USE WHEN: converting gauge pressure, radial clearance and gas composition, checking the requested EOS and rotation, or separating a process labyrinth from a meter or dry gas seal."
   },
   "neqsim-community-skills/skills/process/neqsim-line-velocity-check/SKILL.md": {
     "calculation_basis": "screening",
@@ -1832,6 +1904,9 @@
     ]
   },
   "neqsim/.github/agents/emissions-environmental.agent.md": {
+    "context_skills": [
+      "neqsim-tank-gas-freeing-emissions"
+    ],
     "description": "Calculates greenhouse gas emissions, flaring/venting quantities, energy efficiency, carbon intensity, and environmental compliance for oil & gas facilities. Covers CO2 equivalent calculations, fuel gas consumption, flare/vent inventories, emission factors, regulatory reporting (EU ETS, Norwegian CO2 tax), and ESG metrics using NeqSim process simulation results.",
     "required_skills": [
       "neqsim-api-patterns",
@@ -2147,6 +2222,9 @@
     ]
   },
   "neqsim/.github/agents/process-study-report.agent.md": {
+    "context_skills": [
+      "professional-process-overview"
+    ],
     "description": "Produces a validated process-study report (Word/PDF, stream tables per case, balances, BFD and A3 PFD sheets, standards register, fail-closed validation) for ANY NeqSim process: derives the engineering basis, locates or builds the model (Python, JSON, .neqsim or extracted data), runs `neqsim process-report`, views and fixes the diagrams, interprets warnings, writes data-traceable narrative, re-verifies standards and hands over with readiness label and open gaps.",
     "required_skills": [
       "process-study-report",
@@ -2203,6 +2281,10 @@
     ]
   },
   "neqsim/.github/agents/reaction-engineering.agent.md": {
+    "context_skills": [
+      "analyze-gibbs-convergence",
+      "design-reactor-benchmark"
+    ],
     "description": "Designs and simulates chemical reactors using NeqSim — equilibrium (GibbsReactor), kinetic PFR (PlugFlowReactor), CSTR (StirredTankReactor), and stoichiometric reactors. Handles reaction setup, catalyst configuration, conversion analysis, reactor sizing, and integration with upstream/downstream process equipment.",
     "required_skills": [
       "neqsim-reaction-engineering",
@@ -2241,7 +2323,7 @@
     ]
   },
   "neqsim/.github/agents/rotating-equipment.agent.md": {
-    "description": "Models and assesses compressors, turboexpanders, pumps and drivers with NeqSim - vendor maps, compressor trains, anti-surge and recycle, dry gas seal systems and seal-gas conditioning troubleshooting, regulator JT condensation, primary vent leakage, buffer and separation gas, API 692 and ISO 6368 scope, startup and standby pressure margins, turboexpander maps, pump NPSH and mechanical screening.",
+    "description": "Models and assesses compressors, turboexpanders, pumps and drivers with NeqSim - vendor maps, compressor trains, anti-surge and recycle, labyrinth seal leakage and choking, dry gas seal systems and seal-gas conditioning troubleshooting, regulator JT condensation, primary vent leakage, buffer and separation gas, API 692 and ISO 6368 scope, startup and standby pressure margins, turboexpander maps, pump NPSH and mechanical screening.",
     "required_skills": [
       "neqsim-rotating-equipment-design",
       "neqsim-compressor-antisurge-recycle",
@@ -2293,6 +2375,9 @@
     ]
   },
   "neqsim/.github/agents/solve-task.agent.md": {
+    "context_skills": [
+      "neqsim-physics-explanations"
+    ],
     "description": "Solves process-engineering problems using the NeqSim Java API with proportional depth: quick answer-first calculations, notebook-backed studies, or full reports. Delivers auditable task folders with validation evidence, runner-executed notebooks/scripts, and reports when needed. When NeqSim lacks a needed capability, extends it with Java classes and tests.",
     "required_skills": [
       "neqsim-task-workflow",
@@ -2354,6 +2439,12 @@
     ]
   },
   "neqsim/.github/agents/thermo-fluid.agent.md": {
+    "context_skills": [
+      "neqsim-physics-explanations",
+      "run-flash-experiments",
+      "analyze-convergence",
+      "design-flash-benchmark"
+    ],
     "description": "Creates NeqSim thermodynamic fluids, selects EOS and mixing rules (SRK, PR, CPA, Huron Vidal, NRTL), and runs flashes and PT phase envelopes. Handles oil characterization, polar systems, water-glycol freezing diagrams, multiphase checks, phase stability, dew/bubble curves and critical points. Selects physical-property models for density, viscosity, thermal conductivity, binary/effective diffusion and gas-oil-water interfacial tension, with phase guards and validation.",
     "required_skills": [
       "neqsim-cooling-water",
@@ -2401,6 +2492,13 @@
       "neqsim-java8-rules",
       "neqsim-professional-reporting",
       "neqsim-energy-systems-and-electrification"
+    ]
+  },
+  "neqsim/.github/agents/well-sand-erosion.agent.md": {
+    "description": "Sandproduksjon og erosjonsvurdering fra brønn til separator. Assess well sand production, choke and flowline erosion, shared headers and tolerable well sand rate across operating cases.",
+    "required_skills": [
+      "neqsim-well-sand-erosion",
+      "neqsim-sand-management"
     ]
   },
   "neqsim/.github/skills/analyze-convergence/SKILL.md": {
@@ -2728,7 +2826,7 @@
     "description": "Oil and gas process troubleshooting for missing throughput, flowmeter bias and equipment faults. Combines reliability priors (IOGP/SINTEF, CCPS, IEEE 493, Lees, OREDA), historian evidence and NeqSim verification for Bayesian-style diagnosis. USE WHEN: diagnosing compressor trips, vibration, efficiency loss, separator carryover, exchanger fouling, or misleading control-loop correlations. Anchors on neqsim.process.diagnostics."
   },
   "neqsim/.github/skills/neqsim-rotating-equipment-design/SKILL.md": {
-    "description": "NeqSim rotating-equipment studies. USE WHEN: dry gas seal or seal gas conditioning troubleshooting, regulator JT condensation, primary vent leakage, buffer/separation gas, API 692/ISO 6368 scope, startup and standby margins, compressor vendor maps/trains, turboexpanders, pump NPSH/API 610 or mechanical screening. APIs: DryGasSealAnalyzer, SealGasSupplyConditioning, DryGasSealMonitor, LabyrinthSealFlowCalculator, CompressorThermalModel."
+    "description": "NeqSim rotating-equipment studies. USE WHEN: labyrinth seal leakage, balance piston, choking, dry gas seal or seal gas conditioning troubleshooting, regulator JT condensation, primary vent leakage, buffer/separation gas, API 692/ISO 6368 scope, startup and standby margins, compressor vendor maps/trains, turboexpanders, pump NPSH/API 610 or mechanical screening. APIs: DryGasSealAnalyzer, SealGasSupplyConditioning, DryGasSealMonitor, LabyrinthSealFlowCalculator, CompressorThermalModel."
   },
   "neqsim/.github/skills/neqsim-safe-refactoring/SKILL.md": {
     "description": "Refactor NeqSim source while preserving public APIs, physical results, state ownership and speed. Use for extracting responsibilities, consolidating duplicate implementations, reducing coupling, or simplifying code behind stable facades."
@@ -2823,6 +2921,9 @@
   },
   "neqsim/.github/skills/neqsim-wax-calculations/SKILL.md": {
     "description": "Use when: performing NeqSim wax calculations, wax appearance temperature (WAT), wax fraction versus temperature curves, wax precipitation, waxy-oil viscosity, wax model tuning, or wax inhibitor screening for flow assurance studies. Covers the verified Java and Python API setup for wax-forming oils with TBP and plus fractions."
+  },
+  "neqsim/.github/skills/neqsim-well-sand-erosion/SKILL.md": {
+    "description": "Sand og erosjon fra brønn, sandproduksjon, erosjonsvurdering, sandrate og strupeventil. Trace sand from a producing well through choke, flowline and shared header to separator; rank erosion and derive well-equivalent sand limits with NeqSim."
   },
   "neqsim/.github/skills/paperlab-book-release-orchestration/SKILL.md": {
     "description": "Define the PaperLab whole-book release workflow: audit order, blocker rules, render commands, artifact freshness checks, and release gate reporting."

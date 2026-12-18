@@ -9,4 +9,4 @@ python -c "import json;print(json.dumps({'processJson': json.load(open('PATH/two
   | python scripts/mcp_stdio.py --call runProcess
 ```
 
-The MCP `runProcess` tool takes the JSON as its `processJson` argument. Expected result with NeqSim 3.31.0: status `success`, no warnings, LP separator liquid 45,183 kg/hr at 41.1 °C.
+The MCP `runProcess` tool takes the JSON as its `processJson` argument. Expected result with NeqSim 3.32.0 (the same as with 3.31.0): status `success`, no warnings, LP separator liquid 45,183 kg/hr at 41.1 °C.
