@@ -129,7 +129,7 @@ class PortableCase(unittest.TestCase):
                     self.check_two_phase(report["HP"])
                     continue
                 feed = report["feed"]
-                # Direct 3.31.0 runProcess reference at 353.15 K and 50 bara (#5532).
+                # Direct runProcess reference at 353.15 K and 50 bara (#5532), same on 3.31.0 and 3.32.0.
                 density = feed["properties"]["overall"]["density"]
                 self.assertEqual(density["unit"], "kg/m3")
                 self.assertAlmostEqual(

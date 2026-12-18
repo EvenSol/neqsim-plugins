@@ -15,7 +15,7 @@ class HydrateReference {
         if (meg > 0) {
           fluid.addComponent("MEG", meg);
         }
-        // Same CPA default as NeqSim 3.31.0 FluidDefaults.defaultMixingRule.
+        // Same CPA default as NeqSim 3.32.0 FluidDefaults.defaultMixingRule.
         fluid.setMixingRule("CLASSIC_TX_CPA");
         fluid.setMultiPhaseCheck(true);
         fluid.setHydrateCheck(true);

@@ -1,0 +1,51 @@
+# The public wet-gas exercise
+
+Read this before running, capturing or verifying the fixed methane and water exercise (case 01), with or without a trial ID. Run the commands from the skill directory.
+
+If the evaluator supplies a public trial ID for this exercise, append
+`--trial ID` to both commands below and use the original ID and sender's
+digest for verification. Generate IDs in the receiving session before
+requesting a capture with `python scripts/replay_water.py --new-trial`.
+Use a different ID for each trial. Never substitute an example attachment
+or derive the expected ID from the downloaded file. Require both
+`trial_checked` and `transfer_checked` on the verified receipt. These checks
+do not authenticate a client.
+
+For the fixed 90/10 mol% methane/water SRK-CPA lab at 40 bara and 20, 25
+and 30 °C, use `python scripts/replay_water.py --capture wet-gas.json`
+with a new, writable output path. Offer the saved JSON for retrieval
+and give the user the printed `artifact_sha256` separately. In a fresh
+session with the same package and source pins, use
+`python scripts/replay_water.py --verify wet-gas.json --sha256 DIGEST`
+with the original digest. Never derive the expected digest from the
+download. Report transfer as unchecked if no original digest is available.
+This verifies the bytes before starting Java, checks the
+pinned local Java runner and repeats all three calculations. Report
+warnings, phase fractions, compositions and component residuals. Treat
+a failed verification as a discrepancy. Never substitute this exercise
+for different inputs. The workflow links describe discovery only.
+
+If Python is permitted but there is no permitted solver, offer a separate
+**unexecuted** case 01 request. Use a new evaluator ID and
+`python scripts/replay_water.py --prepare request.json --trial ID`.
+Return the file and its separate `request_sha256`. Report no calculation,
+phase results or convergence. Never forward the file or convert a failed
+call into a prepared success. If even Python is unavailable, give the
+command as unexecuted instructions. Do not invent an attachment or digest.
+
+Only on a separate, authorized local Java installation, add
+`--request request.json --request-sha256 REQUEST_DIGEST` to the tagged
+capture and verification commands above. Keep both original receipts.
+Require `request_checked` in addition to the two transfer checks on
+verification. A prepared request specifies Java MCP and excludes JPype.
+
+For a tagged trial where local Python/JPype is permitted, the sender
+may add `--allow-offline-jpype` to the capture command. This applies
+only when already offline (`NEQSIM_OFFLINE=1`) with no cached runner.
+Keep the configured cache and policy. Use the verified MCP runner
+whenever available. Never switch routes after a call or a policy denial.
+If the receipt says `local-jpype`, report that route explicitly. The
+receiver must add `--from-jpype` to verification with the evaluator's
+trial ID and the sender's digest. Only the receiving session runs MCP
+in that case. Report numerical agreement separately from client or
+experimental qualification.

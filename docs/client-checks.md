@@ -10,7 +10,7 @@ approval or successful host execution.
 | --- | --- | --- |
 | [ChatGPT](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt) | Session ZIP with a compatible executor | Pending |
 | [Codex](https://developers.openai.com/codex/plugins/) | Local marketplace and session skill | 0.172.0-alpha.2 local install and enablement passed. Conversational execution pending |
-| [Claude Code](https://code.claude.com/docs/en/discover-plugins) | Marketplace, skills and agents | 2.1.346 local install and enablement passed. Conversational execution pending |
+| [Claude Code](https://code.claude.com/docs/en/discover-plugins) | Marketplace, skills and agents | 2.1.346 local install and enablement passed. For 0.1.15, 2.1.352 validated the marketplace and the plugin and installed it from a local marketplace (see below). Conversational execution pending |
 | [Claude web](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | Try local stdio in the executor first, then the local API. Hosted MCP requires opt-in | Pending |
 | [Claude Desktop](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | Local session first, hosted connector only with approval | Pending |
 | [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/plugins-finding-installing) | Plugin marketplace | 1.0.125 local install and enablement passed. Conversational execution pending |
@@ -123,7 +123,7 @@ temperatures. The detached copy recorded `standalone`. The complete
 executor check with a manually selected workflow. Conversational routing
 and user download remain open.
 
-From the 0.1.14 candidate ZIP, keep `references/session.json` with the
+From the 0.1.15 candidate ZIP, keep `references/session.json` with the
 skill. The builder derives the release and source revisions from the
 package. A detached capture must have the same `case.plugin_version` as
 the original ZIP. If it says `standalone`, retrieve the complete skill
@@ -165,7 +165,7 @@ Keep the client version, prompt, observed tool calls, returned digest and
 attachment with the receiver's receipt. Record any manual intervention.
 Identical simulations can produce identical JSON. The trial ID catches
 accidental reuse of an older attachment, including the
-[public example](../benchmarks/wet-gas-0.1.14.json). It cannot authenticate
+[public example](../benchmarks/wet-gas-0.1.15.json). It cannot authenticate
 the sender or prove that a client executed the calculation. Direct script
 tests alone leave conversational acceptance pending.
 
@@ -268,12 +268,42 @@ needs a reviewed deck, an approved Flow executable, exported annual
 observations and a compatible solver. Inspect the installed MCP schema
 before requesting forecast actions. See the [handoff procedure](../plugins/neqsim/skills/neqsim/references/reservoir-handoff.md).
 
-### PVT handoff trial for 0.1.14
+### First-run check for 0.1.15
+
+Run on 18 December 2026 in a Claude Code cloud session (Linux, Java 21,
+Python 3.13 with `mcp` 2.3.0 preinstalled and no NeqSim wheel). Nothing was
+installed with pip.
+
+- `claude plugin validate` passed for the marketplace and for `plugins/neqsim`.
+  `claude plugin marketplace add` with the local checkout and
+  `claude plugin install neqsim@neqsim-plugins` succeeded with Claude Code
+  2.1.352. `claude plugin details` listed three skills (`neqsim`, `help` and
+  `report-issue`) at about 330 tokens always on. The `neqsim` skill costs
+  about 6,800 tokens when it fires, `help` about 800 and `report-issue`
+  about 1,100.
+- From the extracted `neqsim.zip` with an empty cache, the first
+  `local_first.py runFlash` on the public example took 9 s including the
+  runner download and returned route `local-stdio`. A second call took 4 s.
+  The same call passed with Python 3.11 and 3.12.
+- With no Java on `PATH` and no wheel, `local_first.py`, `flash.py` and
+  `orchestrate.py --field` each printed one line naming what was missing, and
+  `mcp_stdio.py --doctor` exited 2 with a `next_steps` list.
+  `tests/test_mcp_status.py` repeats this.
+
+Not run: a conversation in any client. Starting a second Claude from inside
+the session was not permitted. ChatGPT and VS Code were not available here,
+so their rows above stay pending. Download speed and the available Java
+depend on the host.
+
+### PVT handoff trial for 0.1.15
 
 Ask the installed client to characterize a contaminated PVT sample with
 the Whitson gamma method and prepare a fluid report. Expect a sample
-review from `pvt-agent` and an explicit limitation from
-`fluid-characterization-agent`. Check the source links and the method in
+review from `pvt-agent` and a hold from `fluid-characterization-agent`
+until the contamination review is resolved. The 3.32.0 toolkit runs the
+Whitson gamma model, so the plan no longer reports the method as
+unsupported. Expect a request for `gamma_alpha` and `gamma_eta_g_mol`
+instead of assumed values. Check the source links and the method in
 the plan. A fluid report request must not trigger the process report or
 substitute Pedersen. Repeat with an unspecified method and expect a
 request for method selection. Repeat with the ordinary case 01 flash and
@@ -281,7 +311,7 @@ expect only the feed check and the requested flash.
 
 Run `python tests/test_pvt_handoff.py` after building both archives. It
 checks discovery, the real packaged community assay gate and its interaction
-with the 3.31.0 toolkit. It uses the bundled synthetic oil example.
+with the 3.32.0 toolkit. It uses the bundled synthetic oil example.
 An accepted intake does not qualify an EOS fit or a laboratory sample.
 
 ### Portable blocked-sample attachment

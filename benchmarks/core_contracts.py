@@ -51,8 +51,8 @@ def run(repo, junit, temp):
         for p in wheel.files
         if str(p).endswith(".jar")
     ]
-    if wheel.version != "3.31.0" or len(jars) != 1:
-        raise ValueError("Expected one NeqSim 3.31.0 wheel JAR")
+    if wheel.version != "3.32.0" or len(jars) != 1:
+        raise ValueError("Expected one NeqSim 3.32.0 wheel JAR")
     revision = json.loads((REFS / "sources.json").read_text())["neqsim"]
     classes = temp / "classes"
     classes.mkdir()

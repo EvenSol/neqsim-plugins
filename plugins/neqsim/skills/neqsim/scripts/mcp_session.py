@@ -14,10 +14,10 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.request import urlopen
 
-RELEASE = "3.31.0"
+RELEASE = "3.32.0"
 JAR_NAME = f"neqsim-mcp-server-{RELEASE}-runner.jar"
 JAR_URL = f"https://github.com/equinor/neqsim/releases/download/v{RELEASE}/{JAR_NAME}"
-SHA256 = "937959d051ab3689289839fc59e5f1d0595b6515d9966d9588220efc4141f20e"
+SHA256 = "8728eb842a094f2a673222eea2c8346e395aa5c5b6d5cd375bbc1f441b32c8e8"
 SDK_VERSION = "1.29.0"
 
 
@@ -113,6 +113,8 @@ async def open_session():
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
 
+    if not shutil.which("java"):
+        raise FileNotFoundError("Java 21+ not found on PATH")
     env = java_environment()
     server = StdioServerParameters(
         env=env,
@@ -121,6 +123,7 @@ async def open_session():
             "-Dfile.encoding=UTF-8",
             "-Dstdout.encoding=UTF-8",
             "-Dquarkus.profile=stdio",
+            "-Dquarkus.banner.enabled=false",
             "-Dquarkus.http.host=127.0.0.1",
             "-Dquarkus.http.port=0",
             "-jar",
@@ -156,11 +159,14 @@ async def main():
     action.add_argument("--list", action="store_true")
     action.add_argument("--describe", metavar="TOOL")
     action.add_argument("--call", metavar="TOOL", help="read JSON arguments from stdin")
+    parser.add_argument(
+        "--input", type=Path, help="read the JSON arguments from this file, not stdin"
+    )
     args = parser.parse_args()
     if args.call:
         try:
-            arguments = read_arguments(args.call)
-        except ValueError as exc:
+            arguments = read_arguments(args.call, source=args.input)
+        except (ValueError, OSError) as exc:
             parser.error(str(exc))
     async with open_session() as session:
         tools = await available_tools(session)
@@ -234,7 +240,7 @@ def _decode(value):
 
 
 def _validate_batch_case(case, default_flash):
-    # NeqSim 3.31.0 NeqSimTools.runBatch passes cases through unchanged.
+    # NeqSim 3.32.0 NeqSimTools.runBatch passes cases through unchanged.
     # BatchRunner.mergeJsonObjects overlays each object on the base flash.
     # Only FlashRunner.run fields are consumed here. In particular a sibling
     # temperatureUnit is ignored and a bare temperature is read as kelvin.
@@ -286,13 +292,14 @@ def _number(value):
 
 
 def _hydrate_request(spec):
-    """Guard the nested 3.31.0 FlowAssuranceRunner.runHydrateRiskMap binding.
+    """Guard the nested 3.32.0 FlowAssuranceRunner.runHydrateRiskMap binding.
 
     The advertised outer schema cannot describe which settings the chosen
-    analysis reads. Revisit this list when updating the runner pin.
+    analysis reads. Revisit this list when updating the runner pin. The
+    3.32.0 runner rejects the same models, fields and analysisConfig itself.
+    Checking here stops the request before Java starts.
     """
-    # createFluid silently falls back to SRK for unknown names. Do not
-    # rewrite aliases (including CPA-SRK) or accept an ignored inhibitor.
+    # Do not rewrite aliases (including CPA-SRK) or accept an ignored inhibitor.
     model = spec.get("model", "SRK")
     if not isinstance(model, str) or model.upper() not in (
         "SRK",
@@ -302,10 +309,10 @@ def _hydrate_request(spec):
         "PCSAFT",
         "UMRPRU",
     ):
-        raise ValueError("Unsupported hydrateRiskMap model for NeqSim 3.31.0")
+        raise ValueError("Unsupported hydrateRiskMap model for NeqSim 3.32.0")
     if "analysisConfig" in spec and spec["analysisConfig"] != {}:
         raise ValueError(
-            "hydrateRiskMap ignores analysisConfig in 3.31.0. "
+            "hydrateRiskMap does not apply analysisConfig in 3.32.0. "
             "Supply a confirmed molar feed including any inhibitor in components."
         )
     unknown = spec.keys() - {
@@ -349,7 +356,7 @@ def _hydrate_request(spec):
 
 
 def _hydrate_points(spec):
-    """Use the 3.31.0 mapper's distance of zero for a single point."""
+    """Use the 3.32.0 mapper's distance of zero for a single point."""
     if "profilePoints" in spec:
         if "pressure_bara" in spec or "temperature_C" in spec:
             raise ValueError(
@@ -401,7 +408,7 @@ def validate_arguments(name, arguments):
 def check_flash_fields(name, arguments, tool):
     """Check the discovered tool signature before sending any tool calls.
 
-    The 3.31.0 MCP binding can ignore extra fields such as mixingRule.
+    The 3.32.0 runFlash and getPhaseEnvelope tools do not advertise mixingRule.
     Use the actual discovery result so a newer runner can advertise more
     options. Do not strip a field or silently substitute the server default.
     """
@@ -432,9 +439,23 @@ def check_flash_fields(name, arguments, tool):
             raise ValueError(f"Expected text for {name} field {key}")
 
 
-def read_arguments(name, *, batch=False):
-    """Check all stdin arguments before starting a server or dispatching case one."""
-    data = load_record(sys.stdin.read())
+def read_arguments(name, *, batch=False, source=None):
+    """Check all arguments before starting a server or dispatching case one.
+
+    The JSON comes from stdin, or from a UTF-8 file named with --input. A
+    file also works in shells without input redirection, such as PowerShell.
+    """
+    if source is not None:
+        text = Path(source).read_text(encoding="utf-8-sig")
+    elif sys.stdin.isatty():
+        text = ""
+    else:
+        text = sys.stdin.read().lstrip("\ufeff")
+    if not text.strip():
+        raise ValueError(
+            "No tool arguments received. Send them as JSON on stdin or with --input FILE."
+        )
+    data = load_record(text)
     if batch:
         if not isinstance(data, list) or not data:
             raise ValueError(
@@ -562,7 +583,7 @@ def _batch_failed(payload, batch):
 def _incomplete_envelope(payload):
     """Check the response contract, without deciding whether a curve is physical.
 
-    PhaseEnvelopeRunner in 3.31.0 can return success and a warning for
+    PhaseEnvelopeRunner in 3.32.0 can return success and a warning for
     zero points. Never present that or a trimmed curve as a completed run.
     """
     data = payload.get("data")
@@ -594,7 +615,7 @@ def _incomplete_envelope(payload):
 
 
 def _incomplete_hydrate_map(payload):
-    # FlowAssuranceRunner 3.31.0 flags an entirely unknown profile, but a
+    # FlowAssuranceRunner 3.32.0 flags an entirely unknown profile, but a
     # partially unknown profile may still carry a passing quality gate.
     data = payload.get("data")
     if payload.get("status") != "success" or not isinstance(data, dict):
@@ -631,7 +652,7 @@ def _incomplete_hydrate_map(payload):
 def _hydrate_mismatch(payload, requested):
     """Reconcile the returned stations and summary with the original request.
 
-    HydrateRiskMapper echoes each station in insertion order. Its 3.31.0
+    HydrateRiskMapper echoes each station in insertion order. Its 3.32.0
     subcooling_C is actual minus equilibrium. Cross-check those reported
     fields only. Leave the equilibrium and risk thresholds to NeqSim.
     """

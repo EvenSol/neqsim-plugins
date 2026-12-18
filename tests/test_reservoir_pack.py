@@ -51,7 +51,7 @@ class ReservoirPackTest(unittest.TestCase):
     def test_tieback_rebuild_after_invalid_scenario(self):
         # This is the skill's local Java API example. No OPM executable or
         # forecast action is implied by successful JPype execution.
-        self.assertEqual(version("neqsim"), "3.31.0")
+        self.assertEqual(version("neqsim"), "3.32.0")
         with contextlib.redirect_stdout(io.StringIO()):
             demo = runpy.run_path(str(self.package / "examples/tieback.py"))
         self.assertTrue(

@@ -160,7 +160,7 @@ authenticate the author or prove a particular client selected the workflow.
 This option covers the three case 01 temperatures only. It does not run
 the 22-point experiment. Use a new evaluator ID. If the sender already
 works offline (`NEQSIM_OFFLINE=1`) and local JPype is permitted, run
-from the session skill directory with Python 3.12 and `neqsim==3.31.0`.
+from the session skill directory with Python 3.12 and `neqsim==3.32.0`.
 
 ```sh
 python scripts/replay_water.py --capture wet-gas.json --trial ID --allow-offline-jpype

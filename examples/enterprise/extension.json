@@ -4,9 +4,9 @@
   "agent": "wet-gas-study",
   "private_skill": "feed-mapper",
   "route": "local",
-  "engine": "3.31.0",
+  "engine": "3.32.0",
   "public": [
-    ["neqsim-community-agents", "agent", "pvt-agent", "1d5e2aa13bdae0127a9dcb0038cc263d002c807c"],
-    ["neqsim-community-skills", "skill", "neqsim-fluid-quality-check", "aecd55b6735a9339c48219e8b81ebf5548623842"]
+    ["neqsim-community-agents", "agent", "pvt-agent", "22c0735c569d16b18e1fd0c05c67c78a626eeb49"],
+    ["neqsim-community-skills", "skill", "neqsim-fluid-quality-check", "d3b5a597f6a3f14c3f2bc44e31ecd7f817092c9d"]
   ]
 }

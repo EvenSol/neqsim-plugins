@@ -26,7 +26,7 @@ TOOL = "runFlowAssurance"
 
 
 def contract(raw):
-    """The client records the caller's input. 3.31.0 does not echo the feed."""
+    """The client records the caller's input, not the feed echoed by 3.32.0."""
     arguments = load_record(raw.decode("utf-8"))
     validate_arguments(TOOL, arguments)
     if set(arguments) != {"flowAssuranceJson"}:

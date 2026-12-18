@@ -169,7 +169,7 @@ def check_native_batch(scripts, example):
     assert failed["summary"]["failedCaseIndices"] == [1]
     assert [r["status"] for r in failed["results"]] == ["success", "error", "success"]
 
-    # The 3.31.0 default response limit trims this study when sent as
+    # The 3.32.0 default response limit trims this study when sent as
     # one call. Plan groups up front, including a short final group.
     with TemporaryDirectory() as tmp:
         output = Path(tmp) / "study.jsonl"
@@ -401,7 +401,7 @@ def main():
             assert json.loads(run(*history, "init")) == {"schema_version": 1}
             assert json.loads(run(*history, "search", "separation")) == []
         result = json.loads(run(sys.executable, scripts / "flash.py"))
-        assert result["neqsim_python_version"] == "3.31.0"
+        assert result["neqsim_python_version"] == "3.32.0"
         example = scripts.parent / "references/methane-water.json"
         with example.open() as args:
             response = json.loads(
@@ -570,8 +570,8 @@ def main():
         properties = archive.read(
             "neqsim/servers/neqsim-mcp-server.properties"
         ).decode()
-        assert "version=3.31.0\n" in properties
-        assert "jar=neqsim-mcp-server-3.31.0-runner.jar\n" in properties
+        assert "version=3.32.0\n" in properties
+        assert "jar=neqsim-mcp-server-3.32.0-runner.jar\n" in properties
     checker = FluidQualityChecker(required_components=("methane", "water"))
     assert checker.check(result["feed_mole_fraction"]).is_usable
     assert not checker.check({"methane": 0.9, "water": -0.1}).is_usable
@@ -637,6 +637,7 @@ def main():
         "test_flow_runner.py",
         "test_reservoir_pack.py",
         "test_mcp_status.py",
+        "test_report_issue.py",
         "test_offline_replay.py",
         "benchmark_session.py",
         "test_gas_water.py",

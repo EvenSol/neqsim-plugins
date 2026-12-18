@@ -5,9 +5,22 @@ environment provided by the host. For a cloud session, that environment can
 be a cloud sandbox. It does not imply execution on the user's laptop.
 Do not enter confidential data unless that environment is approved.
 
-The public package contains no calculation endpoint. Install Python 3.12,
-Java 21, mcp==1.29.0 and neqsim==3.31.0 in the executor. In the installed
-skill directory, run the following commands using a writable output path.
+The public package contains no calculation endpoint. The MCP route needs
+only Python 3.10 or newer and Java 21 or newer in the executor, and no Python
+packages. It was run here with Python 3.11, 3.12 and 3.13. Install
+neqsim==3.32.0 for the direct Python route and the field study, and
+mcp==1.29.0 only for multi-call SDK sessions. To see what a host has, run
+
+```sh
+python scripts/mcp_stdio.py --doctor
+```
+
+It prints the Java found and its version, whether the verified runner is
+cached, the installed neqsim wheel and a `next_steps` list, and exits 0 only
+when the MCP route is ready. When Java, the runner or the wheel is missing,
+each command prints one line that names it and says that nothing was
+calculated. In the installed skill directory, run the following commands
+using a writable output path.
 
 ```sh
 python scripts/local_first.py runFlash < references/methane-water.json
@@ -44,23 +57,25 @@ python scripts/e300_case.py save references/e300-train.json references/e300-trai
 python scripts/e300_case.py run train.case.json
 ```
 
-The 0.1.14 package's stable 3.31.0 runner uses a private temporary deck
-during the final command. [NeqSim merge c8fc8749](https://github.com/equinor/neqsim/commit/c8fc8749f48e7edbf29d5e798e5c111be75ee049)
-combines the checksum-verified embedded E300 envelope from
+By default the 0.1.15 package's pinned 3.32.0 runner uses a private temporary
+deck during the final command. NeqSim 3.32.0 includes
+[merge c8fc8749](https://github.com/equinor/neqsim/commit/c8fc8749f48e7edbf29d5e798e5c111be75ee049),
+which combines the checksum-verified embedded E300 envelope from
 [merge d2f1fe7e](https://github.com/equinor/neqsim/commit/d2f1fe7e41bef87d8933e5791f0a3e05de3ee775)
-with MCP preflight validation for the default and named fluids. With an
-explicitly staged runner built from c8fc8749, use
-`run train.case.json --inline-e300`. Inline mode sends each verified deck as
+with MCP preflight validation for the default and named fluids. The pinned
+runner therefore also accepts
+`run train.case.json --inline-e300`. With it the connected train and the
+two-fluid mixer example gave the same report in path and inline mode.
+Inline mode sends each verified deck as
 `{"text": "...", "sha256": "..."}` inside the canonical process JSON. It does
 not create a temporary deck and never retries through path-based mode if the
 runner rejects the contract.
 
-Set `NEQSIM_MCP_JAR` only to an operator-trusted runner. CI builds c8fc8749
-unchanged and retains the runner, its checksum and path-versus-inline evidence
-for 14 days. That artifact is qualification evidence, not an official release.
-The 0.1.13 default remains path-based until an independently versioned,
-checksum-pinned MCP runner is published, so existing installations continue
-to work unchanged. Fresh ChatGPT, Claude and Copilot installs remain a separate
+Set `NEQSIM_MCP_JAR` only to an operator-trusted runner. CI still builds
+c8fc8749 unchanged and retains the runner, its checksum and path-versus-inline
+evidence for 14 days. That artifact is qualification evidence, not an official
+release. The default stays path-based in 0.1.15, so existing installations
+continue to work unchanged. Fresh ChatGPT, Claude and Copilot installs remain a separate
 qualification step; runner-level and archive-level comparisons do not claim
 signed-in cross-client acceptance.
 
@@ -80,14 +95,14 @@ candidate runner into an official release.
 
 Transfer only `train.case.json` to a fresh session with the same release. It contains
 the entire fluid definition. Run the second command again or use
-[export and revise](../plugins/neqsim/skills/neqsim/SKILL.md#reuse-a-standalone-e300-fluid-in-another-session)
+[export and revise](../plugins/neqsim/skills/neqsim/references/e300-cases.md)
 to change equipment conditions without the source deck. Use plain UTF-8 XML without
 declarations, nested properties or directives. JSON uses a process array and a type
 field for each element. Unknown fields, ambiguous connections and incompatible units
 fail before launching Java. Existing compact feeds and single separators remain valid.
 A saved connected case requires a plugin with connected equipment support.
 
-At 80 °C and 50 bara with 10,000 kg/h feed, the 3.31.0 reference gives
+At 80 °C and 50 bara with 10,000 kg/h feed, the 3.32.0 reference gives
 259.3764 kg/h of LP gas at 10 bara after heating to 370 K.
 The regression compares material and energy flows across both separators, the
 valve and heater, ending before recompression. Raising isentropic efficiency from
@@ -125,7 +140,8 @@ python scripts/e300_case.py run reduced.case.json
 
 The test checks the native Java mixer temperature, gas rate, total mass, four
 component balances and adiabatic energy balance. It deletes the supplied deck
-copies before replay. Values above are regression references for 3.31.0.
+copies before replay. Values above are regression references for 3.32.0
+and are unchanged from 3.31.0.
 
 Use a unique lowercase alias starting with a letter and up to 47 additional
 letters, digits, underscores or hyphens. Omit fluidRef for the default deck.
@@ -156,7 +172,7 @@ python scripts/e300_case.py unpack plant.case.json plant
 
 The new directory contains process.json, default.e300 and fluid-oil.e300.
 Keep them together and run the following Java code from that directory with
-NeqSim 3.31.0 on the classpath. The JVM resolves relative deck paths from
+NeqSim 3.32.0 on the classpath. The JVM resolves relative deck paths from
 its working directory. Use the self-contained case for transfer to a plugin.
 
 ```java

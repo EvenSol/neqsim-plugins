@@ -266,9 +266,9 @@ def review_fixture(study, prepare_lab_study):
 
 def run(output):
     wheel = distribution("neqsim")
-    if wheel.version != "3.31.0":
-        raise ValueError("Expected the pinned NeqSim 3.31.0 wheel")
-    jar = Path(wheel.locate_file("neqsim/lib/neqsim-3.31.0.jar"))
+    if wheel.version != "3.32.0":
+        raise ValueError("Expected the pinned NeqSim 3.32.0 wheel")
+    jar = Path(wheel.locate_file("neqsim/lib/neqsim-3.32.0.jar"))
     with TemporaryDirectory() as tmp:
         pack = Path(tmp)
         with ZipFile(ROOT / "dist/neqsim.zip") as session, ZipFile(

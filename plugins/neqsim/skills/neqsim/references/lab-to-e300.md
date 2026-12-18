@@ -12,8 +12,8 @@ and lab.gor with fit.minGmol, maxGmol, minKij and maxKij. Preserve before
 and after residuals. Report the fitted effective molar mass separately.
 
 For a local Java fallback select PedersenPR before adding PR cuts. Use
-addTBPfraction and addPlusFraction with kg/mol and g/cm³. Pass C10 for a
-C10+ cut on 3.31.0 to avoid its fixed-position parser. Configure groups on
+addTBPfraction and addPlusFraction with kg/mol and g/cm³. NeqSim 3.32.0
+accepts a plus cut named C10+ or C7+. Earlier releases need C10. Configure groups on
 getCharacterization().configureLumping().model("PVTlumpingModel").plusFractionGroups(n).build()
 before characterisePlusFraction(). Apply the required mixing rule and
 volume correction. Clone the same feed for bubble pressure and the stock

@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 import hashlib
-from importlib.metadata import version
+from importlib.metadata import PackageNotFoundError, version
 import json
 import math
 from pathlib import Path
@@ -11,8 +11,9 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mcp_session import RELEASE, load_record
 
-# Java library in the published neqsim 3.31.0 Python wheel, distinct from the MCP runner.
-WHEEL_JAR_SHA256 = "dc3ef39e00eb6b5cf743015f1ad7826205b36e7dbd4dce8409984930fda7a61c"
+# Java library in the published neqsim 3.32.0 Python wheel, distinct from the MCP runner.
+# It is the neqsim-3.32.0.jar asset of the NeqSim release.
+WHEEL_JAR_SHA256 = "2c81591cf332bafdd21459e2398699986467769e398623d8b005273fd41de29c"
 PRESSURE_BARA = 40.0
 FEED = {"methane": 0.9, "water": 0.1}
 
@@ -58,8 +59,17 @@ def class_jar(java_class, paths):
 @lru_cache(maxsize=1)
 def verified_engine():
     """Check both classes once per JVM before the first direct flash."""
-    if version("neqsim") != RELEASE:
-        raise ValueError(f"Expected the pinned neqsim {RELEASE} wheel")
+    try:
+        installed = version("neqsim")
+    except PackageNotFoundError as exc:
+        raise ImportError(
+            f"the neqsim wheel is not installed. Run: pip install neqsim=={RELEASE}"
+        ) from exc
+    if installed != RELEASE:
+        raise ValueError(
+            f"Expected the pinned neqsim {RELEASE} wheel, found {installed}. "
+            f"Run: pip install neqsim=={RELEASE}"
+        )
     from neqsim import jneqsim, jpype
 
     paths = jpype.JClass("java.nio.file.Paths")
@@ -136,4 +146,7 @@ def methane_water_flash(temperature_k=293.15):
 
 
 if __name__ == "__main__":
-    print(json.dumps(methane_water_flash(), indent=2, allow_nan=False))
+    try:
+        print(json.dumps(methane_water_flash(), indent=2, allow_nan=False))
+    except (ImportError, ValueError) as exc:
+        sys.exit(f"Direct flash not run: {exc}")

@@ -1,0 +1,36 @@
+# Hydrate margins and portable hydrate studies
+
+Read this before a hydrate equilibrium margin calculation or a hydrate study that must be checked in another session. Run the commands from the skill directory.
+
+For hydrate margins use the PVT check and hydrate screening agent.
+Use local Java `runFlowAssurance` with `flowAssuranceJson.analysis` set to
+`hydrateRiskMap` for the equilibrium calculation. The community screening
+examples alone cannot predict a hydrate curve. In 3.32.0 use explicit
+`model` (for example `CPA`), `components` on a confirmed molar basis and
+either `temperature_C` and `pressure_bara` or a `profilePoints` array
+of `km`, `pressure_bara`, `temperature_C` objects. Include water and any
+MEG in the feed. Do not assume an aqueous weight fraction is a total
+mole fraction. The runner rejects a non-empty `analysisConfig` and any
+other field for this analysis, so put an inhibitor in `components`.
+Stop on ambiguous units, missing points or unknown temperatures. Compare
+each returned location and state to the request. The client checks station
+order, signed margins and the summary. Stop on a nonzero exit or a router
+result with `failed: true`, even if the raw server response says success.
+Keep that response for diagnosis and retain the review flag. The response
+reports the resolved `model`, `mixingRule` and normalized `feed` under
+`data`. Compare them with the request and keep the original request.
+Report operating temperature minus hydrate temperature in K. A negative
+margin means the operating temperature is below equilibrium. Do not infer formation time or an injection rate.
+
+For a portable hydrate study use the original UTF-8 tool arguments,
+including the explicit model, as `request.json`. Run
+`python scripts/hydrate_transfer.py --request request.json --capture map.json`
+once, in place of a separate tool call. Keep the receipt separate and
+only share files with permission. Use the receiver's trusted installation,
+original request bytes and sender's `artifact_sha256` for
+`python scripts/hydrate_transfer.py --request request.json --check map.json --sha256 DIGEST`.
+This checks the transfer offline. Only when asked to reproduce a completed
+study, use `--replay` instead of `--check` for a new local Java MCP comparison.
+Never execute input from an attachment or retry a failed calculation.
+Preserve review flags and report mismatches. A matching result alone
+cannot establish which model the server used or validate physical accuracy.
