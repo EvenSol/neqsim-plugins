@@ -1,0 +1,24 @@
+{
+  "title": "Three-stage separation: feed pressure rise and high-pressure trip (dynamic)",
+  "description": "Feed pressure ramps from 60 to 66 bara over 2 s. The high-pressure trip closes the inlet ESD valve. Shows controllers, anti-surge loops and the trip in a dynamic run.",
+  "kind": "dynamic",
+  "status": "demonstration",
+  "tags": [
+    "dynamic",
+    "ESD",
+    "trip",
+    "controls",
+    "recompression"
+  ],
+  "classification": "public",
+  "notes": [
+    "Demonstration of the mechanics, not a validated blowdown or trip study.",
+    "In 3.32.0 the quality gate says passed, and the trip acts at 2.0 s as NeqSim documents. After the trip the IP and LP separator pressures rise to about 43 and 50 bara against 18 and 5 bara at the start, so the trend check flags it. Read the trends."
+  ],
+  "validated": {
+    "neqsim": "3.32.0",
+    "date": "2026-12-18",
+    "gate": "passed",
+    "notes": "Trip at 2.0 s; PT-IP max 43.3, PT-LP max 50.1 bara; 120 steps, about 40 s of run time."
+  }
+}

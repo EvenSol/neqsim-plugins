@@ -1,0 +1,160 @@
+{
+  "name": "Two-stage separation with pressure and level control (dynamic-ready)",
+  "fluid": {
+    "model": "SRK",
+    "temperature": 323.15,
+    "pressure": 60.0,
+    "mixingRule": "classic",
+    "components": {
+      "nitrogen": 0.005,
+      "CO2": 0.015,
+      "methane": 0.6,
+      "ethane": 0.08,
+      "propane": 0.05,
+      "i-butane": 0.015,
+      "n-butane": 0.025,
+      "n-pentane": 0.02,
+      "n-hexane": 0.03,
+      "nC10": 0.16
+    }
+  },
+  "process": [
+    {
+      "type": "Stream",
+      "name": "Feed",
+      "properties": {
+        "flowRate": [
+          60000,
+          "kg/hr"
+        ],
+        "temperature": [
+          50.0,
+          "C"
+        ],
+        "pressure": [
+          60.0,
+          "bara"
+        ]
+      }
+    },
+    {
+      "type": "Separator",
+      "name": "HP",
+      "inlet": "Feed",
+      "properties": {
+        "internalDiameter": 2.2,
+        "separatorLength": 6.0
+      }
+    },
+    {
+      "type": "ThrottlingValve",
+      "name": "HP gas valve",
+      "inlet": "HP.gasOut",
+      "properties": {
+        "outletPressure": [
+          40.0,
+          "bara"
+        ],
+        "cv": 300
+      }
+    },
+    {
+      "type": "ThrottlingValve",
+      "name": "HP liquid valve",
+      "inlet": "HP.liquidOut",
+      "properties": {
+        "outletPressure": [
+          10.0,
+          "bara"
+        ],
+        "cv": 120
+      }
+    },
+    {
+      "type": "Separator",
+      "name": "LP",
+      "inlet": "HP liquid valve.outlet",
+      "properties": {
+        "internalDiameter": 2.0,
+        "separatorLength": 5.0
+      }
+    },
+    {
+      "type": "ThrottlingValve",
+      "name": "LP gas valve",
+      "inlet": "LP.gasOut",
+      "properties": {
+        "outletPressure": [
+          2.0,
+          "bara"
+        ],
+        "cv": 200
+      }
+    },
+    {
+      "type": "ThrottlingValve",
+      "name": "LP liquid valve",
+      "inlet": "LP.liquidOut",
+      "properties": {
+        "outletPressure": [
+          2.0,
+          "bara"
+        ],
+        "cv": 80
+      }
+    }
+  ],
+  "controlPhilosophy": {
+    "description": "Pressure controllers on the gas outlet valves and level controllers on the liquid outlet valves of both separators.",
+    "loops": [
+      {
+        "tag": "PIC-HP",
+        "measurement": "pressure_bara",
+        "source": "HP.gasOut",
+        "setpoint": 60.0,
+        "actuator": "HP gas valve",
+        "kp": 2,
+        "ti_seconds": 30,
+        "reverseActing": true,
+        "minOutput": 0,
+        "maxOutput": 100
+      },
+      {
+        "tag": "LIC-HP",
+        "measurement": "levelFraction",
+        "source": "HP",
+        "setpoint": 0.5,
+        "actuator": "HP liquid valve",
+        "kp": 25,
+        "ti_seconds": 60,
+        "reverseActing": false,
+        "minOutput": 0,
+        "maxOutput": 100
+      },
+      {
+        "tag": "PIC-LP",
+        "measurement": "pressure_bara",
+        "source": "LP.gasOut",
+        "setpoint": 10.0,
+        "actuator": "LP gas valve",
+        "kp": 2,
+        "ti_seconds": 30,
+        "reverseActing": true,
+        "minOutput": 0,
+        "maxOutput": 100
+      },
+      {
+        "tag": "LIC-LP",
+        "measurement": "levelFraction",
+        "source": "LP",
+        "setpoint": 0.5,
+        "actuator": "LP liquid valve",
+        "kp": 25,
+        "ti_seconds": 60,
+        "reverseActing": false,
+        "minOutput": 0,
+        "maxOutput": 100
+      }
+    ]
+  }
+}

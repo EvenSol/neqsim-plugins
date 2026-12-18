@@ -1,0 +1,44 @@
+{
+  "title": "Two-stage gas compression and export conditioning",
+  "description": "Lean gas from 20 bara to 150 bara: suction scrubber, two compression stages with intercooling and an export cooler.",
+  "kind": "steady",
+  "status": "tested",
+  "tags": [
+    "compression",
+    "gas",
+    "export",
+    "SRK"
+  ],
+  "classification": "public",
+  "parameters": [
+    {
+      "set": "stage 2.outletPressure=180:bara",
+      "description": "export pressure"
+    },
+    {
+      "set": "feed.flowRate=120000:kg/hr",
+      "description": "gas rate"
+    },
+    {
+      "set": "export cooler.outTemperature=30:C",
+      "description": "export temperature"
+    }
+  ],
+  "validated": {
+    "neqsim": "3.32.0",
+    "date": "2026-12-18",
+    "gate": "passed",
+    "notes": "Compressors use a fixed polytropic efficiency, no performance map."
+  },
+  "source": "EvenSol/neqsim-plugins",
+  "processSha256": "89b14ae39a8601709d2bc6f77088dbcc464cf17877878bf7dbf7507e068db1f2",
+  "drawioFor": "89b14ae39a8601709d2bc6f77088dbcc464cf17877878bf7dbf7507e068db1f2",
+  "drawingReview": {
+    "neqsim": "3.32.0",
+    "sheets": [
+      "Sheet 1 (gas-compression-export): clean"
+    ],
+    "blocking": false
+  },
+  "drawingKnownIssues": "Compressor labels read 'P = x MW': that is shaft power, not pressure. The checker's PHASE_SIDE warnings on streams 3 and 7 are false alarms (zero-flow streams typed as vapour)."
+}

@@ -1,0 +1,45 @@
+{
+  "title": "Three-stage separation with recompression, controls and ESD trip",
+  "description": "NeqSim's own 22-unit example: HP, IP and LP separators, heated condensate flash, two recompression trains with anti-surge, level controllers and a high-pressure trip on the inlet.",
+  "kind": "steady",
+  "status": "tested",
+  "tags": [
+    "separation",
+    "recompression",
+    "compressor",
+    "controls",
+    "ESD",
+    "large"
+  ],
+  "classification": "public",
+  "parameters": [
+    {
+      "set": "Feed.flowRate=45000:kg/hr",
+      "description": "feed rate"
+    },
+    {
+      "set": "Reboiler.outTemperature=343.15:K",
+      "description": "stabiliser temperature"
+    }
+  ],
+  "validated": {
+    "neqsim": "3.32.0",
+    "date": "2026-12-18",
+    "gate": "passed",
+    "notes": "Copied from the NeqSim repository (examples/process-json). Reports a MIXER_PRESSURE_MISMATCH warning for the Export mixer (54.3 against 55.0 bara). The reply is truncated unless includeStreamSummary is set, which `run` does."
+  },
+  "source": "equinor/neqsim examples/process-json",
+  "processSha256": "c86b910b9752c1e585e004e37e55b5ee143f0d463cf59b576fee84395e112374",
+  "drawioFor": "c86b910b9752c1e585e004e37e55b5ee143f0d463cf59b576fee84395e112374",
+  "drawingReview": {
+    "neqsim": "3.32.0",
+    "sheets": [
+      "Sheet 1 (three-stage-separation-recompression - Separation and liquids (1 of 2)): 2 CROSSING; repaired with spacing x1.25",
+      "Sheet 2 (three-stage-separation-recompression - Separation and liquids (2 of 2)): 2 CROSSING; repaired with spacing x1.25",
+      "Sheet 3 (three-stage-separation-recompression - Gas (1 of 2)): 1 CROSSING",
+      "Sheet 4 (three-stage-separation-recompression - Gas (2 of 2)): 1 CROSSING; repaired with spacing x1.25"
+    ],
+    "blocking": false
+  },
+  "drawingKnownIssues": "Independent review: on sheets 1 and 2 the gas and liquid lines of each separator cross because the exporter stacks the boundary connectors liquid above gas; streams 12 and 13 at the stabiliser flash outlets overlap on one line with one arrowhead and no junction dot; the Export mixer on sheet 4 has no junction dot; recycle returns have no arrowhead on the long segment. All units and all sheet cross-references match the process JSON."
+}
