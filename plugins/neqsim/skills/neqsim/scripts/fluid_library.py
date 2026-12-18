@@ -167,7 +167,12 @@ def cmd_show(args):
     comp = composition(m)
     print("\nComposition (mole fraction):")
     print(table([[k, f"{v:.6g}"] for k, v in comp.items()], ["Component", "z"]))
-    if "characterization" in m:
+    if m["format"] == "lab-json":
+        print("\nNot characterized yet. Route the study first and read the PVT workflows:\n"
+              f"  python scripts/route.py \"characterize {args.name} to PVT data\"\n"
+              "The MCP characterizeFluid tool needs a bubble point and fails for gases and condensates;\n"
+              "use the local route in references/lab-to-e300.md for those (NeqSim 3.32.0).")
+    if "characterization" in m and "tbpModel" in m["characterization"]:
         ch = m["characterization"]
         print(f"\nCharacterization: {ch['tbpModel']}; {ch['lumping']}; {ch['tuning']}")
         print(f"  C6 cut {ch['c6Cut']['gMol']} g/mol, {ch['c6Cut']['densityGcm3']} g/cm3 ({ch['c6Cut']['basis']})")

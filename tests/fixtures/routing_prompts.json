@@ -1,0 +1,176 @@
+{
+ "about": "Prompts for checking Step 0 routing. `study` prompts should be routed; `exempt` prompts should not need routing (SKILL.md). `expect` ids must appear in route.py output, `forbid` ids must not. `known_gap` marks an expectation the router does not meet at the pinned catalog: it is reported, not failed; move it to `pass` when fixed. Expectations are the author's judgement, review them before relying on them.",
+ "pinned_catalog": "neqsim-community-agents 22c0735, neqsim-community-skills d3b5a59, neqsim 1c7032b",
+ "prompts": [
+  {
+   "id": "char-gas",
+   "prompt": "do fluid characterization and PVT simulation for the reservoir wet gas",
+   "expect": [
+    "pvt-agent",
+    "fluid-characterization-agent"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "char-oil",
+   "prompt": "characterize this oil sample from a PVT report with Pedersen",
+   "expect": [
+    "fluid-characterization-agent"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "qc-sample",
+   "prompt": "check composition of this contaminated PVT sample",
+   "expect": [
+    "pvt-agent"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "envelope",
+   "prompt": "report the natural gas phase envelope",
+   "expect": [
+    "pvt-agent"
+   ],
+   "forbid": [
+    "fluid-characterization-agent"
+   ],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "hydrate",
+   "prompt": "hydrate equilibrium margin for the export gas at 80 bara",
+   "expect": [
+    "hydrate-screening-agent"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "wax",
+   "prompt": "wax appearance temperature for this waxy crude",
+   "expect": [
+    "flow-assurance-engineer-agent"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "sep-train",
+   "prompt": "size a three stage separator train and compress to export",
+   "expect": [
+    "process-engineer-agent"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "tie-in",
+   "prompt": "can the platform handle production from the new well tie-in",
+   "expect": [
+    "reservoir-to-facility-screening-agent"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "optimise",
+   "prompt": "optimise the export compressor within the capacity limit and produce a report",
+   "expect": [
+    "production-optimization-agent",
+    "process-study-report"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "teg",
+   "prompt": "TEG dehydration water dew point of the sales gas",
+   "expect": [
+    "teg-dehydration-agent"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "amine",
+   "prompt": "amine treating for H2S removal",
+   "expect": [
+    "neqsim-acid-gas-treating"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "gas-lift",
+   "prompt": "gas lift versus ESP for this well",
+   "expect": [
+    "artificial-lift-agent"
+   ],
+   "forbid": [],
+   "status": "known_gap",
+   "class": "study"
+  },
+  {
+   "id": "ccs",
+   "prompt": "CO2 transport pipeline phase behaviour for CCS",
+   "expect": [
+    "ccs-transport-agent"
+   ],
+   "forbid": [],
+   "status": "known_gap",
+   "class": "study"
+  },
+  {
+   "id": "flowline-narrow",
+   "prompt": "flow assurance screening for a subsea flowline",
+   "expect": [
+    "flow-assurance-engineer-agent"
+   ],
+   "forbid": [
+    "production-optimization-agent"
+   ],
+   "status": "known_gap",
+   "class": "study"
+  },
+  {
+   "id": "flash",
+   "prompt": "flash methane and water at 20 C and 50 bara",
+   "expect": [],
+   "forbid": [],
+   "status": "pass",
+   "class": "exempt"
+  },
+  {
+   "id": "concept",
+   "prompt": "explain what an equation of state is",
+   "expect": [],
+   "forbid": [],
+   "status": "pass",
+   "class": "exempt"
+  },
+  {
+   "id": "plugin-help",
+   "prompt": "what does the NeqSim plugin do",
+   "expect": [],
+   "forbid": [],
+   "status": "pass",
+   "class": "exempt"
+  }
+ ]
+}
