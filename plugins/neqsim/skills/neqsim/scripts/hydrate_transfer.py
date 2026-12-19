@@ -4,9 +4,9 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import shutil
 import sys
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -26,7 +26,7 @@ TOOL = "runFlowAssurance"
 
 
 def contract(raw):
-    """The client records the caller's input, not the feed echoed by 3.32.0."""
+    """Keep exact request bytes separate from the runner's normalized feed."""
     arguments = load_record(raw.decode("utf-8"))
     validate_arguments(TOOL, arguments)
     if set(arguments) != {"flowAssuranceJson"}:
@@ -56,7 +56,9 @@ def contract(raw):
 def checked_result(response, arguments):
     payloads = stdio.checked_payloads(response, **response_context(TOOL, arguments))
     if payloads is None:
-        raise ValueError("Incomplete or failed hydrate response")
+        raise ValueError(
+            "Incomplete or failed hydrate response. Check feed, model, mixing rule and stations."
+        )
     return next(p for p in payloads if isinstance(p, dict))
 
 

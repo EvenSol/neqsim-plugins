@@ -291,6 +291,32 @@ def _number(value):
     return type(value) in (int, float) and -math.inf < value < math.inf
 
 
+# Pinned 3.32.0 wire identities from FlowAssuranceRunner.createFluid,
+# FluidDefaults.resolveMixingRule and EosMixingRuleType. These are checks
+# on the returned metadata only. Never change the user's dispatch.
+_HYDRATE_MODELS = {
+    "SRK": ("SRK-EOS", "CLASSIC"),
+    "PR": ("PR-EOS", "CLASSIC"),
+    "CPA": ("CPAs-SRK-EOS-statoil", "CLASSIC_TX_CPA"),
+    "GERG2008": ("GERG2008-EOS", "CLASSIC"),
+    "PCSAFT": ("PCSAFT-EOS", "CLASSIC"),
+    "UMRPRU": ("UMR-PRU-MC-EoS", "HV"),
+}
+_RULE_IDS = {
+    "NO": 1,
+    "CLASSIC": 2,
+    "CLASSIC_HV": 3,
+    "HV": 4,
+    "WS": 5,
+    "CPA_MIX": 7,
+    "CLASSIC_T": 8,
+    "CLASSIC_T_CPA": 9,
+    "CLASSIC_TX_CPA": 10,
+    "SOREIDE_WHITSON": 11,
+    "CLASSIC_T2": 12,
+}
+
+
 def _hydrate_request(spec):
     """Guard the nested 3.32.0 FlowAssuranceRunner.runHydrateRiskMap binding.
 
@@ -301,14 +327,7 @@ def _hydrate_request(spec):
     """
     # Do not rewrite aliases (including CPA-SRK) or accept an ignored inhibitor.
     model = spec.get("model", "SRK")
-    if not isinstance(model, str) or model.upper() not in (
-        "SRK",
-        "PR",
-        "CPA",
-        "GERG2008",
-        "PCSAFT",
-        "UMRPRU",
-    ):
+    if not isinstance(model, str) or model.upper() not in _HYDRATE_MODELS:
         raise ValueError("Unsupported hydrateRiskMap model for NeqSim 3.32.0")
     if "analysisConfig" in spec and spec["analysisConfig"] != {}:
         raise ValueError(
@@ -478,7 +497,7 @@ def response_context(name, arguments):
     if name == "runFlowAssurance":
         spec = _decode(arguments["flowAssuranceJson"])
         if spec.get("analysis") == "hydrateRiskMap":
-            return {"hydrate": _hydrate_points(spec)}
+            return {"hydrate": spec}
     return {}
 
 
@@ -649,7 +668,70 @@ def _incomplete_hydrate_map(payload):
     )
 
 
-def _hydrate_mismatch(payload, requested):
+def _hydrate_basis_matches(data, provenance, spec):
+    """Bind the resolved 3.32.0 fluid to the same request as the stations."""
+    model, default = _HYDRATE_MODELS[spec.get("model", "SRK").upper()]
+    rule = spec.get("mixingRule")
+    if rule is not None and not isinstance(rule, str):
+        return False
+    name = (rule or "").strip().upper() or default
+    number = _RULE_IDS.get(name)
+    if (
+        number is None
+        or data.get("model") != model
+        or provenance.get("model") != model
+        or provenance.get("thermodynamicModel") != model
+        or data.get("mixingRuleName") != name
+        or type(data.get("mixingRule")) is not int
+        or data["mixingRule"] != number
+        or provenance.get("mixingRule") != str(number)
+    ):
+        return False
+
+    feed = data.get("feed")
+    if not isinstance(feed, dict) or feed.get("basis") != "mole_fraction":
+        return False
+    fractions = feed.get("components")
+    amounts = spec["components"]
+    if not isinstance(fractions, dict) or len(fractions) != len(amounts):
+        return False
+    # ComponentInterface.getComponentNameFromAlias returns canonical names.
+    # Recognize common verified spellings only. Never pair by array order
+    # or silently merge two names that resolve to the same component.
+    aliases = {
+        "c1": "methane",
+        "c2": "ethane",
+        "c3": "propane",
+        "n2": "nitrogen",
+        "h2o": "water",
+        "ethylene glycol": "MEG",
+        "monoethylene glycol": "MEG",
+        "carbon dioxide": "CO2",
+        "nc4": "n-butane",
+        "ic4": "i-butane",
+    }
+    actual = {key.casefold(): value for key, value in fractions.items()}
+    if len(actual) != len(amounts):
+        return False
+    total = sum(float(value) for value in amounts.values())
+    if not math.isfinite(total) or total <= 0:
+        return False
+    for component, amount in amounts.items():
+        key = component.casefold()
+        value = actual.pop(aliases.get(key, key).casefold(), None)
+        # The runner divides moles by total moles. Allow relative summation
+        # roundoff only, so even a trace inhibitor cannot become zero.
+        if (
+            not _number(value)
+            or not 0 <= value <= 1
+            or (amount > 0 and value == 0)
+            or not math.isclose(value, amount / total, rel_tol=1e-12, abs_tol=0)
+        ):
+            return False
+    return True
+
+
+def _hydrate_mismatch(payload, spec):
     """Reconcile the returned stations and summary with the original request.
 
     HydrateRiskMapper echoes each station in insertion order. Its 3.32.0
@@ -681,6 +763,9 @@ def _hydrate_mismatch(payload, requested):
             ):
                 return True
     data = payload["data"]
+    if not _hydrate_basis_matches(data, provenance, spec):
+        return True
+    requested = _hydrate_points(spec)
     rows = data["profile"]
     if len(rows) != len(requested):
         return True

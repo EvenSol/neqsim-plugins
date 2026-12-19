@@ -2,15 +2,15 @@
 
 import asyncio
 import hashlib
-import os
-from copy import deepcopy
 import json
-from pathlib import Path
+import os
 import subprocess
 import sys
+import unittest
+from copy import deepcopy
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
@@ -119,9 +119,10 @@ class HydrateStudy(unittest.TestCase):
         ):
             for encoded in (spec, json.dumps(spec)):
                 validate_arguments(TOOL, {"flowAssuranceJson": encoded})
-        with patch("mcp_session.sdk_supported") as sdk, patch.object(
-            local_first, "direct_lab"
-        ) as direct:
+        with (
+            patch("mcp_session.sdk_supported") as sdk,
+            patch.object(local_first, "direct_lab") as direct,
+        ):
             for change in (
                 {"analysisConfig": {"MEG_wt_pct": 20}},
                 {"inhibitor": "MEG"},
@@ -184,9 +185,18 @@ class HydrateStudy(unittest.TestCase):
             analysis="hydrateRiskMap",
             status="success",
             qualityGate={"verdict": "passed", "engineeringReviewRequired": True},
-            provenance={"converged": True},
+            provenance={
+                "converged": True,
+                "model": "CPAs-SRK-EOS-statoil",
+                "thermodynamicModel": "CPAs-SRK-EOS-statoil",
+                "mixingRule": "10",
+            },
             warnings=["review"],
             data=dict(
+                model="CPAs-SRK-EOS-statoil",
+                mixingRule=10,
+                mixingRuleName="CLASSIC_TX_CPA",
+                feed={"basis": "mole_fraction", "components": dict(HYDRATE_FEEDS[1])},
                 totalPoints=3,
                 unknownPointCount=0,
                 profile=rows,
@@ -316,7 +326,16 @@ class HydrateStudy(unittest.TestCase):
             # Negative control: simulate a mislabeled sender, even supplying
             # a fresh checksum. Structural integrity cannot prove execution.
             swapped = folder / "swapped.json"
+            treated = original["result"]
             original["result"] = json.loads(untreated.read_bytes())["result"]
+            swapped.write_bytes(json.dumps(original).encode())
+            new_digest = hashlib.sha256(swapped.read_bytes()).hexdigest()
+            for mode in ("--check", "--replay"):
+                run(mode, swapped, new_digest, offline=True, error="failed hydrate")
+
+            # A dishonest label can still agree with every requested input.
+            # Only a new solve can test the actual equilibrium temperatures.
+            original["result"]["data"]["feed"] = treated["data"]["feed"]
             swapped.write_bytes(json.dumps(original).encode())
             new_digest = hashlib.sha256(swapped.read_bytes()).hexdigest()
             check = run("--check", swapped, new_digest, offline=True)
@@ -347,6 +366,59 @@ class HydrateStudy(unittest.TestCase):
                 qualityGate={"verdict": "warning", "engineeringReviewRequired": True},
             ),
         )
+        for key, value in (
+            ("model", "SRK-EOS"),
+            ("mixingRule", 2),
+            ("mixingRuleName", "CLASSIC"),
+            ("feed", None),
+            ("feed", {"basis": "mass_fraction", "components": HYDRATE_FEEDS[1]}),
+            ("feed", {"basis": "mole_fraction", "components": HYDRATE_FEEDS[0]}),
+        ):
+            with self.subTest(field=key):
+                check(True, dict(valid, data={**valid["data"], key: value}))
+        for key in ("model", "thermodynamicModel", "mixingRule"):
+            provenance = {**valid["provenance"], key: "wrong"}
+            check(True, dict(valid, provenance=provenance))
+
+        # A consistent response for another model or rule is still the wrong case.
+        check(True, valid, dict(self.spec, model="PR"))
+        check(True, valid, dict(self.spec, mixingRule="CLASSIC"))
+        check(False, valid, dict(self.spec, model="cpa", mixingRule=" classic_tx_cpa "))
+        check(
+            False, valid, dict(self.spec, components={"C1": 891, "H2O": 99, "MEG": 10})
+        )
+
+        # An explicit rule takes precedence over the model default.
+        explicit = deepcopy(valid)
+        explicit["data"].update(mixingRule=2, mixingRuleName="CLASSIC")
+        explicit["provenance"]["mixingRule"] = "2"
+        check(False, explicit, dict(self.spec, mixingRule="classic"))
+        check(True, explicit)
+        default = {k: v for k, v in self.spec.items() if k != "model"}
+        explicit["data"]["model"] = "SRK-EOS"
+        explicit["provenance"].update(model="SRK-EOS", thermodynamicModel="SRK-EOS")
+        check(False, explicit, default)
+        check(True, explicit)
+        check(
+            True,
+            valid,
+            dict(self.spec, components={"C1": 891, "methane": 99, "MEG": 10}),
+        )
+
+        # No absolute cutoff may conceal a trace inhibitor or a dropped zero.
+        trace = deepcopy(valid)
+        amounts = {"methane": 9, "water": 1, "MEG": 1e-15, "nitrogen": 0}
+        spec = dict(self.spec, components=amounts)
+        fractions = {"methane": 0.9, "water": 0.1, "MEG": 1e-16, "nitrogen": 0.0}
+        trace["data"]["feed"]["components"] = fractions
+        check(False, trace, spec)
+        for value in (0, True, "1e-16", -1e-16, 2e-16):
+            fractions["MEG"] = value
+            check(True, trace, spec)
+        fractions["MEG"] = 1e-16
+        del fractions["nitrogen"]
+        check(True, trace, spec)
+
         # A self-consistent two-row response still omits the middle station.
         short = deepcopy(valid)
         del short["data"]["profile"][1]
@@ -399,8 +471,11 @@ class HydrateStudy(unittest.TestCase):
         spec = {"flowAssuranceJson": json.dumps(self.spec)}
         valid = self.profile_reply()
         conflict = dict(valid, warnings=[])
+        untreated = deepcopy(valid)
+        untreated["data"]["feed"]["components"] = HYDRATE_FEEDS[0]
         for reply in (
             {"content": []},
+            {"structuredContent": untreated},
             {
                 "content": [{"type": "text", "text": json.dumps(conflict)}],
                 "structuredContent": valid,

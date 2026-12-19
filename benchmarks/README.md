@@ -313,9 +313,11 @@ flag failure even if the server gate passed. It also checks the order,
 distance, pressure and operating temperature of every station, the
 signed difference to 1e-7 K, minimum margin, count of critical stations
 and worst reported risk. This checks the returned labels for consistency.
-NeqSim owns the risk thresholds. Keep the original input and review flag
-because the profile does not echo the feed or the model. Matching
-coordinates alone cannot rule out a result from another feed.
+NeqSim owns the risk thresholds. Keep the original input and review flag.
+The 3.32.0 response includes the normalized feed, resolved model and
+mixing rule. Both client paths reconcile them with the original molar
+amounts and provenance. The feed comparison allows 1e-12 relative error
+for floating-point summation with no absolute cutoff for trace species.
 
 These are synthetic stations with excess water, independent of the
 hydraulic example. Compare 0.90 methane and 0.10 water with the feed in
@@ -387,8 +389,10 @@ For a negative test, change the input to the untreated feed while keeping
 the same stations. The original map must fail before Java starts. The
 extracted-package test also simulates a sender that mislabeled a real
 untreated result with the inhibited request hash and recalculated the
-file digest. Only fresh execution detects that mismatch. Equal outputs
-cannot prove the feed or model used by the server.
+file digest. Both commands reject the untreated feed before Java starts.
+If the sender also replaces the feed metadata with the expected values,
+the offline check can pass. A fresh replay still detects the inconsistent
+equilibrium temperatures. This comparison cannot establish physical accuracy.
 
 #### Experimental comparison
 
