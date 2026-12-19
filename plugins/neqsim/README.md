@@ -69,6 +69,10 @@ The calculation runs inside your session. The plugin never sends a case to a hos
 
 A result is a model prediction from NeqSim 3.32.0. It is not validated against measurements unless you supply them. Check that the solver converged, that the balances close, that the pressures and units are what you meant, and that the chosen model suits the fluid. Treat reports as screening until a person has confirmed the engineering basis.
 
+## Choose the route for a session
+
+The plugin tries the NeqSim MCP server first and uses NeqSim's Python or Java interface only when no tool covers the task. To skip the MCP server for one session, tell the assistant: "Use the native NeqSim API only in this session, no MCP." Say "Use MCP again" to switch back. This is a chat instruction, not a plugin setting, and it ends with the session. See the [user manual](USER_MANUAL.md#turn-the-mcp-server-off-for-a-session).
+
 ## Run it yourself
 
 The scripts also run without a chat client. From the plugin's `skills/neqsim` folder:

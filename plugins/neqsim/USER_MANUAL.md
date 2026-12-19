@@ -50,6 +50,19 @@ The assistant should tell you which route it used. You can ask at any time:
 
 You can also steer it: "Use only the NeqSim MCP tools" or "Use NeqSim's Python interface for this, because I need a setting the tool lacks." The assistant must never drop a setting you asked for to make a tool work. If a tool cannot do it, it should say so and offer the second route.
 
+### Turn the MCP server off for a session
+
+There is no setting for this. Say it in the chat, in plain words, at the start of the session or at any point:
+
+> Use the native NeqSim API only in this session, no MCP. Call NeqSim directly from Python (JPype).
+
+From then on the assistant does not start the MCP server. It builds and runs every case through NeqSim's programming interface and tells you the route (direct Python or Java) and the NeqSim version for each result. To go back, say "Use MCP again".
+
+- The instruction lasts for the current session only. A new session starts with the MCP server first again.
+- It is a request to the assistant, not a plugin switch. The environment variables are different things: `NEQSIM_REQUIRE_MCP=1` stops the plugin falling back to direct Python (the opposite), `NEQSIM_OFFLINE=1` blocks the runner download and `NEQSIM_MCP_JAR` points to a runner you already have.
+- A standing "always use the native API" would overrule a stored "use MCP with JSON input" preference. Say which one should win.
+- Expect more work and more to check with the native route. The assistant writes the whole calculation, so for a dynamic run it must set the initial state, the controllers, the steady-state flags and the compressor mode itself. The MCP `runDynamic` tool does this set-up. NeqSim's `DynamicRunner` class can also be called from Python with the same dynamic JSON and gives the same result as the MCP tool. The native route is more flexible, for example a valve closed at a chosen time, but it is less robust unless the set-up is complete.
+
 ### Two things to remember
 
 - **The session is temporary.** When it ends, files inside it are gone. Save your process to storage of your own ([chapter 9](#9-save-and-open-a-process)).

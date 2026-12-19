@@ -43,6 +43,12 @@ of argument objects. One Java process serves the whole array.
 When the model or output is unsupported, construct the exact case locally
 through the full API. Respect denials and engineering error responses.
 
+To skip the MCP server for a whole session, the user tells the assistant in the
+chat ("Use the native NeqSim API only in this session, no MCP"). The assistant
+then calls NeqSim through Python/JPype or Java and states the route and version
+for each result. This is a session instruction, not an environment variable.
+`NEQSIM_REQUIRE_MCP=1` does the opposite (no direct fallback).
+
 ## Transfer an E300 process
 
 Use the [paired JSON](../plugins/neqsim/skills/neqsim/references/e300-train.json)
