@@ -23,10 +23,46 @@ NO_REMOTE = (
 )
 
 
+MCP_REQUIRED = (
+    "This session requires local MCP. No calculation was run. "
+    "Restore the approved runner before starting a new attempt."
+)
+
+
 def lab_allowed():
-    return (
-        not os.getenv("NEQSIM_MCP_JAR") and os.getenv("NEQSIM_REQUIRE_MCP", "0") == "0"
+    """Only the public desktop lab can substitute JPype for an absent runner."""
+    # NeqSim 3.32.0 IndustrialProfile reads neqsim.mcp.profile or
+    # NEQSIM_MCP_PROFILE. JPype cannot apply the server's deployment policy.
+    # Treat unknown profiles as managed. Never echo settings or credentials.
+    profile = os.getenv("NEQSIM_MCP_PROFILE", "").strip().upper()
+    if profile not in ("", "DESKTOP_ENGINEER"):
+        return False
+    if os.getenv("QUARKUS_PROFILE", "").strip().lower() not in ("", "stdio"):
+        return False
+    if os.getenv("NEQSIM_REQUIRE_MCP", "0") != "0" or any(
+        os.getenv(key)
+        for key in ("NEQSIM_MCP_JAR", "NEQSIM_MCP_API_KEY", "NEQSIM_MCP_ADMIN_TOKEN")
+    ):
+        return False
+
+    # A system property can override the environment profile. Do not guess
+    # at JVM option precedence or parse credential values in the client.
+    policy_flags = (
+        "-Dneqsim.mcp.profile",
+        "-Dneqsim.mcp.adminToken",
+        "-Dneqsim.mcp.apiKey",
+        "-Dquarkus.profile",
     )
+    for key in (
+        "JAVA_TOOL_OPTIONS",
+        "JDK_JAVA_OPTIONS",
+        "NEQSIM_MCP_JAVA_OPTS",
+        "_JAVA_OPTIONS",
+    ):
+        options = os.getenv(key, "")
+        if any(flag in options for flag in policy_flags):
+            return False
+    return True
 
 
 def direct_lab(arguments, reason):
@@ -101,7 +137,9 @@ async def execute(name, arguments, *, allow_lab=True):
             raise
         reason = "local startup failed (" + type(exc).__name__ + ")"
         cause = str(exc) or type(exc).__name__
-    if name == "runFlash" and allow_lab and lab_allowed():
+    if name == "runFlash" and allow_lab:
+        if not lab_allowed():
+            raise RuntimeError(f"{reason}. {MCP_REQUIRED} {NO_REMOTE}")
         try:
             return direct_lab(arguments, reason)
         except ImportError as exc:

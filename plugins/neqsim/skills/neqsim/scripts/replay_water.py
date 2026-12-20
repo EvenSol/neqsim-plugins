@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mcp_stdio
 from flash import WHEEL_JAR_SHA256, lab_temperature
-from local_first import direct_lab, lab_allowed
+from local_first import MCP_REQUIRED, direct_lab, lab_allowed
 from mcp_session import (
     RELEASE,
     SHA256,
@@ -428,11 +428,13 @@ def run(
 
     try:
         jar = resolve_jar()
-    except OfflineRunnerMissing:
+    except OfflineRunnerMissing as exc:
         # This exception is raised only before startup. Never retry a tool call,
         # discovery failure, policy refusal or integrity failure via JPype.
-        if not allow_offline_jpype or not lab_allowed():
+        if not allow_offline_jpype:
             raise
+        if not lab_allowed():
+            raise OfflineRunnerMissing(f"{exc}. {MCP_REQUIRED}") from exc
         started = perf_counter()
         source = direct_contract(case)
         results = direct_results(source)

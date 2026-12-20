@@ -54,8 +54,11 @@ engineering review flags even when the calculation passes.
 The local router returns the execution route and preserves the MCP envelope.
 It can fall back automatically only for the exact public CPA exercise at 20–30 °C
 when startup is unavailable. After initialization, stop on discovery,
-policy, invocation or cleanup failures. Set NEQSIM_REQUIRE_MCP=1 to prevent this. Set NEQSIM_OFFLINE=1
-to prohibit runner downloads. Use the plain mcp_stdio.py --call command for
+policy, invocation or cleanup failures. Managed profiles and MCP credentials
+require the local runner even for the public exercise. Keep the deployment
+settings intact. Set NEQSIM_REQUIRE_MCP=1 wherever direct fallback is
+prohibited, including when policy is configured outside the session.
+Set NEQSIM_OFFLINE=1 to prohibit runner downloads. Use the plain mcp_stdio.py --call command for
 the unwrapped MCP envelope. Use absolute script paths in a read-only installation.
 
 The helper downloads the pinned NeqSim 3.32.0 release JAR, verifies its SHA-256 and caches it. Set `NEQSIM_MCP_JAR` to use an existing trusted runner JAR. Each command starts the Java server over stdio and closes it on exit. For a study, import `open_session` from the script and reuse one `async with open_session() as session` block for all discovery and calls. Inspect the advertised input schema before selecting a tool. Check both the MCP response and the engineering status and warnings in the returned payload.

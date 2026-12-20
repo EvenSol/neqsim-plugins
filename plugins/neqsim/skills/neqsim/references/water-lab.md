@@ -44,3 +44,8 @@ no cached runner and local fallback permitted, the sender can explicitly use
 `python scripts/water_lab.py worked --trial ID --allow-offline-jpype`
 with the pinned wheel and JPype. If the receipt says `local-jpype`, add
 `--from-jpype` to verification. The receiver still requires local Java MCP.
+
+Managed sessions require the approved local runner even if
+`--allow-offline-jpype` is supplied. If the runner is missing, keep
+the trial unexecuted. Do not issue a solution or change the deployment
+settings. See [managed sessions](wet-gas-exercise.md#managed-sessions).
