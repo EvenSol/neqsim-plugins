@@ -49,3 +49,17 @@ receiver must add `--from-jpype` to verification with the evaluator's
 trial ID and the sender's digest. Only the receiving session runs MCP
 in that case. Report numerical agreement separately from client or
 experimental qualification.
+
+### Managed sessions
+
+For example, if `NEQSIM_MCP_PROFILE=ENTERPRISE` and the offline cache
+is empty, expect an error requiring local MCP and no result file.
+`--allow-offline-jpype` cannot override deployment settings. Restore
+the approved runner and start a new trial. Keep the failed attempt.
+
+The fallback check recognizes non-desktop and unknown NeqSim profiles,
+non-stdio Quarkus profiles, MCP API keys, admin tokens, explicit runner
+paths and the corresponding JVM profile or credential properties.
+It cannot discover every external policy. Set `NEQSIM_REQUIRE_MCP=1`
+when the installation requires server execution. Enforce access in
+the deployment itself. The client guard only governs lab fallback.

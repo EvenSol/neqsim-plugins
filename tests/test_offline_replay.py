@@ -58,6 +58,7 @@ class OfflineReplay(unittest.TestCase):
         self.assertNotEqual(proc.returncode, 0)
         self.assertFalse(proc.stdout)
         self.assertIn(message, proc.stderr)
+        return proc.stderr
 
     def test_prepare_only(self):
         import replay_water as replay
@@ -310,6 +311,31 @@ class OfflineReplay(unittest.TestCase):
                         PATH="",
                         NEQSIM_MCP_JAR="must-not-resolve.jar",
                     )
+
+    def test_managed_offline_trial_withholds_result_and_solution(self):
+        # Hide site packages. Reaching JPype would produce a wheel error
+        # instead of the required policy diagnostic.
+        for script, target, setting in (
+            (
+                self.script,
+                ["--capture", self.root / "managed.json"],
+                {"NEQSIM_MCP_PROFILE": "ENTERPRISE"},
+            ),
+            (
+                self.scripts / "water_lab.py",
+                [self.root / "managed-lab"],
+                {"NEQSIM_MCP_API_KEY": "synthetic-private-marker"},
+            ),
+        ):
+            with self.subTest(script=script.name):
+                command = [sys.executable, "-I", "-S", script, *target]
+                error = self.reject(
+                    [*command, "--trial", self.trial, "--allow-offline-jpype"],
+                    "requires local MCP",
+                    **setting,
+                )
+                self.assertNotIn("synthetic-private-marker", error)
+                self.assertFalse(target[-1].exists())
 
     def test_capture_boundaries(self):
         path = self.root / "blocked.json"

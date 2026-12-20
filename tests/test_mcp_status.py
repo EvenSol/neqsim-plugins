@@ -528,6 +528,54 @@ class StatusTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "pinned neqsim"):
                 flash.verified_engine()
 
+    def test_managed_startup_failure_never_invokes_direct_lab(self):
+        # A missing runner supplies no evidence that the profile permits a
+        # direct calculation. Use a spy so a regression never runs the wheel.
+        for sdk in (False, True):
+            with (
+                self.subTest(sdk=sdk),
+                patch.dict(
+                    os.environ, {"NEQSIM_MCP_PROFILE": "ENTERPRISE"}, clear=True
+                ),
+                patch("mcp_session.sdk_supported", return_value=sdk),
+                patch("mcp_session.shutil.which", return_value=None),
+                patch.object(local_first, "direct_lab") as direct,
+                patch("mcp_session.urlopen") as download,
+            ):
+                with self.assertRaisesRegex(RuntimeError, "requires local MCP"):
+                    asyncio.run(local_first.execute("runFlash", {}))
+                direct.assert_not_called()
+                download.assert_not_called()
+
+    def test_fallback_respects_managed_settings(self):
+        for key, value in (
+            ("NEQSIM_MCP_PROFILE", " study_team "),
+            ("NEQSIM_MCP_PROFILE", "DIGITAL_TWIN"),
+            ("NEQSIM_MCP_PROFILE", "unknown"),
+            ("NEQSIM_MCP_API_KEY", "synthetic"),
+            ("NEQSIM_MCP_ADMIN_TOKEN", "synthetic"),
+            ("QUARKUS_PROFILE", "enterprise"),
+            ("JAVA_TOOL_OPTIONS", "-Xmx512m -Dneqsim.mcp.profile=ENTERPRISE"),
+            ("JDK_JAVA_OPTIONS", "-Dquarkus.profile=enterprise"),
+            ("_JAVA_OPTIONS", "-Dneqsim.mcp.apiKey=synthetic"),
+            ("NEQSIM_MCP_JAVA_OPTS", "-Dneqsim.mcp.adminToken=synthetic"),
+        ):
+            with (
+                self.subTest(setting=key),
+                patch.dict(os.environ, {key: value}, clear=True),
+            ):
+                self.assertFalse(local_first.lab_allowed())
+        with patch.dict(
+            os.environ,
+            {
+                "NEQSIM_MCP_PROFILE": "desktop_engineer",
+                "JAVA_TOOL_OPTIONS": "-Xmx512m",
+                "NEQSIM_OFFLINE": "1",
+            },
+            clear=True,
+        ):
+            self.assertTrue(local_first.lab_allowed())
+
     def test_session_uses_only_stdio(self):
         import mcp_stdio
 
