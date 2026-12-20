@@ -47,4 +47,3 @@ jobs:
           name: neqsim-public-plugins
           path: dist/*.zip
           if-no-files-found: error
-
