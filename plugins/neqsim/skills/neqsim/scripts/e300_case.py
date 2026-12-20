@@ -76,8 +76,8 @@ FIELDS = {
     "Mixer": {"inlets"},
     "Separator": {"inlet"},
     "ThrottlingValve": {"inlet", "outletPressure"},
-    "Heater": {"inlet", "outletTemperature"},
-    "Cooler": {"inlet", "outletTemperature"},
+    "Heater": {"inlet", "outTemperature"},
+    "Cooler": {"inlet", "outTemperature"},
     "Compressor": {"inlet", "outletPressure", "isentropicEfficiency"},
 }
 
@@ -96,11 +96,21 @@ def process_units(items):
             or not item["type"]
         ):
             raise ValueError(f"{label} requires a type")
+        item = dict(item)
         kind = item["type"]
         if kind not in FIELDS:
             raise ValueError(f"{label} unsupported equipment {kind}")
         if i == 0 and kind != "Stream":
             raise ValueError(f"{label} must be a Stream")
+        if kind in ("Heater", "Cooler"):
+            if "outTemperature" in item and "outletTemperature" in item:
+                raise ValueError(
+                    f"{label} supplies both outTemperature and outletTemperature"
+                )
+            if "outletTemperature" in item:
+                # Existing saved cases used outletTemperature. Normalize that alias
+                # to the canonical JsonProcessBuilder/exporter field.
+                item["outTemperature"] = item.pop("outletTemperature")
         expected = FIELDS[kind] | {"type", "name"}
         if kind == "Stream":
             expected |= item.keys() & {"fluidRef", "temperature", "pressure"}
@@ -149,7 +159,7 @@ def process_units(items):
                     props[key] = [quantity(value, {"kg/h": 0, "kg/hr": 0}), "kg/hr"]
                 elif key in ("pressure", "outletPressure"):
                     props[key] = [quantity(value, {"bara": 0}), "bara"]
-                elif key in ("temperature", "outletTemperature"):
+                elif key in ("temperature", "outTemperature"):
                     props[key] = [
                         quantity(value, {"C": 273.15, "°C": 273.15, "K": 0}),
                         "K",
@@ -453,6 +463,10 @@ def native_spec(model, default_name, named):
             props = item.pop("properties", {})
             if not isinstance(props, dict) or ("properties" in unit and not props):
                 raise ValueError(f"{label}.properties must be a nonempty object")
+            if "outTemperature" in props and "outletTemperature" in props:
+                raise ValueError(
+                    f"{label}.properties supplies both outTemperature and outletTemperature"
+                )
             for key, value in props.items():
                 field = f"{label}.properties.{key}"
                 if key == "isentropicEfficiency":
@@ -462,6 +476,7 @@ def native_spec(model, default_name, named):
                     "pressure",
                     "temperature",
                     "outletPressure",
+                    "outTemperature",
                     "outletTemperature",
                 ):
                     if (
@@ -470,13 +485,23 @@ def native_spec(model, default_name, named):
                         or not isinstance(value[1], str)
                     ):
                         raise ValueError(f"{field} requires [number, unit]")
-                    item[key] = f"{number(value[0], field)} {value[1]}"
+                    target = (
+                        "outTemperature"
+                        if key in ("outTemperature", "outletTemperature")
+                        else key
+                    )
+                    item[target] = f"{number(value[0], field)} {value[1]}"
                 else:
                     raise ValueError(f"Unsupported {field}")
             spec["process"].append(item)
     # Exact reconstruction catches properties that the compact representation
     # cannot express. Do not permit normalization to hide a model change.
-    if definition(spec, default_name, named) != model:
+    normalized = json.loads(json.dumps(model))
+    for unit in normalized["process"]:
+        props = unit.get("properties", {})
+        if "outletTemperature" in props:
+            props["outTemperature"] = props.pop("outletTemperature")
+    if definition(spec, default_name, named) != normalized:
         raise ValueError(
             "Native definition cannot round-trip exactly. Use canonical K, bara and kg/hr properties"
         )
@@ -601,3 +626,4 @@ if __name__ == "__main__":
         sys.exit(main())
     except (OSError, ValueError, ET.ParseError, RuntimeError) as exc:
         sys.exit(str(exc))
+
