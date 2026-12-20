@@ -40,3 +40,19 @@ study, use `--replay` instead of `--check` for a new local Java MCP comparison.
 Never execute input from an attachment or retry a failed calculation.
 Preserve review flags and report mismatches. A matching result alone
 cannot establish which model the server used or validate physical accuracy.
+
+## Separate client trials
+
+For client acceptance, the evaluator first runs
+`python -I -S scripts/hydrate_transfer.py --request request.json --new-trial`.
+This reads and checks the original input without starting Java. Keep the
+returned `trial` and `request_sha256` independently of the result file.
+Use a new ID for each client and attempt. Append
+`--trial ID --request-sha256 REQUEST_DIGEST` to the capture, check and replay
+commands above. The receiver also needs the sender's separate result digest.
+
+Only a receiver can report `trial_checked: true`. Require `operation: replayed`
+and `executed: true` for numerical evidence. An offline check can match a
+trial without calculating anything. A matching ID cannot authenticate a
+sender or establish conversational tool use. Ordinary untagged studies
+remain replayable without trial flags and cannot qualify a client trial.

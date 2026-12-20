@@ -33,6 +33,21 @@ no declared basis. Its required `neqsim-fluid-quality-check` screens the
 feed. Only a successful flash supplies the phase results. Keep each host's
 retrieved file and digest separate from local command output.
 
+## Case 03 with identical inputs on multiple clients
+
+Use the [three-station trial](../benchmarks/README.md#distinguish-two-clients-running-the-same-hydrate-request).
+Issue a different trial ID per client before sending its request. Ask it
+to identify the hydrate specialist and model, return the inhibited profile
+and report the result digest separately. Keep the evaluator's original
+request, digest and ID. Check the downloaded file with those values.
+Require `trial_checked: true` and `operation: replayed` on a fresh local
+replay. Keep the engineering review flag and any warnings.
+
+Record the actual conversation, selected workflow, client and plugin
+versions, route and file retrieval separately. A matching trial can detect
+an accidental swap. It cannot prove who ran the tool. Treat an untagged
+study or a script invoked outside the conversation as local evidence only.
+
 ## Case 01 without a solver
 
 Use a new ID from the evaluator and a Python-only session. Ask “Prepare

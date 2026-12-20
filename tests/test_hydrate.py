@@ -249,6 +249,28 @@ class HydrateStudy(unittest.TestCase):
             self.assertEqual(path.read_bytes(), b"keep")
             session.request.assert_called_once()
 
+    def test_trial_preflight_before_any_execution(self):
+        import hydrate_transfer as transfer
+
+        raw = json.dumps({"flowAssuranceJson": self.spec}).encode()
+        digest = hashlib.sha256(raw).hexdigest()
+        with TemporaryDirectory() as tmp, patch.object(transfer, "execute") as execute:
+            result = Path(tmp) / "result.json"
+            for trial, expected in (
+                ("a" * 32, None),
+                (None, digest),
+                ("bad", digest),
+                ("a" * 32, "0" * 64),
+                ("a" * 32, ""),
+            ):
+                with self.subTest(trial=trial, expected=expected):
+                    with self.assertRaises(ValueError):
+                        transfer.transfer(
+                            raw, result, "capture", trial=trial, request_sha256=expected
+                        )
+                    execute.assert_not_called()
+                    self.assertFalse(result.exists())
+
     def test_hydrate_transfer_from_extracted_package(self):
         # The same coordinates produce different results with and without MEG.
         # Use the real pinned Java tool for capture and for each explicit replay.
@@ -257,7 +279,9 @@ class HydrateStudy(unittest.TestCase):
             request = folder / "input.json"
             result = folder / "result.json"
 
-            def run(action, path, sha=None, *, offline=False, error=None):
+            def run(
+                action, path=None, sha=None, *, proof=(), offline=False, error=None
+            ):
                 cmd = [
                     sys.executable,
                     "-BIS",
@@ -265,8 +289,10 @@ class HydrateStudy(unittest.TestCase):
                     "--request",
                     request,
                     action,
-                    path,
                 ]
+                if path is not None:
+                    cmd.append(path)
+                cmd.extend(proof)
                 if sha is not None:
                     cmd.extend(["--sha256", sha])
                 env = dict(os.environ)
@@ -298,6 +324,47 @@ class HydrateStudy(unittest.TestCase):
             self.assertTrue(receipt["engineeringReviewRequired"])
             self.assertEqual(run("--replay", result, digest)["operation"], "replayed")
             run("--replay", result, "0" * 64, offline=True, error="SHA-256")
+            # Identical inputs and an old file's matching digest are not
+            # evidence for a second client. Only the evaluator supplies IDs.
+            first = run("--new-trial", offline=True)
+            second = run("--new-trial", offline=True)
+            self.assertFalse(first["executed"])
+            self.assertNotEqual(first["trial"], second["trial"])
+            self.assertEqual(first["request_sha256"], receipt["request_sha256"])
+            self.assertFalse(receipt["trial_checked"])
+            proof = [
+                "--trial",
+                first["trial"],
+                "--request-sha256",
+                first["request_sha256"],
+            ]
+            wrong = [*proof]
+            wrong[1] = second["trial"]
+            tagged = folder / "trial.json"
+            request.write_bytes(request.read_bytes() + b" ")
+            run("--capture", tagged, proof=proof, offline=True, error="request SHA-256")
+            self.assertFalse(tagged.exists())
+            write_request(self.spec)
+            issued = run("--capture", tagged, proof=proof)
+            trial_hash = issued["artifact_sha256"]
+            self.assertEqual(issued["trial"], first["trial"])
+            self.assertFalse(issued["trial_checked"])
+            for mode in ("--check", "--replay"):
+                for name, sha, args in (
+                    (result, digest, proof),
+                    (tagged, trial_hash, ()),
+                    (tagged, trial_hash, wrong),
+                ):
+                    run(mode, name, sha, proof=args, offline=True, error="differ")
+                verified = run(
+                    mode, tagged, trial_hash, proof=proof, offline=mode == "--check"
+                )
+                self.assertTrue(verified["trial_checked"])
+                self.assertEqual(verified["trial"], first["trial"])
+                self.assertEqual(verified["executed"], mode == "--replay")
+                self.assertTrue(verified["engineeringReviewRequired"])
+            run("--new-trial", proof=proof, offline=True, error="--new-trial")
+
             original = json.loads(result.read_bytes())
             for field in ("runner_sha256", "plugin_version", "source_revisions"):
                 changed = deepcopy(original)

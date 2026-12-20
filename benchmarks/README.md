@@ -394,6 +394,30 @@ If the sender also replaces the feed metadata with the expected values,
 the offline check can pass. A fresh replay still detects the inconsistent
 equilibrium temperatures. This comparison cannot establish physical accuracy.
 
+#### Distinguish two clients running the same hydrate request
+
+For example, give two installations the identical three-station request
+above. The evaluator runs the first command separately for each installation
+and keeps the two receipts outside the result files. Replace ID and
+REQUEST_DIGEST with the corresponding `trial` and `request_sha256`.
+Use a fresh result filename on each sender. Replace RESULT_DIGEST with
+that sender's separate `artifact_sha256` for the last two commands.
+
+```sh
+python -I -S scripts/hydrate_transfer.py --request request.json --new-trial
+python -I -S scripts/hydrate_transfer.py --request request.json --capture map.json --trial ID --request-sha256 REQUEST_DIGEST
+python -I -S scripts/hydrate_transfer.py --request request.json --check map.json --trial ID --request-sha256 REQUEST_DIGEST --sha256 RESULT_DIGEST
+python -I -S scripts/hydrate_transfer.py --request request.json --replay map.json --trial ID --request-sha256 REQUEST_DIGEST --sha256 RESULT_DIGEST
+```
+
+The evaluator can issue the trial and check the result without Java.
+Try the first attachment and its genuine digest with the second trial ID.
+Both receiver commands must stop before Java starts. A changed request,
+even a whitespace edit, must also stop before capture. No trial metadata
+is sent to the solver. Capture and replay each perform one local calculation.
+The receipt's `elapsed_s` measures the local transfer operation, including
+runner startup when applicable. It excludes chat and file delivery time.
+
 #### Experimental comparison
 
 For a separate local comparison, transcribe the DW, MEG10 and MEG20
