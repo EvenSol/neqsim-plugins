@@ -24,6 +24,7 @@ from mcp_session import (
     JAR_NAME,
     check_flash_fields,
     java_environment as java_environment,  # Re-export for the full-pack receiver.
+    launch_profile,
     load_record,
     payloads_failed,
     response_context,
@@ -99,6 +100,7 @@ def doctor(java):
     """Say what this host has and what is still needed, without starting the server."""
     from importlib.metadata import PackageNotFoundError, version
 
+    launch_profile()
     path, trusted = runtime_path()
     usable = path.is_file() and (trusted or verified(path))
     major = java_major(java) if java else None

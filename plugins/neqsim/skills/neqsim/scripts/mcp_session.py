@@ -52,7 +52,54 @@ class OfflineRunnerMissing(FileNotFoundError):
     """No cached release in offline mode. No server or tool has started."""
 
 
+# NeqSim 3.32.0 IndustrialProfile.initialDeploymentMode defaults to desktop
+# on an unknown name. Never let a misspelled or ignored restriction do that.
+PROFILES = {"DESKTOP_ENGINEER", "STUDY_TEAM", "DIGITAL_TWIN", "ENTERPRISE"}
+JAVA_OPTIONS = (
+    "JAVA_TOOL_OPTIONS",
+    "JDK_JAVA_OPTIONS",
+    "_JAVA_OPTIONS",
+    "NEQSIM_MCP_JAVA_OPTS",
+)
+
+
+def launch_profile():
+    """Check the deployment settings shared by both local MCP clients."""
+    profile = os.getenv("NEQSIM_MCP_PROFILE", "").strip().upper()
+    error = "Invalid or conflicting local MCP profile. Set NEQSIM_MCP_PROFILE."
+    if profile and profile not in PROFILES:
+        raise ValueError(error)
+
+    for key in JAVA_OPTIONS:
+        options = os.getenv(key, "")
+        # The JVM can echo its options to stderr before MCP initializes.
+        # Recognize quoted property names too. Never log the offending text.
+        plain = options.replace('"', "").replace("'", "")
+        if "-Dneqsim.mcp.adminToken" in plain or "-Dneqsim.mcp.apiKey" in plain:
+            raise ValueError(
+                "Unsafe local MCP credential option. Use the deployment's "
+                "secret environment settings instead of Java properties."
+            )
+        flag = "-Dneqsim.mcp.profile"
+        if flag not in plain:
+            continue
+        # Only these two channels reach the session JVM. The full pack's
+        # launcher interprets NEQSIM_MCP_JAVA_OPTS, but java -jar does not.
+        # Require one unambiguous assignment per channel.
+        if key not in ("JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS"):
+            raise ValueError(error)
+        matches = [v for v in options.split() if v.startswith(flag + "=")]
+        if plain.count(flag) != 1 or len(matches) != 1:
+            raise ValueError(error)
+        mode = matches[0].split("=", 1)[1]
+        if mode not in PROFILES or (profile and profile != mode):
+            raise ValueError(error)
+        profile = mode
+    return profile
+
+
 def resolve_jar():
+    launch_profile()
     override = os.environ.get("NEQSIM_MCP_JAR")
     if override:
         jar = Path(override).expanduser().resolve(strict=True)
@@ -87,6 +134,7 @@ def resolve_jar():
 
 def java_environment():
     # Carry the configured NeqSim deployment policy into the SDK's minimal child environment.
+    profile = launch_profile()
     env = {
         key: value
         for key, value in os.environ.items()
@@ -97,6 +145,8 @@ def java_environment():
         or key
         in ("JAVA_HOME", "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "LANG", "LC_ALL")
     }
+    if profile:
+        env["NEQSIM_MCP_PROFILE"] = profile
     env.setdefault("JAVA_TOOL_OPTIONS", "-Xms32m -Xmx384m -XX:ActiveProcessorCount=2")
     return env
 
@@ -872,4 +922,7 @@ def payloads_failed(payloads, *, batch=None, hydrate=None):
 
 
 if __name__ == "__main__":
-    sys.exit(asyncio.run(main()))
+    try:
+        sys.exit(asyncio.run(main()))
+    except ValueError as exc:
+        sys.exit(str(exc))

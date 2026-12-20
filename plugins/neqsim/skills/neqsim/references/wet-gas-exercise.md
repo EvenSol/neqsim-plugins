@@ -62,4 +62,28 @@ non-stdio Quarkus profiles, MCP API keys, admin tokens, explicit runner
 paths and the corresponding JVM profile or credential properties.
 It cannot discover every external policy. Set `NEQSIM_REQUIRE_MCP=1`
 when the installation requires server execution. Enforce access in
-the deployment itself. The client guard only governs lab fallback.
+the deployment itself. The client checks cannot authenticate callers.
+
+Before case 01, check the effective profile in a separate session with
+the same launch settings. For a synthetic Enterprise trial in a POSIX
+shell, run
+
+```sh
+export NEQSIM_MCP_PROFILE=ENTERPRISE
+printf '%s\n' '{"profileJson":{"action":"getActive"}}' | \
+  python scripts/mcp_stdio.py --call manageIndustrialProfile
+```
+
+Require a successful response with `activeMode` equal to `ENTERPRISE`.
+Stop on a mismatch. NeqSim 3.32.0 defaults unknown modes to desktop.
+The session scripts reject unknown or conflicting names before launch.
+Use `NEQSIM_MCP_PROFILE` for portability. A single unquoted uppercase
+`-Dneqsim.mcp.profile` assignment in `JAVA_TOOL_OPTIONS` or
+`JDK_JAVA_OPTIONS` must agree with the environment. The session rejects
+that property in `_JAVA_OPTIONS` or `NEQSIM_MCP_JAVA_OPTS` because it
+cannot rely on these settings reaching the runner.
+
+Keep secrets out of all JVM options. Java can print options to stderr.
+The session rejects explicit NeqSim admin token and API key properties.
+Use deployment-managed secret settings. This check cannot sanitize
+arbitrary JVM arguments, argument files or external launcher logs.

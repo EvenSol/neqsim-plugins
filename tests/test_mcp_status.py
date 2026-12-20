@@ -576,6 +576,57 @@ class StatusTest(unittest.TestCase):
         ):
             self.assertTrue(local_first.lab_allowed())
 
+    def test_unsafe_launch_settings_stop_before_download_or_fallback(self):
+        import mcp_session
+        import mcp_stdio
+
+        marker = "fictional-value"
+        for settings in (
+            {"NEQSIM_MCP_PROFILE": marker},
+            {"_JAVA_OPTIONS": "-Dneqsim.mcp.profile=ENTERPRISE"},
+            {"NEQSIM_MCP_JAVA_OPTS": "-Dneqsim.mcp.profile=STUDY_TEAM"},
+            {"JAVA_TOOL_OPTIONS": "-Dneqsim.mcp.profile=ENTERPRIZE"},
+            {
+                "NEQSIM_MCP_PROFILE": "ENTERPRISE",
+                "JDK_JAVA_OPTIONS": "-Dneqsim.mcp.profile=DESKTOP_ENGINEER",
+            },
+            {"JAVA_TOOL_OPTIONS": "-Dneqsim.mcp.adminToken=" + marker},
+            {"JDK_JAVA_OPTIONS": '-D"neqsim.mcp.apiKey"=' + marker},
+            {"NEQSIM_MCP_JAVA_OPTS": "-Dneqsim.mcp.apiKey=" + marker},
+        ):
+            with (
+                self.subTest(keys=list(settings)),
+                patch.dict(os.environ, settings, clear=True),
+                patch("mcp_session.urlopen") as download,
+                patch("subprocess.Popen") as launch,
+            ):
+                self.assertFalse(local_first.lab_allowed())
+                for check in (
+                    mcp_session.resolve_jar,
+                    java_environment,
+                    lambda: mcp_stdio.doctor("java"),
+                    lambda: mcp_stdio.start("java", jar=Path("runner.jar")),
+                ):
+                    with self.assertRaisesRegex(ValueError, "local MCP") as raised:
+                        check()
+                    self.assertNotIn(marker, str(raised.exception))
+                download.assert_not_called()
+                launch.assert_not_called()
+
+    def test_managed_launch_keeps_supported_settings(self):
+        for key in ("JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS"):
+            settings = {
+                key: "-Xmx512m -Dneqsim.mcp.profile=ENTERPRISE",
+                "NEQSIM_MCP_PROFILE": " enterprise ",
+                "NEQSIM_MCP_ADMIN_TOKEN": "synthetic",
+            }
+            with patch.dict(os.environ, settings, clear=True):
+                env = java_environment()
+                self.assertEqual(env[key], settings[key])
+                self.assertEqual(env["NEQSIM_MCP_PROFILE"], "ENTERPRISE")
+                self.assertEqual(env["NEQSIM_MCP_ADMIN_TOKEN"], "synthetic")
+                self.assertFalse(local_first.lab_allowed())
+
     def test_session_uses_only_stdio(self):
         import mcp_stdio
 

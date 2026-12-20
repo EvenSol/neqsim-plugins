@@ -343,6 +343,36 @@ def check_catalog(scripts):
     assert "neqsim-benchmark-reference-data" in agent["context_skills"]
 
 
+def check_launch_policy(scripts):
+    """Exercise both installed clients against the runner's read-only profile query."""
+    request = b'{"profileJson":{"action":"getActive"}}'
+    marker = b"fictional-launch-marker"
+    for client, flags in (("mcp_stdio.py", ["-S"]), ("mcp_session.py", [])):
+        command = [
+            sys.executable, *flags, scripts / client, "--call", "manageIndustrialProfile"
+        ]
+        env = dict(os.environ, NEQSIM_MCP_PROFILE="ENTERPRISE")
+        result = subprocess.run(
+            command, input=request, capture_output=True, env=env, check=True
+        )
+        profile = json.loads(json.loads(result.stdout)["content"][0]["text"])
+        assert profile["status"] == "success" and profile["activeMode"] == "ENTERPRISE"
+        for key, value in (
+            ("NEQSIM_MCP_PROFILE", "ENTERPRIZE"),
+            ("_JAVA_OPTIONS", "-Dneqsim.mcp.profile=ENTERPRISE"),
+            ("NEQSIM_MCP_JAVA_OPTS", "-Dneqsim.mcp.profile=ENTERPRISE"),
+            ("JAVA_TOOL_OPTIONS", "-Dneqsim.mcp.adminToken=" + marker.decode()),
+            ("JDK_JAVA_OPTIONS", "-Dneqsim.mcp.apiKey=" + marker.decode()),
+        ):
+            denied = subprocess.run(
+                command, input=request, capture_output=True, check=False,
+                env={**os.environ, key: value},
+            )
+            assert denied.returncode and not denied.stdout, (client, key)
+            assert b"local MCP" in denied.stderr and marker not in denied.stderr
+            assert b"Traceback" not in denied.stderr
+
+
 def session_flash(scripts, example, *, sdk):
     # Force JVM diagnostics during startup. Neither client may discard a
     # non-JSON line and subsequently count discovery as a clean exchange.
@@ -426,6 +456,7 @@ def main():
         result = json.loads(run(sys.executable, scripts / "flash.py"))
         assert result["neqsim_python_version"] == "3.32.0"
         example = scripts.parent / "references/methane-water.json"
+        check_launch_policy(scripts)
         response = session_flash(scripts, example, sdk=True)
         # Disable site-packages so an installed SDK cannot mask a dependency.
         with example.open() as args:
