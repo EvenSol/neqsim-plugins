@@ -731,24 +731,20 @@ def _hydrate_basis_matches(data, provenance, spec):
     return True
 
 
-def _hydrate_mismatch(payload, spec):
-    """Reconcile the returned stations and summary with the original request.
-
-    HydrateRiskMapper echoes each station in insertion order. Its 3.32.0
-    subcooling_C is actual minus equilibrium. Cross-check those reported
-    fields only. Leave the equilibrium and risk thresholds to NeqSim.
-    """
-    gate = payload.get("qualityGate")
-    provenance = payload.get("provenance")
+def direct_solve_failed(payload):
+    """Cases 01 and 03 require a direct NeqSim solve on the pinned 3.32.0 runner."""
+    origin = payload.get("provenance")
+    if not isinstance(origin, dict):
+        return True
+    # The runner reports convergence twice. A passing outer status must
+    # never override missing or contradictory solver evidence.
+    detail = origin.get("convergence")
     if (
-        payload.get("tool") != "runFlowAssurance"
-        or payload.get("analysis") != "hydrateRiskMap"
-        or not isinstance(provenance, dict)
-        or provenance.get("converged") is not True
-        or not isinstance(gate, dict)
-        or gate.get("verdict") not in ("passed", "warning")
-        or gate.get("engineeringReviewRequired") is not True
-        or _incomplete_hydrate_map(payload)
+        origin.get("engine") != "NeqSim"
+        or origin.get("resultOrigin") != "direct_computation"
+        or origin.get("converged") is not True
+        or not isinstance(detail, dict)
+        or detail.get("converged") is not True
     ):
         return True
     # The MCP server may add pipeline validation after the runner reports
@@ -762,6 +758,28 @@ def _hydrate_mismatch(payload, spec):
                 or check.get("errors", 0)
             ):
                 return True
+    return False
+
+
+def _hydrate_mismatch(payload, spec):
+    """Reconcile the returned stations and summary with the original request.
+
+    HydrateRiskMapper echoes each station in insertion order. Its 3.32.0
+    subcooling_C is actual minus equilibrium. Cross-check those reported
+    fields only. Leave the equilibrium and risk thresholds to NeqSim.
+    """
+    gate = payload.get("qualityGate")
+    provenance = payload.get("provenance")
+    if (
+        payload.get("tool") != "runFlowAssurance"
+        or payload.get("analysis") != "hydrateRiskMap"
+        or direct_solve_failed(payload)
+        or not isinstance(gate, dict)
+        or gate.get("verdict") not in ("passed", "warning")
+        or gate.get("engineeringReviewRequired") is not True
+        or _incomplete_hydrate_map(payload)
+    ):
+        return True
     data = payload["data"]
     if not _hydrate_basis_matches(data, provenance, spec):
         return True

@@ -280,6 +280,9 @@ class HydrateStudy(unittest.TestCase):
             status="success",
             qualityGate={"verdict": "passed", "engineeringReviewRequired": True},
             provenance={
+                "engine": "NeqSim",
+                "resultOrigin": "direct_computation",
+                "convergence": {"converged": True},
                 "converged": True,
                 "model": "CPAs-SRK-EOS-statoil",
                 "thermodynamicModel": "CPAs-SRK-EOS-statoil",
@@ -460,6 +463,20 @@ class HydrateStudy(unittest.TestCase):
             run("--new-trial", proof=proof, offline=True, error="--new-trial")
 
             original = json.loads(result.read_bytes())
+            # A fresh digest cannot turn a failed inner solve into evidence.
+            failed = deepcopy(original)
+            failed["result"]["provenance"]["convergence"]["converged"] = False
+            raw = json.dumps(failed).encode()
+            path = folder / "failed.json"
+            path.write_bytes(raw)
+            for mode in ("--check", "--replay"):
+                run(
+                    mode,
+                    path,
+                    hashlib.sha256(raw).hexdigest(),
+                    offline=True,
+                    error="failed hydrate response",
+                )
             for field in ("runner_sha256", "plugin_version", "source_revisions"):
                 changed = deepcopy(original)
                 changed["identity"][field] = "invalid"
@@ -540,6 +557,16 @@ class HydrateStudy(unittest.TestCase):
         for key in ("model", "thermodynamicModel", "mixingRule"):
             provenance = {**valid["provenance"], key: "wrong"}
             check(True, dict(valid, provenance=provenance))
+
+        for key, value in (
+            ("engine", "other"),
+            ("resultOrigin", "cached"),
+            ("convergence", {"converged": False}),
+            ("convergence", {"converged": 1}),
+            ("convergence", None),
+        ):
+            with self.subTest(field=key, value=value):
+                check(True, dict(valid, provenance={**valid["provenance"], key: value}))
 
         # A consistent response for another model or rule is still the wrong case.
         check(True, valid, dict(self.spec, model="PR"))

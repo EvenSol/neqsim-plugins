@@ -20,6 +20,7 @@ from mcp_session import (
     RELEASE,
     SHA256,
     OfflineRunnerMissing,
+    direct_solve_failed,
     load_record,
     resolve_jar,
     validate_arguments,
@@ -118,9 +119,22 @@ def quantity(entry, unit):
 
 
 def extract(response, request):
-    if mcp_stdio.engineering_failed(response):
+    payloads = mcp_stdio.checked_payloads(response)
+    records = [p for p in payloads or [] if isinstance(p, dict)]
+    if not records:
         raise ValueError("MCP rejected or failed the flash")
-    payload = load_record(response["content"][0]["text"])
+    payload = records[0]
+    # The SDK may expose both text and structured replies. The runner also
+    # echoes the flash and fluid outside data. Never pick a favorable copy.
+    if (
+        any(direct_solve_failed(p) or p != payload for p in records)
+        or payload.get("tool") != "runFlash"
+        or any(
+            key in payload and payload[key] != payload["data"][key]
+            for key in ("flash", "fluid")
+        )
+    ):
+        raise ValueError("Inconsistent flash response or solver provenance")
     origin = payload["provenance"]
     flash = payload["data"]["flash"]
     fluid = payload["data"]["fluid"]
@@ -130,7 +144,8 @@ def extract(response, request):
     if not (
         payload["status"] == "success"
         and payload["qualityGate"]["verdict"] == "passed"
-        and origin["converged"] is True
+        and origin.get("model") == request["eos"]
+        and origin.get("thermodynamicModel") == request["eos"]
         and origin["mixingRule"] == MCP_RULE
         and model == MCP_MODEL
         and flash["model"] == request["eos"]

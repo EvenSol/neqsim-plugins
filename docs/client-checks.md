@@ -33,6 +33,22 @@ no declared basis. Its required `neqsim-fluid-quality-check` screens the
 feed. Only a successful flash supplies the phase results. Keep each host's
 retrieved file and digest separate from local command output.
 
+## Check solver evidence for cases 01 and 03
+
+For example, a response can say `status: success` and
+`provenance.converged: true` while reporting
+`provenance.convergence.converged: false`. Reject that attempt even when
+the outer quality gate passes. The pinned 3.32.0 MCP exercises require both
+flags to be true, engine `NeqSim` and origin `direct_computation`.
+Keep the failure with its trial ID. Do not issue an attachment, change
+routes or count a later successful solve as the original attempt.
+
+Case 01 checks the raw flash before reducing it to a portable result.
+Its offline checker cannot reconstruct discarded solver metadata. Verify
+the saved sweep with a fresh local replay. Case 03 retains the full map
+and checks its solver evidence before starting replay. Neither check
+authenticates a client conversation.
+
 ## Case 03 with identical inputs on multiple clients
 
 Use the [three-station trial](../benchmarks/README.md#distinguish-two-clients-running-the-same-hydrate-request).
