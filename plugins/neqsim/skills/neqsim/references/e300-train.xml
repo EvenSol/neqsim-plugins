@@ -2,8 +2,8 @@
   <Stream name="feed" flowRate="10000 kg/hr" />
   <Separator name="HP" inlet="feed" />
   <ThrottlingValve name="valve" inlet="HP.liquid" outletPressure="10 bara" />
-  <Heater name="heater" inlet="valve.out" outletTemperature="370 K" />
+  <Heater name="heater" inlet="valve.out" outTemperature="370 K" />
   <Separator name="LP" inlet="heater.out" />
   <Compressor name="compressor" inlet="LP.gas" outletPressure="50 bara" isentropicEfficiency="0.75" />
-  <Cooler name="cooler" inlet="compressor.out" outletTemperature="310 K" />
+  <Cooler name="cooler" inlet="compressor.out" outTemperature="310 K" />
 </simulation>
