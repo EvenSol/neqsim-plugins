@@ -7,4 +7,3 @@
   <Compressor name="compressor" inlet="LP.gas" outletPressure="50 bara" isentropicEfficiency="0.75" />
   <Cooler name="cooler" inlet="compressor.out" outTemperature="310 K" />
 </simulation>
-
