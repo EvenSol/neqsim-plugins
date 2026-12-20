@@ -33,6 +33,27 @@ no declared basis. Its required `neqsim-fluid-quality-check` screens the
 feed. Only a successful flash supplies the phase results. Keep each host's
 retrieved file and digest separate from local command output.
 
+## Session transport check
+
+For local Java MCP, both Python clients launch the session runner over
+stdio with the Quarkus HTTP listener disabled. Port zero would still
+allocate a TCP port. This setting applies to the session process only.
+
+To check a new host, list tools using `python scripts/mcp_stdio.py --list`.
+Then run the public flash in a fresh process.
+
+```sh
+python scripts/mcp_stdio.py --call runFlash --input references/methane-water.json
+```
+
+Repeat with `mcp_session.py` when the supported SDK is installed. Check
+stdout and stderr separately. Expect a JSON reply on stdout, no protocol
+parse errors and matching phase results. On HotSpot, route extra JVM
+diagnostics to stderr (for example `-Xlog:gc=info:stderr`) or a local
+file. The session disables JVM unified logging on stdout to keep startup
+warnings out of the protocol. Retain any failed attempt. Do not retry a
+failed tool call automatically.
+
 ## Check solver evidence for cases 01 and 03
 
 For example, a response can say `status: success` and

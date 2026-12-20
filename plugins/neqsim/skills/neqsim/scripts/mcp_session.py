@@ -101,6 +101,27 @@ def java_environment():
     return env
 
 
+def stdio_launch(jar):
+    """Shared Java arguments and child environment for both session clients."""
+    env = java_environment()
+    # HotSpot can print warnings (e.g. perfdata lock contention) before
+    # Quarkus can redirect logs. Reserve stdout for MCP. Put the stderr
+    # default first so an operator's explicit stderr/file settings still win.
+    env["JAVA_TOOL_OPTIONS"] = "-Xlog:all=warning:stderr " + env["JAVA_TOOL_OPTIONS"]
+    args = [
+        "-Xlog:all=off:stdout",
+        "-Dfile.encoding=UTF-8",
+        "-Dstdout.encoding=UTF-8",
+        "-Dquarkus.profile=stdio",
+        "-Dquarkus.banner.enabled=false",
+        # Match NeqsimMcpLauncher. Port zero alone opens an ephemeral listener.
+        "-Dquarkus.http.host-enabled=false",
+        "-jar",
+        str(jar),
+    ]
+    return args, env
+
+
 @asynccontextmanager
 async def open_session():
     """Reuse a single Java process across tool discovery and a complete study."""
@@ -115,21 +136,8 @@ async def open_session():
 
     if not shutil.which("java"):
         raise FileNotFoundError("Java 21+ not found on PATH")
-    env = java_environment()
-    server = StdioServerParameters(
-        env=env,
-        command="java",
-        args=[
-            "-Dfile.encoding=UTF-8",
-            "-Dstdout.encoding=UTF-8",
-            "-Dquarkus.profile=stdio",
-            "-Dquarkus.banner.enabled=false",
-            "-Dquarkus.http.host=127.0.0.1",
-            "-Dquarkus.http.port=0",
-            "-jar",
-            str(resolve_jar()),
-        ],
-    )
+    args, env = stdio_launch(resolve_jar())
+    server = StdioServerParameters(env=env, command="java", args=args)
     async with (
         stdio_client(server) as streams,
         ClientSession(*streams, read_timeout_seconds=timedelta(minutes=2)) as session,
