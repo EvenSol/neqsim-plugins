@@ -98,4 +98,3 @@ default conditions. Change individual feed conditions on Stream instead.
 Canonical Heater and Cooler properties use `outTemperature`. The legacy
 `outletTemperature` alias is accepted and normalized during import.
 Stop if the definition cannot be preserved. Never drop a rejected setting.
-
