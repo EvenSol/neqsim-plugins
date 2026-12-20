@@ -164,23 +164,22 @@ def compare_hydrates(profiles, reference):
 
 async def study(scripts, series=None):
     sys.path.insert(0, str(scripts))
+    from hydrate_data import compare_measurements
     from mcp_session import (
-        open_session,
-        available_tools,
-        response_context,
-        response_failed,
-        resolve_jar,
-        verified,
         RELEASE,
         SHA256,
+        available_tools,
         check_flash_fields,
+        open_session,
+        resolve_jar,
+        response_context,
+        response_failed,
         validate_arguments,
+        verified,
     )
-
     from mcp_stdio import client_version
-    from replay_water import runner_peak_rss_bytes
     from orchestrate import plan
-    from hydrate_data import compare_measurements
+    from replay_water import runner_peak_rss_bytes
 
     jar = resolve_jar()
     if not verified(jar):
@@ -327,6 +326,16 @@ async def study(scripts, series=None):
                 "Hydrate data (screening only), mean absolute error in K",
                 [row["mean_absolute_error_K"] for row in measured["primary"]],
             )
+            if "mean_signed_suppression_error_K" in measured["primary"][1]:
+                print(
+                    "MEG suppression, predicted minus reported (K)",
+                    {
+                        row["nominal_aqueous_MEG_mass_pct"]: row[
+                            "mean_signed_suppression_error_K"
+                        ]
+                        for row in measured["primary"][1:]
+                    },
+                )
     # Read the high-water mark after the shared MCP process exits and
     # before launching the direct Java reference in its own JVM.
     results["flow_runner_peak_rss_bytes"] = runner_peak_rss_bytes()
@@ -345,7 +354,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, nargs="?")
     parser.add_argument(
-        "--hydrate-data", type=Path, help="Local Table 1 CSV (see benchmarks/README.md)"
+        "--hydrate-data",
+        type=Path,
+        help="Local Table 1 CSV with optional suppression_K (see benchmarks/README.md)",
     )
     args = parser.parse_args()
     series = load_measurements(args.hydrate_data) if args.hydrate_data else None

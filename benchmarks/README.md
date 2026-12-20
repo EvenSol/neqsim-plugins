@@ -449,6 +449,55 @@ errors (calculated minus measured) even when there is no overlap. CI tests the c
 Exact solution composition, gas loading, other sources of uncertainty
 and independence from model fitting still need review.
 
+#### Separate the water reference error from the MEG effect
+
+Why is the inhibited equilibrium temperature too low? Predict the direction
+of the error in the MEG effect before checking the result. The DW and
+inhibited observations have different pressures. Subtracting temperatures
+by row number would include the effect of that pressure difference.
+
+For a paired screen, append `suppression_K` to the CSV header and the
+corresponding published ΔTₕ in kelvin to **every** row, including the
+zeros for DW. Keep the same 15 rows and order. The four-column file
+has its own numeric checksum. An altered value or an incomplete series
+stops the study before the runner starts.
+
+```sh
+python benchmarks/flow.py paired.json --hydrate-data paired.csv
+```
+
+For each inhibited state, the client requests another CPA map at the
+same pressures and methane loading with only MEG removed. The two loadings
+and three pressures per observation give 60 additional calculated states.
+The number of experimental observations stays at 15. In each inhibited
+row of `hydrate_measurements.primary`, inspect `suppression`.
+
+- Predicted suppression is the water-only hydrate temperature minus
+  the inhibited temperature. Positive `signed_error_K` inside `suppression`
+  means the model overpredicts the published suppression.
+- The implied water reference is the measured inhibited temperature plus
+  the published suppression. It is a derived comparison value. Its error
+  and the suppression error share data. Subtract the latter from the
+  former to recover the original signed inhibited-temperature error.
+- `pressure_endpoints_K` contains differences at the lower and upper
+  pressure, in that order. These use common pressure perturbations and
+  do not quantify uncertainty in the reported suppression.
+
+On 3.32.0 at 9 mol methane per mole water, mean signed differences were
+
+| Nominal aqueous MEG | Implied water reference (K) | Suppression (K) | Inhibited temperature (K) |
+|---|---:|---:|---:|
+| 10 mass% | −0.1815 | +0.3154 | −0.4969 |
+| 20 mass% | −0.1823 | +0.3636 | −0.5460 |
+
+At 1 mol methane per mole water the mean suppression errors were +0.3113
+and +0.3564 K. Across both series the largest change in predicted
+suppression from changing gas loading was 0.0074 K or less. For the
+common pressure perturbations it was below 0.0007 K. This decomposition
+describes the discrepancy at nominal concentrations. It cannot isolate
+the cause or support an injection rate. Verify the actual solution
+compositions and test independent data before considering a model change.
+
 ## 10 — Transient check
 
 “Raise inlet flow by 5% and check the mass balance over five seconds.”

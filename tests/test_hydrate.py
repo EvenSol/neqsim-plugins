@@ -73,6 +73,94 @@ class HydrateStudy(unittest.TestCase):
             with self.assertRaises(ValueError):
                 score(20, observations, bad)
 
+    def test_paired_suppression_at_inhibited_pressures(self):
+        from hydrate_data import compare_measurements
+
+        # Synthetic series deliberately use different pressure grids. Reference
+        # temperatures and suppression values are never sent to the solver.
+        series = {
+            0: [(5.0, 279.0, 0.0)],
+            10: [(6.0, 278.0, 2.0)],
+            20: [(7.0, 276.0, 5.0)],
+        }
+        calls = []
+
+        async def calculate(tool, *, flowAssuranceJson):
+            self.assertEqual(tool, TOOL)
+            spec = json.loads(flowAssuranceJson)
+            gas = spec["components"]["methane"]
+            inhibited = "MEG" in spec["components"]
+            points = spec["profilePoints"]
+            p = points[1]["pressure_bara"]
+            calls.append((gas, inhibited, p))
+            self.assertEqual([q["temperature_C"] for q in points], [10] * 3)
+            # Water reference is 0.2 K low. Suppression is 0.3 K high.
+            drop = {60: 2.3, 70: 5.3}[p] if inhibited else 0.0
+            return {
+                "profile": [
+                    dict(
+                        q,
+                        distance_km=q["km"],
+                        actualTemperature_C=10,
+                        hydrateTemperature_C=273.8
+                        + q["pressure_bara"] / 10
+                        - drop
+                        - 273.15,
+                    )
+                    for q in points
+                ]
+            }
+
+        # The public benchmark must reject an unverified series before dispatch.
+        with self.assertRaisesRegex(ValueError, "transcription"):
+            asyncio.run(compare_measurements(calculate, series))
+        self.assertFalse(calls)
+        canonical = json.dumps(series, separators=(",", ":")).encode()
+        digest = hashlib.sha256(canonical).hexdigest()
+        with patch("hydrate_data.PAIRED_SHA256", digest):
+            result = asyncio.run(compare_measurements(calculate, series))
+        self.assertEqual(result["numeric_rows_sha256"], digest)
+        self.assertEqual(result["status"], "screening_only")
+        self.assertEqual(len(calls), 10)
+        for key, ratio in (("primary", 9), ("loading_sensitivity", 1)):
+            self.assertNotIn("suppression", result[key][0]["rows"][0])
+            for case, p in zip(result[key][1:], (60, 70), strict=True):
+                self.assertIn((ratio, False, p), calls)
+                self.assertIn((ratio, True, p), calls)
+                row = case["rows"][0]
+                pair = row["suppression"]
+                self.assertAlmostEqual(pair["signed_error_K"], 0.3)
+                self.assertAlmostEqual(pair["water_reference_error_K"], -0.2)
+                self.assertAlmostEqual(row["signed_error_K"], -0.5)
+                self.assertAlmostEqual(case["mean_signed_suppression_error_K"], 0.3)
+                for endpoint in pair["pressure_endpoints_K"]:
+                    self.assertAlmostEqual(endpoint, pair["predicted_K"])
+
+    def test_matched_water_control_must_be_complete_and_aligned(self):
+        from hydrate_data import score, stations
+
+        observations = [(5.5, 277.0, 2.2)]
+        rows = [
+            {
+                "pressure_bara": q["pressure_bara"],
+                "distance_km": q["km"],
+                "actualTemperature_C": 10,
+                "hydrateTemperature_C": i + 3.0,
+            }
+            for i, q in enumerate(stations(observations))
+        ]
+        for control in (
+            None,
+            rows[:-1],
+            rows[::-1],
+            [dict(rows[0], pressure_bara=54.7), *rows[1:]],
+            [dict(rows[0], hydrateTemperature_C=float("nan")), *rows[1:]],
+            [dict(rows[0], hydrateTemperature_C=True), *rows[1:]],
+            [dict(rows[0], hydrateTemperature_C=9), *rows[1:]],
+        ):
+            with self.subTest(control=control), self.assertRaises(ValueError):
+                score(10, observations, rows, control)
+
     def test_incomplete_or_wrong_units_stop_before_startup(self):
         from hydrate_data import load_measurements
 
@@ -82,6 +170,12 @@ class HydrateStudy(unittest.TestCase):
                 path.write_text(f"MEG_mass_pct,{header},temperature_K\n10,5,278\n")
                 with self.assertRaises(ValueError):
                     load_measurements(path)
+
+            path.write_text(
+                "MEG_mass_pct,pressure_MPa,temperature_K,suppression_K\n10,5,278,2.2\n"
+            )
+            with self.assertRaisesRegex(ValueError, "transcription"):
+                load_measurements(path)
 
     def test_specialist(self):
         from orchestrate import plan
