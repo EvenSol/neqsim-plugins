@@ -626,4 +626,3 @@ if __name__ == "__main__":
         sys.exit(main())
     except (OSError, ValueError, ET.ParseError, RuntimeError) as exc:
         sys.exit(str(exc))
-
