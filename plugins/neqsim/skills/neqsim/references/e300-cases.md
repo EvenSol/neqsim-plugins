@@ -31,6 +31,9 @@ root set feed defaults. Start with a Stream and list equipment after its inlets.
 Use the stream name, `separator.gas`, `separator.liquid` or `unit.out` exactly once
 per consumed outlet. Use absolute bara, kg/hr or kg/h, K or C and a compressor
 isentropic efficiency fraction in (0, 1]. The example shows six types. The mixer example below adds a seventh.
+Use `outTemperature` for a Heater or Cooler in both compact JSON and XML. Older saved
+cases using `outletTemperature` remain readable, but new exports use the canonical
+NeqSim process-JSON field and supplying both names is rejected as ambiguous.
 Use the native process tool for other topologies.
 
 ```sh
@@ -92,4 +95,7 @@ Only the seven supported types and properties can round-trip. Use numeric K
 and bara on fluid blocks, and [value, unit] properties in K, bara or kg/hr.
 Use a numeric isentropicEfficiency fraction. Named fluids must share the
 default conditions. Change individual feed conditions on Stream instead.
+Canonical Heater and Cooler properties use `outTemperature`. The legacy
+`outletTemperature` alias is accepted and normalized during import.
 Stop if the definition cannot be preserved. Never drop a rejected setting.
+
