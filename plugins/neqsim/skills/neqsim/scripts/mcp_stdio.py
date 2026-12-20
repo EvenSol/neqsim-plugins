@@ -23,7 +23,7 @@ from mcp_session import (
     file_sha256,
     JAR_NAME,
     check_flash_fields,
-    java_environment,
+    java_environment as java_environment,  # Re-export for the full-pack receiver.
     load_record,
     payloads_failed,
     response_context,
@@ -31,6 +31,7 @@ from mcp_session import (
     validate_arguments,
     resolve_jar,
     sdk_supported,
+    stdio_launch,
     verified,
 )
 
@@ -292,22 +293,11 @@ def engineering_failed(response, *, batch=None, hydrate=None):
 
 def start(java, *, jar=None):
     jar = jar if jar is not None else resolve_jar()
-    env = java_environment()
+    args, env = stdio_launch(jar)
     for key in ("PATH", "SYSTEMROOT", "TEMP", "TMP", "HOME"):
         if key in os.environ:
             env[key] = os.environ[key]
-    command = [
-        java,
-        "-Dfile.encoding=UTF-8",
-        "-Dstdout.encoding=UTF-8",
-        "-Dquarkus.profile=stdio",
-        "-Dquarkus.banner.enabled=false",
-        "-Dquarkus.http.host=127.0.0.1",
-        "-Dquarkus.http.port=0",
-        "-jar",
-        str(jar),
-    ]
-    return StdioSession(command, env)
+    return StdioSession([java, *args], env)
 
 
 def call(name, arguments, *, on_started=None, before_invoke=None):

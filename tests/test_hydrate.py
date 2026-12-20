@@ -2,15 +2,15 @@
 
 import asyncio
 import hashlib
-import os
-from copy import deepcopy
 import json
-from pathlib import Path
+import os
 import subprocess
 import sys
+import unittest
+from copy import deepcopy
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
@@ -73,6 +73,94 @@ class HydrateStudy(unittest.TestCase):
             with self.assertRaises(ValueError):
                 score(20, observations, bad)
 
+    def test_paired_suppression_at_inhibited_pressures(self):
+        from hydrate_data import compare_measurements
+
+        # Synthetic series deliberately use different pressure grids. Reference
+        # temperatures and suppression values are never sent to the solver.
+        series = {
+            0: [(5.0, 279.0, 0.0)],
+            10: [(6.0, 278.0, 2.0)],
+            20: [(7.0, 276.0, 5.0)],
+        }
+        calls = []
+
+        async def calculate(tool, *, flowAssuranceJson):
+            self.assertEqual(tool, TOOL)
+            spec = json.loads(flowAssuranceJson)
+            gas = spec["components"]["methane"]
+            inhibited = "MEG" in spec["components"]
+            points = spec["profilePoints"]
+            p = points[1]["pressure_bara"]
+            calls.append((gas, inhibited, p))
+            self.assertEqual([q["temperature_C"] for q in points], [10] * 3)
+            # Water reference is 0.2 K low. Suppression is 0.3 K high.
+            drop = {60: 2.3, 70: 5.3}[p] if inhibited else 0.0
+            return {
+                "profile": [
+                    dict(
+                        q,
+                        distance_km=q["km"],
+                        actualTemperature_C=10,
+                        hydrateTemperature_C=273.8
+                        + q["pressure_bara"] / 10
+                        - drop
+                        - 273.15,
+                    )
+                    for q in points
+                ]
+            }
+
+        # The public benchmark must reject an unverified series before dispatch.
+        with self.assertRaisesRegex(ValueError, "transcription"):
+            asyncio.run(compare_measurements(calculate, series))
+        self.assertFalse(calls)
+        canonical = json.dumps(series, separators=(",", ":")).encode()
+        digest = hashlib.sha256(canonical).hexdigest()
+        with patch("hydrate_data.PAIRED_SHA256", digest):
+            result = asyncio.run(compare_measurements(calculate, series))
+        self.assertEqual(result["numeric_rows_sha256"], digest)
+        self.assertEqual(result["status"], "screening_only")
+        self.assertEqual(len(calls), 10)
+        for key, ratio in (("primary", 9), ("loading_sensitivity", 1)):
+            self.assertNotIn("suppression", result[key][0]["rows"][0])
+            for case, p in zip(result[key][1:], (60, 70), strict=True):
+                self.assertIn((ratio, False, p), calls)
+                self.assertIn((ratio, True, p), calls)
+                row = case["rows"][0]
+                pair = row["suppression"]
+                self.assertAlmostEqual(pair["signed_error_K"], 0.3)
+                self.assertAlmostEqual(pair["water_reference_error_K"], -0.2)
+                self.assertAlmostEqual(row["signed_error_K"], -0.5)
+                self.assertAlmostEqual(case["mean_signed_suppression_error_K"], 0.3)
+                for endpoint in pair["pressure_endpoints_K"]:
+                    self.assertAlmostEqual(endpoint, pair["predicted_K"])
+
+    def test_matched_water_control_must_be_complete_and_aligned(self):
+        from hydrate_data import score, stations
+
+        observations = [(5.5, 277.0, 2.2)]
+        rows = [
+            {
+                "pressure_bara": q["pressure_bara"],
+                "distance_km": q["km"],
+                "actualTemperature_C": 10,
+                "hydrateTemperature_C": i + 3.0,
+            }
+            for i, q in enumerate(stations(observations))
+        ]
+        for control in (
+            None,
+            rows[:-1],
+            rows[::-1],
+            [dict(rows[0], pressure_bara=54.7), *rows[1:]],
+            [dict(rows[0], hydrateTemperature_C=float("nan")), *rows[1:]],
+            [dict(rows[0], hydrateTemperature_C=True), *rows[1:]],
+            [dict(rows[0], hydrateTemperature_C=9), *rows[1:]],
+        ):
+            with self.subTest(control=control), self.assertRaises(ValueError):
+                score(10, observations, rows, control)
+
     def test_incomplete_or_wrong_units_stop_before_startup(self):
         from hydrate_data import load_measurements
 
@@ -82,6 +170,12 @@ class HydrateStudy(unittest.TestCase):
                 path.write_text(f"MEG_mass_pct,{header},temperature_K\n10,5,278\n")
                 with self.assertRaises(ValueError):
                     load_measurements(path)
+
+            path.write_text(
+                "MEG_mass_pct,pressure_MPa,temperature_K,suppression_K\n10,5,278,2.2\n"
+            )
+            with self.assertRaisesRegex(ValueError, "transcription"):
+                load_measurements(path)
 
     def test_specialist(self):
         from orchestrate import plan
@@ -119,9 +213,10 @@ class HydrateStudy(unittest.TestCase):
         ):
             for encoded in (spec, json.dumps(spec)):
                 validate_arguments(TOOL, {"flowAssuranceJson": encoded})
-        with patch("mcp_session.sdk_supported") as sdk, patch.object(
-            local_first, "direct_lab"
-        ) as direct:
+        with (
+            patch("mcp_session.sdk_supported") as sdk,
+            patch.object(local_first, "direct_lab") as direct,
+        ):
             for change in (
                 {"analysisConfig": {"MEG_wt_pct": 20}},
                 {"inhibitor": "MEG"},
@@ -184,9 +279,21 @@ class HydrateStudy(unittest.TestCase):
             analysis="hydrateRiskMap",
             status="success",
             qualityGate={"verdict": "passed", "engineeringReviewRequired": True},
-            provenance={"converged": True},
+            provenance={
+                "engine": "NeqSim",
+                "resultOrigin": "direct_computation",
+                "convergence": {"converged": True},
+                "converged": True,
+                "model": "CPAs-SRK-EOS-statoil",
+                "thermodynamicModel": "CPAs-SRK-EOS-statoil",
+                "mixingRule": "10",
+            },
             warnings=["review"],
             data=dict(
+                model="CPAs-SRK-EOS-statoil",
+                mixingRule=10,
+                mixingRuleName="CLASSIC_TX_CPA",
+                feed={"basis": "mole_fraction", "components": dict(HYDRATE_FEEDS[1])},
                 totalPoints=3,
                 unknownPointCount=0,
                 profile=rows,
@@ -239,6 +346,28 @@ class HydrateStudy(unittest.TestCase):
             self.assertEqual(path.read_bytes(), b"keep")
             session.request.assert_called_once()
 
+    def test_trial_preflight_before_any_execution(self):
+        import hydrate_transfer as transfer
+
+        raw = json.dumps({"flowAssuranceJson": self.spec}).encode()
+        digest = hashlib.sha256(raw).hexdigest()
+        with TemporaryDirectory() as tmp, patch.object(transfer, "execute") as execute:
+            result = Path(tmp) / "result.json"
+            for trial, expected in (
+                ("a" * 32, None),
+                (None, digest),
+                ("bad", digest),
+                ("a" * 32, "0" * 64),
+                ("a" * 32, ""),
+            ):
+                with self.subTest(trial=trial, expected=expected):
+                    with self.assertRaises(ValueError):
+                        transfer.transfer(
+                            raw, result, "capture", trial=trial, request_sha256=expected
+                        )
+                    execute.assert_not_called()
+                    self.assertFalse(result.exists())
+
     def test_hydrate_transfer_from_extracted_package(self):
         # The same coordinates produce different results with and without MEG.
         # Use the real pinned Java tool for capture and for each explicit replay.
@@ -247,7 +376,9 @@ class HydrateStudy(unittest.TestCase):
             request = folder / "input.json"
             result = folder / "result.json"
 
-            def run(action, path, sha=None, *, offline=False, error=None):
+            def run(
+                action, path=None, sha=None, *, proof=(), offline=False, error=None
+            ):
                 cmd = [
                     sys.executable,
                     "-BIS",
@@ -255,8 +386,10 @@ class HydrateStudy(unittest.TestCase):
                     "--request",
                     request,
                     action,
-                    path,
                 ]
+                if path is not None:
+                    cmd.append(path)
+                cmd.extend(proof)
                 if sha is not None:
                     cmd.extend(["--sha256", sha])
                 env = dict(os.environ)
@@ -288,7 +421,62 @@ class HydrateStudy(unittest.TestCase):
             self.assertTrue(receipt["engineeringReviewRequired"])
             self.assertEqual(run("--replay", result, digest)["operation"], "replayed")
             run("--replay", result, "0" * 64, offline=True, error="SHA-256")
+            # Identical inputs and an old file's matching digest are not
+            # evidence for a second client. Only the evaluator supplies IDs.
+            first = run("--new-trial", offline=True)
+            second = run("--new-trial", offline=True)
+            self.assertFalse(first["executed"])
+            self.assertNotEqual(first["trial"], second["trial"])
+            self.assertEqual(first["request_sha256"], receipt["request_sha256"])
+            self.assertFalse(receipt["trial_checked"])
+            proof = [
+                "--trial",
+                first["trial"],
+                "--request-sha256",
+                first["request_sha256"],
+            ]
+            wrong = [*proof]
+            wrong[1] = second["trial"]
+            tagged = folder / "trial.json"
+            request.write_bytes(request.read_bytes() + b" ")
+            run("--capture", tagged, proof=proof, offline=True, error="request SHA-256")
+            self.assertFalse(tagged.exists())
+            write_request(self.spec)
+            issued = run("--capture", tagged, proof=proof)
+            trial_hash = issued["artifact_sha256"]
+            self.assertEqual(issued["trial"], first["trial"])
+            self.assertFalse(issued["trial_checked"])
+            for mode in ("--check", "--replay"):
+                for name, sha, args in (
+                    (result, digest, proof),
+                    (tagged, trial_hash, ()),
+                    (tagged, trial_hash, wrong),
+                ):
+                    run(mode, name, sha, proof=args, offline=True, error="differ")
+                verified = run(
+                    mode, tagged, trial_hash, proof=proof, offline=mode == "--check"
+                )
+                self.assertTrue(verified["trial_checked"])
+                self.assertEqual(verified["trial"], first["trial"])
+                self.assertEqual(verified["executed"], mode == "--replay")
+                self.assertTrue(verified["engineeringReviewRequired"])
+            run("--new-trial", proof=proof, offline=True, error="--new-trial")
+
             original = json.loads(result.read_bytes())
+            # A fresh digest cannot turn a failed inner solve into evidence.
+            failed = deepcopy(original)
+            failed["result"]["provenance"]["convergence"]["converged"] = False
+            raw = json.dumps(failed).encode()
+            path = folder / "failed.json"
+            path.write_bytes(raw)
+            for mode in ("--check", "--replay"):
+                run(
+                    mode,
+                    path,
+                    hashlib.sha256(raw).hexdigest(),
+                    offline=True,
+                    error="failed hydrate response",
+                )
             for field in ("runner_sha256", "plugin_version", "source_revisions"):
                 changed = deepcopy(original)
                 changed["identity"][field] = "invalid"
@@ -316,7 +504,16 @@ class HydrateStudy(unittest.TestCase):
             # Negative control: simulate a mislabeled sender, even supplying
             # a fresh checksum. Structural integrity cannot prove execution.
             swapped = folder / "swapped.json"
+            treated = original["result"]
             original["result"] = json.loads(untreated.read_bytes())["result"]
+            swapped.write_bytes(json.dumps(original).encode())
+            new_digest = hashlib.sha256(swapped.read_bytes()).hexdigest()
+            for mode in ("--check", "--replay"):
+                run(mode, swapped, new_digest, offline=True, error="failed hydrate")
+
+            # A dishonest label can still agree with every requested input.
+            # Only a new solve can test the actual equilibrium temperatures.
+            original["result"]["data"]["feed"] = treated["data"]["feed"]
             swapped.write_bytes(json.dumps(original).encode())
             new_digest = hashlib.sha256(swapped.read_bytes()).hexdigest()
             check = run("--check", swapped, new_digest, offline=True)
@@ -347,6 +544,69 @@ class HydrateStudy(unittest.TestCase):
                 qualityGate={"verdict": "warning", "engineeringReviewRequired": True},
             ),
         )
+        for key, value in (
+            ("model", "SRK-EOS"),
+            ("mixingRule", 2),
+            ("mixingRuleName", "CLASSIC"),
+            ("feed", None),
+            ("feed", {"basis": "mass_fraction", "components": HYDRATE_FEEDS[1]}),
+            ("feed", {"basis": "mole_fraction", "components": HYDRATE_FEEDS[0]}),
+        ):
+            with self.subTest(field=key):
+                check(True, dict(valid, data={**valid["data"], key: value}))
+        for key in ("model", "thermodynamicModel", "mixingRule"):
+            provenance = {**valid["provenance"], key: "wrong"}
+            check(True, dict(valid, provenance=provenance))
+
+        for key, value in (
+            ("engine", "other"),
+            ("resultOrigin", "cached"),
+            ("convergence", {"converged": False}),
+            ("convergence", {"converged": 1}),
+            ("convergence", None),
+        ):
+            with self.subTest(field=key, value=value):
+                check(True, dict(valid, provenance={**valid["provenance"], key: value}))
+
+        # A consistent response for another model or rule is still the wrong case.
+        check(True, valid, dict(self.spec, model="PR"))
+        check(True, valid, dict(self.spec, mixingRule="CLASSIC"))
+        check(False, valid, dict(self.spec, model="cpa", mixingRule=" classic_tx_cpa "))
+        check(
+            False, valid, dict(self.spec, components={"C1": 891, "H2O": 99, "MEG": 10})
+        )
+
+        # An explicit rule takes precedence over the model default.
+        explicit = deepcopy(valid)
+        explicit["data"].update(mixingRule=2, mixingRuleName="CLASSIC")
+        explicit["provenance"]["mixingRule"] = "2"
+        check(False, explicit, dict(self.spec, mixingRule="classic"))
+        check(True, explicit)
+        default = {k: v for k, v in self.spec.items() if k != "model"}
+        explicit["data"]["model"] = "SRK-EOS"
+        explicit["provenance"].update(model="SRK-EOS", thermodynamicModel="SRK-EOS")
+        check(False, explicit, default)
+        check(True, explicit)
+        check(
+            True,
+            valid,
+            dict(self.spec, components={"C1": 891, "methane": 99, "MEG": 10}),
+        )
+
+        # No absolute cutoff may conceal a trace inhibitor or a dropped zero.
+        trace = deepcopy(valid)
+        amounts = {"methane": 9, "water": 1, "MEG": 1e-15, "nitrogen": 0}
+        spec = dict(self.spec, components=amounts)
+        fractions = {"methane": 0.9, "water": 0.1, "MEG": 1e-16, "nitrogen": 0.0}
+        trace["data"]["feed"]["components"] = fractions
+        check(False, trace, spec)
+        for value in (0, True, "1e-16", -1e-16, 2e-16):
+            fractions["MEG"] = value
+            check(True, trace, spec)
+        fractions["MEG"] = 1e-16
+        del fractions["nitrogen"]
+        check(True, trace, spec)
+
         # A self-consistent two-row response still omits the middle station.
         short = deepcopy(valid)
         del short["data"]["profile"][1]
@@ -399,8 +659,11 @@ class HydrateStudy(unittest.TestCase):
         spec = {"flowAssuranceJson": json.dumps(self.spec)}
         valid = self.profile_reply()
         conflict = dict(valid, warnings=[])
+        untreated = deepcopy(valid)
+        untreated["data"]["feed"]["components"] = HYDRATE_FEEDS[0]
         for reply in (
             {"content": []},
+            {"structuredContent": untreated},
             {
                 "content": [{"type": "text", "text": json.dumps(conflict)}],
                 "structuredContent": valid,

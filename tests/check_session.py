@@ -343,6 +343,29 @@ def check_catalog(scripts):
     assert "neqsim-benchmark-reference-data" in agent["context_skills"]
 
 
+def session_flash(scripts, example, *, sdk):
+    # Force JVM diagnostics during startup. Neither client may discard a
+    # non-JSON line and subsequently count discovery as a clean exchange.
+    command = [sys.executable]
+    if not sdk:
+        command.append("-S")
+    client = "mcp_session.py" if sdk else "mcp_stdio.py"
+    env = os.environ.copy()
+    options = env.get("JAVA_TOOL_OPTIONS", "-Xmx384m -XX:ActiveProcessorCount=2")
+    env["JAVA_TOOL_OPTIONS"] = options + " -Xlog:gc=info:stdout -Xlog:gc=info:stderr"
+    result = subprocess.run(
+        [*command, scripts / client, "--call", "runFlash"],
+        input=example.read_bytes(),
+        capture_output=True,
+        env=env,
+        check=True,
+    )
+    assert b"Ignoring non-JSON" not in result.stderr, client
+    assert b"Failed to parse JSONRPC" not in result.stderr, client
+    assert b"[gc" in result.stderr, "Expected JVM diagnostics on stderr"
+    return json.loads(result.stdout)
+
+
 def main():
     with (
         TemporaryDirectory() as tmp,
@@ -403,14 +426,7 @@ def main():
         result = json.loads(run(sys.executable, scripts / "flash.py"))
         assert result["neqsim_python_version"] == "3.32.0"
         example = scripts.parent / "references/methane-water.json"
-        with example.open() as args:
-            response = json.loads(
-                subprocess.check_output(
-                    [sys.executable, scripts / "mcp_session.py", "--call", "runFlash"],
-                    stdin=args,
-                    text=True,
-                )
-            )
+        response = session_flash(scripts, example, sdk=True)
         # Disable site-packages so an installed SDK cannot mask a dependency.
         with example.open() as args:
             routed = json.loads(
@@ -428,20 +444,7 @@ def main():
             )
         assert routed["route"] == "local-stdio" and not routed["failed"]
         # Verify the SDK-free transport against the real pinned Java runner.
-        with example.open() as args:
-            stdio_response = json.loads(
-                subprocess.check_output(
-                    [
-                        sys.executable,
-                        "-S",
-                        scripts / "mcp_stdio.py",
-                        "--call",
-                        "runFlash",
-                    ],
-                    stdin=args,
-                    text=True,
-                )
-            )
+        stdio_response = session_flash(scripts, example, sdk=False)
         assert not stdio_response.get("isError")
         stdio_payload = json.loads(stdio_response["content"][0]["text"])
         assert stdio_payload["status"] == "success"

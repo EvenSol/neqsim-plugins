@@ -313,9 +313,11 @@ flag failure even if the server gate passed. It also checks the order,
 distance, pressure and operating temperature of every station, the
 signed difference to 1e-7 K, minimum margin, count of critical stations
 and worst reported risk. This checks the returned labels for consistency.
-NeqSim owns the risk thresholds. Keep the original input and review flag
-because the profile does not echo the feed or the model. Matching
-coordinates alone cannot rule out a result from another feed.
+NeqSim owns the risk thresholds. Keep the original input and review flag.
+The 3.32.0 response includes the normalized feed, resolved model and
+mixing rule. Both client paths reconcile them with the original molar
+amounts and provenance. The feed comparison allows 1e-12 relative error
+for floating-point summation with no absolute cutoff for trace species.
 
 These are synthetic stations with excess water, independent of the
 hydraulic example. Compare 0.90 methane and 0.10 water with the feed in
@@ -387,8 +389,34 @@ For a negative test, change the input to the untreated feed while keeping
 the same stations. The original map must fail before Java starts. The
 extracted-package test also simulates a sender that mislabeled a real
 untreated result with the inhibited request hash and recalculated the
-file digest. Only fresh execution detects that mismatch. Equal outputs
-cannot prove the feed or model used by the server.
+file digest. Both commands reject the untreated feed before Java starts.
+If the sender also replaces the feed metadata with the expected values,
+the offline check can pass. A fresh replay still detects the inconsistent
+equilibrium temperatures. This comparison cannot establish physical accuracy.
+
+#### Distinguish two clients running the same hydrate request
+
+For example, give two installations the identical three-station request
+above. The evaluator runs the first command separately for each installation
+and keeps the two receipts outside the result files. Replace ID and
+REQUEST_DIGEST with the corresponding `trial` and `request_sha256`.
+Use a fresh result filename on each sender. Replace RESULT_DIGEST with
+that sender's separate `artifact_sha256` for the last two commands.
+
+```sh
+python -I -S scripts/hydrate_transfer.py --request request.json --new-trial
+python -I -S scripts/hydrate_transfer.py --request request.json --capture map.json --trial ID --request-sha256 REQUEST_DIGEST
+python -I -S scripts/hydrate_transfer.py --request request.json --check map.json --trial ID --request-sha256 REQUEST_DIGEST --sha256 RESULT_DIGEST
+python -I -S scripts/hydrate_transfer.py --request request.json --replay map.json --trial ID --request-sha256 REQUEST_DIGEST --sha256 RESULT_DIGEST
+```
+
+The evaluator can issue the trial and check the result without Java.
+Try the first attachment and its genuine digest with the second trial ID.
+Both receiver commands must stop before Java starts. A changed request,
+even a whitespace edit, must also stop before capture. No trial metadata
+is sent to the solver. Capture and replay each perform one local calculation.
+The receipt's `elapsed_s` measures the local transfer operation, including
+runner startup when applicable. It excludes chat and file delivery time.
 
 #### Experimental comparison
 
@@ -420,6 +448,55 @@ interval check, not a combined confidence interval. Report all signed
 errors (calculated minus measured) even when there is no overlap. CI tests the comparison with synthetic data. Passing CI does not imply agreement.
 Exact solution composition, gas loading, other sources of uncertainty
 and independence from model fitting still need review.
+
+#### Separate the water reference error from the MEG effect
+
+Why is the inhibited equilibrium temperature too low? Predict the direction
+of the error in the MEG effect before checking the result. The DW and
+inhibited observations have different pressures. Subtracting temperatures
+by row number would include the effect of that pressure difference.
+
+For a paired screen, append `suppression_K` to the CSV header and the
+corresponding published ΔTₕ in kelvin to **every** row, including the
+zeros for DW. Keep the same 15 rows and order. The four-column file
+has its own numeric checksum. An altered value or an incomplete series
+stops the study before the runner starts.
+
+```sh
+python benchmarks/flow.py paired.json --hydrate-data paired.csv
+```
+
+For each inhibited state, the client requests another CPA map at the
+same pressures and methane loading with only MEG removed. The two loadings
+and three pressures per observation give 60 additional calculated states.
+The number of experimental observations stays at 15. In each inhibited
+row of `hydrate_measurements.primary`, inspect `suppression`.
+
+- Predicted suppression is the water-only hydrate temperature minus
+  the inhibited temperature. Positive `signed_error_K` inside `suppression`
+  means the model overpredicts the published suppression.
+- The implied water reference is the measured inhibited temperature plus
+  the published suppression. It is a derived comparison value. Its error
+  and the suppression error share data. Subtract the latter from the
+  former to recover the original signed inhibited-temperature error.
+- `pressure_endpoints_K` contains differences at the lower and upper
+  pressure, in that order. These use common pressure perturbations and
+  do not quantify uncertainty in the reported suppression.
+
+On 3.32.0 at 9 mol methane per mole water, mean signed differences were
+
+| Nominal aqueous MEG | Implied water reference (K) | Suppression (K) | Inhibited temperature (K) |
+|---|---:|---:|---:|
+| 10 mass% | −0.1815 | +0.3154 | −0.4969 |
+| 20 mass% | −0.1823 | +0.3636 | −0.5460 |
+
+At 1 mol methane per mole water the mean suppression errors were +0.3113
+and +0.3564 K. Across both series the largest change in predicted
+suppression from changing gas loading was 0.0074 K or less. For the
+common pressure perturbations it was below 0.0007 K. This decomposition
+describes the discrepancy at nominal concentrations. It cannot isolate
+the cause or support an injection rate. Verify the actual solution
+compositions and test independent data before considering a model change.
 
 ## 10 — Transient check
 

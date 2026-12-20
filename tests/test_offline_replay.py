@@ -382,6 +382,46 @@ class OfflineReplay(unittest.TestCase):
                 capture_lab(folder)
             self.assertFalse(folder.exists())
 
+    def test_flash_evidence_before_capture(self):
+        import replay_water as replay
+
+        # Mutate a real response without repeating the solver for each fault.
+        request = replay.contract()["requests"][0]
+        with replay.mcp_stdio.start("java") as session:
+            session.tools()
+            raw = replay.mcp_stdio.invoke(session, "runFlash", request)
+        replay.extract(raw, request)
+        good = json.loads(raw["content"][0]["text"])
+        origin = good["provenance"]
+        for change in (
+            {"tool": "runProcess"},
+            {"validation": {"valid": False}},
+            {"autoValidation": {"passed": True, "errors": 1}},
+            {"provenance": dict(origin, convergence={"converged": False})},
+            # Python compares 1 equal to True, even inside nested dictionaries.
+            {
+                "provenance": dict(
+                    origin, convergence=dict(origin["convergence"], converged=1)
+                )
+            },
+            {"provenance": dict(origin, engine="other")},
+            {"provenance": dict(origin, resultOrigin="cached")},
+            {"provenance": dict(origin, thermodynamicModel="PR")},
+            {"provenance": dict(origin, model="SRK")},
+            {"flash": dict(good["flash"], model="PR")},
+        ):
+            bad = {**good, **change}
+            text = {"type": "text", "text": json.dumps(bad)}
+            with self.subTest(field=next(iter(change))):
+                with self.assertRaises(ValueError):
+                    replay.extract({"content": [text]}, request)
+                with self.assertRaises(ValueError):
+                    replay.extract(dict(raw, structuredContent=bad), request)
+                with self.assertRaises(ValueError):
+                    replay.extract(
+                        {"structuredContent": good, "content": [text]}, request
+                    )
+
     def test_no_retry_after_startup(self):
         import replay_water as replay
 

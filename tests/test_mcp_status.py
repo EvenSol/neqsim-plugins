@@ -528,6 +528,17 @@ class StatusTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "pinned neqsim"):
                 flash.verified_engine()
 
+    def test_session_uses_only_stdio(self):
+        import mcp_stdio
+
+        jar = Path("runner with spaces.jar")
+        with patch.dict(os.environ, {"JAVA_TOOL_OPTIONS": "-Xmx512m"}):
+            session = mcp_stdio.start("java", jar=jar)
+        self.assertEqual(session.command[-2:], ["-jar", str(jar)])
+        self.assertIn("-Dquarkus.http.host-enabled=false", session.command)
+        self.assertIn("-Dquarkus.profile=stdio", session.command)
+        self.assertIn("-Xmx512m", session.env["JAVA_TOOL_OPTIONS"])
+
     def test_hosted_secrets_stay_out_of_local_server(self):
         with patch.dict(
             "os.environ", {"NEQSIM_HOSTED_TOKEN": "dummy", "NEQSIM_OFFLINE": "1"}
