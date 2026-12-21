@@ -158,12 +158,20 @@ def stdio_launch(jar):
     # Quarkus can redirect logs. Reserve stdout for MCP. Put the stderr
     # default first so an operator's explicit stderr/file settings still win.
     env["JAVA_TOOL_OPTIONS"] = "-Xlog:all=warning:stderr " + env["JAVA_TOOL_OPTIONS"]
+    project_args = []
+    project_directory = env.get("NEQSIM_MCP_PROJECT_DIRECTORY", "").strip()
+    if project_directory:
+        project_path = Path(project_directory).expanduser()
+        if not project_path.is_absolute():
+            raise ValueError("NEQSIM_MCP_PROJECT_DIRECTORY must be an absolute path")
+        project_args.append(f"-Dneqsim.mcp.projectDirectory={project_path}")
     args = [
         "-Xlog:all=off:stdout",
         "-Dfile.encoding=UTF-8",
         "-Dstdout.encoding=UTF-8",
         "-Dquarkus.profile=stdio",
         "-Dquarkus.banner.enabled=false",
+        *project_args,
         # Match NeqsimMcpLauncher. Port zero alone opens an ephemeral listener.
         "-Dquarkus.http.host-enabled=false",
         "-jar",
@@ -337,7 +345,7 @@ def load_record(text):
 def _validate_feed(feed):
     """A batch override replaces the whole feed, not individual fractions."""
     if not isinstance(feed, dict):
-        raise ValueError("Expected a JSON object for flash components")
+        raise ValueError("Expected a JSON object for flash components")  # noqa: TRY004
     # NeqSimTools advertises mole fractions for flashes and envelopes.
     # FlashRunner and PhaseEnvelopeRunner take component amounts,
     # so a partial feed can otherwise be silently
@@ -364,7 +372,7 @@ def _validate_batch_case(case, default_flash):
     # Only FlashRunner.run fields are consumed here. In particular a sibling
     # temperatureUnit is ignored and a bare temperature is read as kelvin.
     if not isinstance(case, dict):
-        raise ValueError("Expected a runBatch case object")
+        raise ValueError("Expected a runBatch case object")  # noqa: TRY004
     quantities = {"temperature", "pressure", "enthalpy", "entropy", "volume"}
     extra = (
         case.keys() - quantities - {"model", "mixingRule", "components", "flashType"}
@@ -517,7 +525,7 @@ def _hydrate_points(spec):
 def validate_arguments(name, arguments):
     """Check both MCP encodings without changing the submitted values."""
     if not isinstance(arguments, dict):
-        raise ValueError("Expected JSON object arguments")
+        raise ValueError("Expected JSON object arguments")  # noqa: TRY004
     if name == "runFlowAssurance":
         spec = _decode(arguments.get("flowAssuranceJson"))
         if not isinstance(spec, dict):
@@ -984,3 +992,4 @@ def payloads_failed(payloads, *, batch=None, hydrate=None):
 
 if __name__ == "__main__":
     sys.exit(asyncio.run(main()))
+
