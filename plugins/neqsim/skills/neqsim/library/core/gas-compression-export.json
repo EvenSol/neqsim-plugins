@@ -1,0 +1,94 @@
+{
+  "name": "Gas compression and export conditioning",
+  "fluid": {
+    "model": "SRK",
+    "temperature": 303.15,
+    "pressure": 20.0,
+    "mixingRule": "classic",
+    "components": {
+      "nitrogen": 0.01,
+      "CO2": 0.02,
+      "methane": 0.88,
+      "ethane": 0.06,
+      "propane": 0.02,
+      "i-butane": 0.005,
+      "n-butane": 0.005
+    }
+  },
+  "process": [
+    {
+      "type": "Stream",
+      "name": "feed",
+      "properties": {
+        "flowRate": [
+          100000,
+          "kg/hr"
+        ],
+        "temperature": [
+          30.0,
+          "C"
+        ],
+        "pressure": [
+          20.0,
+          "bara"
+        ]
+      }
+    },
+    {
+      "type": "Separator",
+      "name": "suction scrubber",
+      "inlet": "feed"
+    },
+    {
+      "type": "Compressor",
+      "name": "stage 1",
+      "inlet": "suction scrubber.gasOut",
+      "properties": {
+        "outletPressure": [
+          60.0,
+          "bara"
+        ],
+        "polytropicEfficiency": 0.78
+      }
+    },
+    {
+      "type": "Cooler",
+      "name": "intercooler",
+      "inlet": "stage 1.outlet",
+      "properties": {
+        "outTemperature": [
+          35.0,
+          "C"
+        ]
+      }
+    },
+    {
+      "type": "Separator",
+      "name": "interstage scrubber",
+      "inlet": "intercooler.outlet"
+    },
+    {
+      "type": "Compressor",
+      "name": "stage 2",
+      "inlet": "interstage scrubber.gasOut",
+      "properties": {
+        "outletPressure": [
+          150.0,
+          "bara"
+        ],
+        "polytropicEfficiency": 0.76
+      }
+    },
+    {
+      "type": "Cooler",
+      "name": "export cooler",
+      "inlet": "stage 2.outlet",
+      "properties": {
+        "outTemperature": [
+          40.0,
+          "C"
+        ]
+      }
+    }
+  ]
+}

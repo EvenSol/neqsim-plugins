@@ -58,6 +58,7 @@ class OfflineReplay(unittest.TestCase):
         self.assertNotEqual(proc.returncode, 0)
         self.assertFalse(proc.stdout)
         self.assertIn(message, proc.stderr)
+        return proc.stderr
 
     def test_prepare_only(self):
         import replay_water as replay
@@ -99,6 +100,68 @@ class OfflineReplay(unittest.TestCase):
         self.reject(
             [*cli, "--prepare", request, "--allow-offline-jpype"], "require --capture"
         )
+
+    def test_profile_changed_after_preflight(self):
+        import replay_water as replay
+
+        path = self.root / "changed-request.json"
+        output = self.root / "changed-result.json"
+        with patch.dict(os.environ, NEQSIM_MCP_PROFILE="ENTERPRISE"):
+            ticket = replay.prepare(path, self.trial)
+            with patch.object(replay.mcp_stdio, "start") as start:
+                session = start.return_value.__enter__.return_value
+                session.verified_profile = "STUDY_TEAM"
+                with self.assertRaisesRegex(ValueError, "matching verified"):
+                    replay.run(
+                        output, None, trial=self.trial, request_path=path,
+                        request_sha256=ticket["request_sha256"],
+                    )
+                session.tools.assert_not_called()
+        self.assertFalse(output.exists())
+
+    def test_profile_bound_transfer(self):
+        cli = [sys.executable, "-I", "-S"]
+        request = self.root / "managed-request.json"
+        result = self.root / "managed-result.json"
+        trial = ["--trial", self.trial]
+        prepare = [*cli, self.script, "--prepare", request, *trial]
+        mode = {"NEQSIM_MCP_PROFILE": "ENTERPRISE"}
+        self.reject(prepare, "Invalid or conflicting", NEQSIM_MCP_PROFILE="ENTERPRIZE")
+        self.assertFalse(request.exists())
+        ticket = json.loads(
+            subprocess.check_output(prepare, env={**self.offline, **mode, "PATH": ""})
+        )
+        self.assertEqual(ticket["required_profile"], "ENTERPRISE")
+        plan = json.loads(request.read_bytes())
+        self.assertEqual(plan["schema"], "neqsim.wet-gas.request.v2")
+        self.assertEqual(plan["required_profile"], "ENTERPRISE")
+        proof = ["--request", request, "--request-sha256", ticket["request_sha256"]]
+        capture = [*cli, self.script, "--capture", result, *trial, *proof]
+        original = request.read_bytes()
+        changed = original.replace(b'"ENTERPRISE"', b'"STUDY_TEAM"')
+        request.write_bytes(changed)
+        self.reject(capture, "Request SHA-256 mismatch", NEQSIM_MCP_PROFILE="STUDY_TEAM")
+        request.write_bytes(original)
+        for profile in ("", "DESKTOP_ENGINEER", "STUDY_TEAM", "DIGITAL_TWIN"):
+            self.reject(capture, "requires matching", NEQSIM_MCP_PROFILE=profile)
+        self.assertFalse(result.exists())
+        env = {**os.environ, **mode}
+        issued = json.loads(subprocess.check_output(capture, env=env))
+        self.assertEqual(issued["verified_profile"], "ENTERPRISE")
+        self.check_attachment(result, "local-stdio", issued, proof)
+        for receiver in (
+            [*cli, self.script, "--verify"],
+            [*cli, self.root / "tests/full_pack_replay.py"],
+        ):
+            verify = [*receiver, result, *trial, "--sha256", issued["artifact_sha256"], *proof]
+            self.reject(verify, "requires matching", NEQSIM_MCP_PROFILE="")
+            self.reject(verify, "requires matching", NEQSIM_MCP_PROFILE="STUDY_TEAM")
+            checked = json.loads(subprocess.check_output(verify, env=env))
+            self.assertEqual(checked["verified_profile"], "ENTERPRISE")
+            self.assertEqual(checked["request_sha256"], ticket["request_sha256"])
+            self.assertEqual(
+                checked["wet_gas_water_ppm_mol"], issued["wet_gas_water_ppm_mol"]
+            )
 
     def test_prepared_transfer(self):
         cli = [sys.executable, "-I", "-S", self.script]
@@ -311,6 +374,31 @@ class OfflineReplay(unittest.TestCase):
                         NEQSIM_MCP_JAR="must-not-resolve.jar",
                     )
 
+    def test_managed_offline_trial_withholds_result_and_solution(self):
+        # Hide site packages. Reaching JPype would produce a wheel error
+        # instead of the required policy diagnostic.
+        for script, target, setting in (
+            (
+                self.script,
+                ["--capture", self.root / "managed.json"],
+                {"NEQSIM_MCP_PROFILE": "ENTERPRISE"},
+            ),
+            (
+                self.scripts / "water_lab.py",
+                [self.root / "managed-lab"],
+                {"NEQSIM_MCP_API_KEY": "synthetic-private-marker"},
+            ),
+        ):
+            with self.subTest(script=script.name):
+                command = [sys.executable, "-I", "-S", script, *target]
+                error = self.reject(
+                    [*command, "--trial", self.trial, "--allow-offline-jpype"],
+                    "requires local MCP",
+                    **setting,
+                )
+                self.assertNotIn("synthetic-private-marker", error)
+                self.assertFalse(target[-1].exists())
+
     def test_capture_boundaries(self):
         path = self.root / "blocked.json"
         self.reject(
@@ -381,6 +469,46 @@ class OfflineReplay(unittest.TestCase):
             with self.assertRaises(ValueError):
                 capture_lab(folder)
             self.assertFalse(folder.exists())
+
+    def test_flash_evidence_before_capture(self):
+        import replay_water as replay
+
+        # Mutate a real response without repeating the solver for each fault.
+        request = replay.contract()["requests"][0]
+        with replay.mcp_stdio.start("java") as session:
+            session.tools()
+            raw = replay.mcp_stdio.invoke(session, "runFlash", request)
+        replay.extract(raw, request)
+        good = json.loads(raw["content"][0]["text"])
+        origin = good["provenance"]
+        for change in (
+            {"tool": "runProcess"},
+            {"validation": {"valid": False}},
+            {"autoValidation": {"passed": True, "errors": 1}},
+            {"provenance": dict(origin, convergence={"converged": False})},
+            # Python compares 1 equal to True, even inside nested dictionaries.
+            {
+                "provenance": dict(
+                    origin, convergence=dict(origin["convergence"], converged=1)
+                )
+            },
+            {"provenance": dict(origin, engine="other")},
+            {"provenance": dict(origin, resultOrigin="cached")},
+            {"provenance": dict(origin, thermodynamicModel="PR")},
+            {"provenance": dict(origin, model="SRK")},
+            {"flash": dict(good["flash"], model="PR")},
+        ):
+            bad = {**good, **change}
+            text = {"type": "text", "text": json.dumps(bad)}
+            with self.subTest(field=next(iter(change))):
+                with self.assertRaises(ValueError):
+                    replay.extract({"content": [text]}, request)
+                with self.assertRaises(ValueError):
+                    replay.extract(dict(raw, structuredContent=bad), request)
+                with self.assertRaises(ValueError):
+                    replay.extract(
+                        {"structuredContent": good, "content": [text]}, request
+                    )
 
     def test_no_retry_after_startup(self):
         import replay_water as replay

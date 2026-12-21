@@ -191,3 +191,7 @@ is a snapshot. After changing the case, rerun it and replace both views.
 When the server omits fields, retrieve those values before drawing. Mark
 assumed positions, unsized lines and unknown properties explicitly. Only call
 geometry to scale when the dimensions, axes and units have been checked.
+
+## Ready-made cases and your own
+
+The [process library](../plugins/neqsim/skills/neqsim/library/README.md) holds tested process definitions to start from and a private layer for your own. `python scripts/library.py run NAME --set "UNIT.property=value:unit"` runs a case with a change and writes the process as run, the result and a draw.io drawing of that process. `library.py save` and `library.py add` store a process in your private folder (`~/.neqsim-library`, or `NEQSIM_LIBRARY_USER`), marked confidential until you say otherwise. This is the place to keep a process between sessions without a cloud store, but the folder must be in approved storage because it holds the full fluid composition.

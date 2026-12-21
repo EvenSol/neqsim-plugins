@@ -1,0 +1,73 @@
+{
+  "name": "Rich gas hydrocarbon dewpoint control by JT valve and cold separator",
+  "fluid": {
+    "model": "PR",
+    "temperature": 303.15,
+    "pressure": 90.0,
+    "mixingRule": "classic",
+    "components": {
+      "nitrogen": 0.005,
+      "CO2": 0.02,
+      "methane": 0.76,
+      "ethane": 0.09,
+      "propane": 0.06,
+      "i-butane": 0.015,
+      "n-butane": 0.025,
+      "n-pentane": 0.012,
+      "n-hexane": 0.008,
+      "n-heptane": 0.005
+    }
+  },
+  "process": [
+    {
+      "type": "Stream",
+      "name": "feed",
+      "properties": {
+        "flowRate": [
+          80000,
+          "kg/hr"
+        ],
+        "temperature": [
+          30.0,
+          "C"
+        ],
+        "pressure": [
+          90.0,
+          "bara"
+        ]
+      }
+    },
+    {
+      "type": "Separator",
+      "name": "inlet separator",
+      "inlet": "feed"
+    },
+    {
+      "type": "Cooler",
+      "name": "gas gas exchanger",
+      "inlet": "inlet separator.gasOut",
+      "properties": {
+        "outTemperature": [
+          -5.0,
+          "C"
+        ]
+      }
+    },
+    {
+      "type": "ThrottlingValve",
+      "name": "JT valve",
+      "inlet": "gas gas exchanger.outlet",
+      "properties": {
+        "outletPressure": [
+          55.0,
+          "bara"
+        ]
+      }
+    },
+    {
+      "type": "Separator",
+      "name": "cold separator",
+      "inlet": "JT valve.outlet"
+    }
+  ]
+}

@@ -200,6 +200,19 @@ Result: 45,183 kg/hr of liquid from the LP separator at 41.1 °C.
 
 > **Tip:** Ask for "the stream table and the mass and energy balance" every time. It costs nothing and shows at once whether the model is sound.
 
+### Start from a ready-made process
+
+The plugin has a [process library](./skills/neqsim/library/README.md): steady-state and dynamic cases on different fluids (oil, lean and rich gas, wet gas with CPA), each with a draw.io drawing. Ask:
+
+- "Show me the process library."
+- "Show the gas compression case and its drawing." You get the description, the units, the numbers you can change, the process flow drawing shown in the chat (a picture made by NeqSim's process report) and a `.drawio` file to open in draw.io.
+- "Run the gas compression case with export pressure 180 bara." The drawing is made again from the changed process, so it always matches what ran.
+- "Save that as my-export-180." It goes in your private folder, not in the shared library.
+- "Add this process to my library." Give the process JSON, or ask the assistant to build it first. It is checked, stored and drawn.
+- "Share my-export-180 with everyone." For a public case only. It prepares a pull request on your fork of the plugin repository.
+
+Your own cases are marked confidential until you say they may be shared, because a fluid composition can identify a field. A case marked `demonstration` or `experimental` has notes to read first. For the dynamic cases, read the trend check: in 3.32.0 the quality gate can say passed for pressures that are not physical.
+
 ---
 
 ## 6. Change a process and try a range of values

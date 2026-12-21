@@ -1,0 +1,20 @@
+{
+  "process": "two-stage-separation-pressure-level-control",
+  "duration_seconds": 150,
+  "timeStep_seconds": 1.0,
+  "boundarySchedule": {
+    "stream": "Feed",
+    "time_seconds": [
+      0,
+      20,
+      80,
+      150
+    ],
+    "massFlow_kg_h": [
+      60000,
+      60000,
+      63000,
+      63000
+    ]
+  }
+}

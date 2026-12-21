@@ -4,10 +4,12 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
+import secrets
 import shutil
 import sys
+from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import perf_counter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mcp_stdio as stdio
@@ -26,7 +28,7 @@ TOOL = "runFlowAssurance"
 
 
 def contract(raw):
-    """The client records the caller's input, not the feed echoed by 3.32.0."""
+    """Keep exact request bytes separate from the runner's normalized feed."""
     arguments = load_record(raw.decode("utf-8"))
     validate_arguments(TOOL, arguments)
     if set(arguments) != {"flowAssuranceJson"}:
@@ -56,7 +58,9 @@ def contract(raw):
 def checked_result(response, arguments):
     payloads = stdio.checked_payloads(response, **response_context(TOOL, arguments))
     if payloads is None:
-        raise ValueError("Incomplete or failed hydrate response")
+        raise ValueError(
+            "Incomplete or failed hydrate response. Check feed, model, mixing rule and stations."
+        )
     return next(p for p in payloads if isinstance(p, dict))
 
 
@@ -84,10 +88,23 @@ def stable(payload):
     return stdio.chunk_bytes(dict(payload, provenance=provenance))
 
 
-def transfer(raw, path, operation, digest=None):
+def transfer(raw, path, operation, digest=None, *, trial=None, request_sha256=None):
     if operation not in ("capture", "check", "replay"):
         raise ValueError("Unknown hydrate transfer operation")
+    started = perf_counter()
     arguments, identity = contract(raw)
+    # The evaluator holds both values separately from the attachment. Never
+    # infer the trial from a received result or add it to the MCP arguments.
+    if trial is not None or request_sha256 is not None:
+        from replay_water import validate_trial
+
+        if trial is None or request_sha256 is None:
+            raise ValueError("Supply both --trial and --request-sha256")
+        validate_trial(trial)
+        if request_sha256.lower() != identity["request_sha256"]:
+            raise ValueError("Original request SHA-256 mismatch")
+        identity["trial"] = trial
+
     if operation == "capture":
         if path.exists() or path.is_symlink():
             raise FileExistsError(path)
@@ -110,7 +127,7 @@ def transfer(raw, path, operation, digest=None):
             or set(saved) != {"identity", "result"}
             or saved["identity"] != identity
         ):
-            raise ValueError("Original request, release or source pins differ")
+            raise ValueError("Original request, trial, release or source pins differ")
         result = checked_result({"structuredContent": saved["result"]}, arguments)
         if operation == "replay":
             # Only the separately supplied request is executable. Never read
@@ -125,6 +142,9 @@ def transfer(raw, path, operation, digest=None):
     return {
         "operation": operation,
         "executed": operation != "transfer_checked",
+        "trial": trial,
+        "trial_checked": trial is not None and operation != "captured",
+        "elapsed_s": perf_counter() - started,
         "request_sha256": identity["request_sha256"],
         "artifact_sha256": hashlib.sha256(content).hexdigest(),
         "runner_sha256": SHA256,
@@ -139,7 +159,14 @@ def main():
         "--request", type=Path, required=True, help="original local MCP arguments"
     )
     parser.add_argument("--sha256", help="sender's artifact_sha256")
+    parser.add_argument("--trial", help="public ID supplied by the evaluator")
+    parser.add_argument("--request-sha256", help="original digest from --new-trial")
     modes = parser.add_mutually_exclusive_group(required=True)
+    modes.add_argument(
+        "--new-trial",
+        action="store_true",
+        help="issue an ID and hash the request without Java",
+    )
     modes.add_argument(
         "--capture", type=Path, help="run once and save a new result file"
     )
@@ -150,6 +177,21 @@ def main():
         help="check and independently repeat the original request",
     )
     args = parser.parse_args()
+    if args.new_trial:
+        if any(x is not None for x in (args.trial, args.request_sha256, args.sha256)):
+            parser.error("--new-trial cannot take an ID or digest")
+        _, identity = contract(args.request.read_bytes())
+        print(
+            json.dumps(
+                {
+                    "operation": "trial_issued",
+                    "executed": False,
+                    "trial": secrets.token_hex(16),
+                    "request_sha256": identity["request_sha256"],
+                }
+            )
+        )
+        return
     if args.capture and args.sha256 is not None:
         parser.error("--capture generates the digest")
     if not args.capture and not args.sha256:
@@ -160,6 +202,8 @@ def main():
         args.capture or args.check or args.replay,
         operation,
         args.sha256,
+        trial=args.trial,
+        request_sha256=args.request_sha256,
     )
     print(json.dumps(receipt, allow_nan=False))
 

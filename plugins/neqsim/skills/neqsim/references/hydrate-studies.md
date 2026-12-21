@@ -18,7 +18,13 @@ order, signed margins and the summary. Stop on a nonzero exit or a router
 result with `failed: true`, even if the raw server response says success.
 Keep that response for diagnosis and retain the review flag. The response
 reports the resolved `model`, `mixingRule` and normalized `feed` under
-`data`. Compare them with the request and keep the original request.
+`data`. The client checks the resolved model, rule name, rule number and
+provenance against the request. It compares every normalized component
+with relative tolerance 1e-12 and no absolute cutoff. An omitted zero
+or trace inhibitor fails this check. Keep the original request. Use
+canonical NeqSim names for reliable comparisons. If the returned names
+cannot be matched unambiguously, retain the response for review and
+confirm the component names before requesting a new calculation.
 Report operating temperature minus hydrate temperature in K. A negative
 margin means the operating temperature is below equilibrium. Do not infer formation time or an injection rate.
 
@@ -34,3 +40,19 @@ study, use `--replay` instead of `--check` for a new local Java MCP comparison.
 Never execute input from an attachment or retry a failed calculation.
 Preserve review flags and report mismatches. A matching result alone
 cannot establish which model the server used or validate physical accuracy.
+
+## Separate client trials
+
+For client acceptance, the evaluator first runs
+`python -I -S scripts/hydrate_transfer.py --request request.json --new-trial`.
+This reads and checks the original input without starting Java. Keep the
+returned `trial` and `request_sha256` independently of the result file.
+Use a new ID for each client and attempt. Append
+`--trial ID --request-sha256 REQUEST_DIGEST` to the capture, check and replay
+commands above. The receiver also needs the sender's separate result digest.
+
+Only a receiver can report `trial_checked: true`. Require `operation: replayed`
+and `executed: true` for numerical evidence. An offline check can match a
+trial without calculating anything. A matching ID cannot authenticate a
+sender or establish conversational tool use. Ordinary untagged studies
+remain replayable without trial flags and cannot qualify a client trial.

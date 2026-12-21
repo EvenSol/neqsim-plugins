@@ -1,0 +1,14 @@
+{
+  "model": "SRK",
+  "mixingRule": "classic",
+  "temperature": 293.15,
+  "pressure": 30.0,
+  "components": {
+    "ethane": 0.05,
+    "propane": 0.3,
+    "i-butane": 0.15,
+    "n-butane": 0.25,
+    "i-pentane": 0.1,
+    "n-pentane": 0.15
+  }
+}

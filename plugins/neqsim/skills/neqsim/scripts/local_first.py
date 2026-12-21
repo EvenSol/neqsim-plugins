@@ -11,7 +11,9 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mcp_session import (
+    JAVA_OPTIONS,
     check_flash_fields,
+    launch_profile,
     read_arguments,
     response_context,
     validate_arguments,
@@ -23,10 +25,35 @@ NO_REMOTE = (
 )
 
 
+MCP_REQUIRED = (
+    "This session requires local MCP. No calculation was run. "
+    "Restore the approved runner before starting a new attempt."
+)
+
+
 def lab_allowed():
-    return (
-        not os.getenv("NEQSIM_MCP_JAR") and os.getenv("NEQSIM_REQUIRE_MCP", "0") == "0"
-    )
+    """Only the public desktop lab can substitute JPype for an absent runner."""
+    # JPype cannot apply the server's deployment policy.
+    try:
+        profile = launch_profile()
+    except ValueError:
+        return False
+    if profile not in ("", "DESKTOP_ENGINEER"):
+        return False
+    if os.getenv("QUARKUS_PROFILE", "").strip().lower() not in ("", "stdio"):
+        return False
+    if os.getenv("NEQSIM_REQUIRE_MCP", "0") != "0" or any(
+        os.getenv(key)
+        for key in ("NEQSIM_MCP_JAR", "NEQSIM_MCP_API_KEY", "NEQSIM_MCP_ADMIN_TOKEN")
+    ):
+        return False
+
+    # An explicit JVM profile, including a desktop override, requires MCP.
+    for key in JAVA_OPTIONS:
+        options = os.getenv(key, "").replace('"', "").replace("'", "")
+        if "-Dneqsim.mcp.profile" in options or "-Dquarkus.profile" in options:
+            return False
+    return True
 
 
 def direct_lab(arguments, reason):
@@ -101,7 +128,9 @@ async def execute(name, arguments, *, allow_lab=True):
             raise
         reason = "local startup failed (" + type(exc).__name__ + ")"
         cause = str(exc) or type(exc).__name__
-    if name == "runFlash" and allow_lab and lab_allowed():
+    if name == "runFlash" and allow_lab:
+        if not lab_allowed():
+            raise RuntimeError(f"{reason}. {MCP_REQUIRED} {NO_REMOTE}")
         try:
             return direct_lab(arguments, reason)
         except ImportError as exc:

@@ -31,6 +31,9 @@ root set feed defaults. Start with a Stream and list equipment after its inlets.
 Use the stream name, `separator.gas`, `separator.liquid` or `unit.out` exactly once
 per consumed outlet. Use absolute bara, kg/hr or kg/h, K or C and a compressor
 isentropic efficiency fraction in (0, 1]. The example shows six types. The mixer example below adds a seventh.
+Use `outTemperature` for a Heater or Cooler in both compact JSON and XML. Older saved
+cases using `outletTemperature` remain readable, but new exports use the canonical
+NeqSim process-JSON field and supplying both names is rejected as ambiguous.
 Use the native process tool for other topologies.
 
 ```sh
@@ -68,6 +71,28 @@ Transfer only that file to a compatible session with the same release, then use 
 The file stores the case definition without solved state or results. To change conditions, edit the case
 fields in a copy. The synthetic regression deck comes from equinor/neqsim#5532.
 
+## Durable server project revisions
+
+An operator-enabled MCP server can retain the verified inline definition as immutable
+project revisions. Configure an absolute private directory on the server host with
+`NEQSIM_MCP_PROJECT_DIRECTORY` and use the same authenticated caller identity in later
+sessions. Do not place the directory or a credential in a tool argument.
+
+```sh
+python scripts/e300_project.py save train.case.json train.receipt.json --name train --version case-1
+python scripts/e300_project.py open train.receipt.json
+# After revising the portable case, append with optimistic revision checking.
+python scripts/e300_project.py save variant.case.json variant.receipt.json --name train --version case-2 --append train.receipt.json
+```
+
+The small receipt contains project/revision IDs and SHA-256 values, never E300 bytes,
+working handles, credentials or host paths. A working `modelId` is intentionally recreated
+after each server restart. The project remains scoped to the same server storage and caller;
+to move between unrelated ChatGPT, Claude or Copilot hosts, transfer the complete portable
+`.case.json` file and save it into that host's approved project store. This saves definitions,
+not results or dynamic restart state. If project storage is unavailable, keep using explicit
+portable export/import rather than weakening server policy.
+
 ## Exchange native NeqSim process JSON
 
 Use `save` with an existing canonical E300 runProcess definition or use the
@@ -92,4 +117,6 @@ Only the seven supported types and properties can round-trip. Use numeric K
 and bara on fluid blocks, and [value, unit] properties in K, bara or kg/hr.
 Use a numeric isentropicEfficiency fraction. Named fluids must share the
 default conditions. Change individual feed conditions on Stream instead.
+Canonical Heater and Cooler properties use `outTemperature`. The legacy
+`outletTemperature` alias is accepted and normalized during import.
 Stop if the definition cannot be preserved. Never drop a rejected setting.

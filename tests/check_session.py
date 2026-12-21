@@ -343,6 +343,71 @@ def check_catalog(scripts):
     assert "neqsim-benchmark-reference-data" in agent["context_skills"]
 
 
+def check_launch_policy(scripts):
+    """Exercise both installed clients against the runner's read-only profile query."""
+    request = b'{"profileJson":{"action":"getActive"}}'
+    marker = b"fictional-launch-marker"
+    for client, flags in (("mcp_stdio.py", ["-S"]), ("mcp_session.py", [])):
+        command = [
+            sys.executable, *flags, scripts / client, "--call", "manageIndustrialProfile"
+        ]
+        env = dict(os.environ, NEQSIM_MCP_PROFILE="ENTERPRISE")
+        result = subprocess.run(
+            command, input=request, capture_output=True, env=env, check=True
+        )
+        profile = json.loads(json.loads(result.stdout)["content"][0]["text"])
+        assert profile["status"] == "success" and profile["activeMode"] == "ENTERPRISE"
+        # Submit a real case from the extracted installation in a fresh
+        # managed JVM. The successful probe above must not be reused.
+        flash = subprocess.run(
+            [sys.executable, *flags, scripts / client, "--call", "runFlash"],
+            input=(scripts.parent / "references/methane-water.json").read_bytes(),
+            capture_output=True,
+            env=env,
+            check=True,
+        )
+        payload = json.loads(json.loads(flash.stdout)["content"][0]["text"])
+        assert payload["status"] == "success" and payload["provenance"]["converged"]
+        assert payload["data"]["flash"]["model"] == "CPA"
+        for key, value in (
+            ("NEQSIM_MCP_PROFILE", "ENTERPRIZE"),
+            ("_JAVA_OPTIONS", "-Dneqsim.mcp.profile=ENTERPRISE"),
+            ("NEQSIM_MCP_JAVA_OPTS", "-Dneqsim.mcp.profile=ENTERPRISE"),
+            ("JAVA_TOOL_OPTIONS", "-Dneqsim.mcp.adminToken=" + marker.decode()),
+            ("JDK_JAVA_OPTIONS", "-Dneqsim.mcp.apiKey=" + marker.decode()),
+        ):
+            denied = subprocess.run(
+                command, input=request, capture_output=True, check=False,
+                env={**os.environ, key: value},
+            )
+            assert denied.returncode and not denied.stdout, (client, key)
+            assert b"local MCP" in denied.stderr and marker not in denied.stderr
+            assert b"Traceback" not in denied.stderr
+
+
+def session_flash(scripts, example, *, sdk):
+    # Force JVM diagnostics during startup. Neither client may discard a
+    # non-JSON line and subsequently count discovery as a clean exchange.
+    command = [sys.executable]
+    if not sdk:
+        command.append("-S")
+    client = "mcp_session.py" if sdk else "mcp_stdio.py"
+    env = os.environ.copy()
+    options = env.get("JAVA_TOOL_OPTIONS", "-Xmx384m -XX:ActiveProcessorCount=2")
+    env["JAVA_TOOL_OPTIONS"] = options + " -Xlog:gc=info:stdout -Xlog:gc=info:stderr"
+    result = subprocess.run(
+        [*command, scripts / client, "--call", "runFlash"],
+        input=example.read_bytes(),
+        capture_output=True,
+        env=env,
+        check=True,
+    )
+    assert b"Ignoring non-JSON" not in result.stderr, client
+    assert b"Failed to parse JSONRPC" not in result.stderr, client
+    assert b"[gc" in result.stderr, "Expected JVM diagnostics on stderr"
+    return json.loads(result.stdout)
+
+
 def main():
     with (
         TemporaryDirectory() as tmp,
@@ -403,14 +468,8 @@ def main():
         result = json.loads(run(sys.executable, scripts / "flash.py"))
         assert result["neqsim_python_version"] == "3.32.0"
         example = scripts.parent / "references/methane-water.json"
-        with example.open() as args:
-            response = json.loads(
-                subprocess.check_output(
-                    [sys.executable, scripts / "mcp_session.py", "--call", "runFlash"],
-                    stdin=args,
-                    text=True,
-                )
-            )
+        check_launch_policy(scripts)
+        response = session_flash(scripts, example, sdk=True)
         # Disable site-packages so an installed SDK cannot mask a dependency.
         with example.open() as args:
             routed = json.loads(
@@ -428,20 +487,7 @@ def main():
             )
         assert routed["route"] == "local-stdio" and not routed["failed"]
         # Verify the SDK-free transport against the real pinned Java runner.
-        with example.open() as args:
-            stdio_response = json.loads(
-                subprocess.check_output(
-                    [
-                        sys.executable,
-                        "-S",
-                        scripts / "mcp_stdio.py",
-                        "--call",
-                        "runFlash",
-                    ],
-                    stdin=args,
-                    text=True,
-                )
-            )
+        stdio_response = session_flash(scripts, example, sdk=False)
         assert not stdio_response.get("isError")
         stdio_payload = json.loads(stdio_response["content"][0]["text"])
         assert stdio_payload["status"] == "success"
@@ -633,6 +679,9 @@ def main():
         "test_envelope.py",
         "test_hydrate.py",
         "test_workflow_registry.py",
+        "test_routing.py",
+        "test_routing_prompts.py",
+        "test_score_routing.py",
         "test_pvt_handoff.py",
         "test_flow_runner.py",
         "test_reservoir_pack.py",

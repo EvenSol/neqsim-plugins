@@ -1,0 +1,32 @@
+{
+  "reportJson": {
+    "eos": "PR",
+    "temperatureC": 95.0,
+    "componentsMolPct": {
+      "nitrogen": 0.2,
+      "CO2": 0.8,
+      "methane": 30.0,
+      "ethane": 5.5,
+      "propane": 4.5,
+      "i-butane": 1.0,
+      "n-butane": 2.5,
+      "i-pentane": 1.2,
+      "n-pentane": 1.5
+    },
+    "tbp": [
+      {
+        "name": "C6",
+        "molPct": 3.3,
+        "gMol": 86.2,
+        "densityGcm3": 0.664
+      }
+    ],
+    "plus": {
+      "name": "C7+",
+      "molPct": 49.5,
+      "gMol": 240.0,
+      "densityGcm3": 0.85
+    },
+    "groups": 6
+  }
+}

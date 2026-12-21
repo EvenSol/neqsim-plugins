@@ -1,0 +1,18 @@
+{
+  "model": "SRK",
+  "mixingRule": "classic",
+  "temperature": 293.15,
+  "pressure": 50.0,
+  "components": {
+    "nitrogen": 0.01,
+    "CO2": 0.02,
+    "methane": 0.805,
+    "ethane": 0.08,
+    "propane": 0.04,
+    "i-butane": 0.01,
+    "n-butane": 0.015,
+    "i-pentane": 0.005,
+    "n-pentane": 0.005,
+    "n-hexane": 0.01
+  }
+}

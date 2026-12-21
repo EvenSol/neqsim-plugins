@@ -1,0 +1,88 @@
+{
+  "name": "Separator level control (dynamic-ready)",
+  "fluid": {
+    "model": "SRK",
+    "temperature": 323.15,
+    "pressure": 30.0,
+    "mixingRule": "classic",
+    "components": {
+      "methane": 0.55,
+      "ethane": 0.08,
+      "propane": 0.06,
+      "n-butane": 0.05,
+      "n-pentane": 0.04,
+      "n-hexane": 0.07,
+      "nC10": 0.15
+    }
+  },
+  "process": [
+    {
+      "type": "Stream",
+      "name": "Feed",
+      "properties": {
+        "flowRate": [
+          40000,
+          "kg/hr"
+        ],
+        "temperature": [
+          50.0,
+          "C"
+        ],
+        "pressure": [
+          30.0,
+          "bara"
+        ]
+      }
+    },
+    {
+      "type": "Separator",
+      "name": "Sep",
+      "inlet": "Feed",
+      "properties": {
+        "internalDiameter": 2.0,
+        "separatorLength": 6.0
+      }
+    },
+    {
+      "type": "ThrottlingValve",
+      "name": "Gas valve",
+      "inlet": "Sep.gasOut",
+      "properties": {
+        "outletPressure": [
+          20.0,
+          "bara"
+        ],
+        "cv": 250
+      }
+    },
+    {
+      "type": "ThrottlingValve",
+      "name": "Liquid valve",
+      "inlet": "Sep.liquidOut",
+      "properties": {
+        "outletPressure": [
+          10.0,
+          "bara"
+        ],
+        "cv": 60
+      }
+    }
+  ],
+  "controlPhilosophy": {
+    "description": "Level controller on the liquid outlet valve. The gas valve holds a fixed opening.",
+    "loops": [
+      {
+        "tag": "LIC-100",
+        "measurement": "levelFraction",
+        "source": "Sep",
+        "setpoint": 0.5,
+        "actuator": "Liquid valve",
+        "kp": 25,
+        "ti_seconds": 60,
+        "reverseActing": false,
+        "minOutput": 0,
+        "maxOutput": 100
+      }
+    ]
+  }
+}

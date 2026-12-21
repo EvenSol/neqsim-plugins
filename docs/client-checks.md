@@ -33,6 +33,58 @@ no declared basis. Its required `neqsim-fluid-quality-check` screens the
 feed. Only a successful flash supplies the phase results. Keep each host's
 retrieved file and digest separate from local command output.
 
+## Session transport check
+
+For local Java MCP, both Python clients launch the session runner over
+stdio with the Quarkus HTTP listener disabled. Port zero would still
+allocate a TCP port. This setting applies to the session process only.
+
+To check a new host, list tools using `python scripts/mcp_stdio.py --list`.
+Then run the public flash in a fresh process.
+
+```sh
+python scripts/mcp_stdio.py --call runFlash --input references/methane-water.json
+```
+
+Repeat with `mcp_session.py` when the supported SDK is installed. Check
+stdout and stderr separately. Expect a JSON reply on stdout, no protocol
+parse errors and matching phase results. On HotSpot, route extra JVM
+diagnostics to stderr (for example `-Xlog:gc=info:stderr`) or a local
+file. The session disables JVM unified logging on stdout to keep startup
+warnings out of the protocol. Retain any failed attempt. Do not retry a
+failed tool call automatically.
+
+## Check solver evidence for cases 01 and 03
+
+For example, a response can say `status: success` and
+`provenance.converged: true` while reporting
+`provenance.convergence.converged: false`. Reject that attempt even when
+the outer quality gate passes. The pinned 3.32.0 MCP exercises require both
+flags to be true, engine `NeqSim` and origin `direct_computation`.
+Keep the failure with its trial ID. Do not issue an attachment, change
+routes or count a later successful solve as the original attempt.
+
+Case 01 checks the raw flash before reducing it to a portable result.
+Its offline checker cannot reconstruct discarded solver metadata. Verify
+the saved sweep with a fresh local replay. Case 03 retains the full map
+and checks its solver evidence before starting replay. Neither check
+authenticates a client conversation.
+
+## Case 03 with identical inputs on multiple clients
+
+Use the [three-station trial](../benchmarks/README.md#distinguish-two-clients-running-the-same-hydrate-request).
+Issue a different trial ID per client before sending its request. Ask it
+to identify the hydrate specialist and model, return the inhibited profile
+and report the result digest separately. Keep the evaluator's original
+request, digest and ID. Check the downloaded file with those values.
+Require `trial_checked: true` and `operation: replayed` on a fresh local
+replay. Keep the engineering review flag and any warnings.
+
+Record the actual conversation, selected workflow, client and plugin
+versions, route and file retrieval separately. A matching trial can detect
+an accidental swap. It cannot prove who ran the tool. Treat an untagged
+study or a script invoked outside the conversation as local evidence only.
+
 ## Case 01 without a solver
 
 Use a new ID from the evaluator and a Python-only session. Ask “Prepare
