@@ -89,6 +89,7 @@ def verify(
     from mcp_stdio import StdioSession, invoke, java_environment, resolve_jar, verified
     from replay_water import (
         check_request,
+        check_session_profile,
         compare_replay,
         contract,
         direct_contract,
@@ -98,7 +99,9 @@ def verify(
 
     case = contract()
     source = direct_contract(case) if from_jpype else case
-    request_digest = check_request(source, trial, request_path, request_sha256)
+    request_digest, required = check_request(
+        source, trial, request_path, request_sha256, check_only=check_only
+    )
     saved, digest = read_replay(
         attachment, source, sha256, trial, request_digest=request_digest
     )
@@ -157,6 +160,7 @@ def verify(
         )
         command = ["java", str(core / "servers/NeqsimMcpLauncher.java")]
         with StdioSession(command, env) as session:
+            profile = check_session_profile(session, required)
             assert "runFlash" in session.tools()
             results = [
                 extract(invoke(session, "runFlash", request), request)
@@ -177,6 +181,8 @@ def verify(
             ],
             "aqueous_screen": screen,
         }
+        if profile:
+            receipt["verified_profile"] = profile
         if request_digest:
             receipt["request_sha256"] = request_digest
             receipt["request_checked"] = True

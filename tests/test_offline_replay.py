@@ -101,6 +101,68 @@ class OfflineReplay(unittest.TestCase):
             [*cli, "--prepare", request, "--allow-offline-jpype"], "require --capture"
         )
 
+    def test_profile_changed_after_preflight(self):
+        import replay_water as replay
+
+        path = self.root / "changed-request.json"
+        output = self.root / "changed-result.json"
+        with patch.dict(os.environ, NEQSIM_MCP_PROFILE="ENTERPRISE"):
+            ticket = replay.prepare(path, self.trial)
+            with patch.object(replay.mcp_stdio, "start") as start:
+                session = start.return_value.__enter__.return_value
+                session.verified_profile = "STUDY_TEAM"
+                with self.assertRaisesRegex(ValueError, "matching verified"):
+                    replay.run(
+                        output, None, trial=self.trial, request_path=path,
+                        request_sha256=ticket["request_sha256"],
+                    )
+                session.tools.assert_not_called()
+        self.assertFalse(output.exists())
+
+    def test_profile_bound_transfer(self):
+        cli = [sys.executable, "-I", "-S"]
+        request = self.root / "managed-request.json"
+        result = self.root / "managed-result.json"
+        trial = ["--trial", self.trial]
+        prepare = [*cli, self.script, "--prepare", request, *trial]
+        mode = {"NEQSIM_MCP_PROFILE": "ENTERPRISE"}
+        self.reject(prepare, "Invalid or conflicting", NEQSIM_MCP_PROFILE="ENTERPRIZE")
+        self.assertFalse(request.exists())
+        ticket = json.loads(
+            subprocess.check_output(prepare, env={**self.offline, **mode, "PATH": ""})
+        )
+        self.assertEqual(ticket["required_profile"], "ENTERPRISE")
+        plan = json.loads(request.read_bytes())
+        self.assertEqual(plan["schema"], "neqsim.wet-gas.request.v2")
+        self.assertEqual(plan["required_profile"], "ENTERPRISE")
+        proof = ["--request", request, "--request-sha256", ticket["request_sha256"]]
+        capture = [*cli, self.script, "--capture", result, *trial, *proof]
+        original = request.read_bytes()
+        changed = original.replace(b'"ENTERPRISE"', b'"STUDY_TEAM"')
+        request.write_bytes(changed)
+        self.reject(capture, "Request SHA-256 mismatch", NEQSIM_MCP_PROFILE="STUDY_TEAM")
+        request.write_bytes(original)
+        for profile in ("", "DESKTOP_ENGINEER", "STUDY_TEAM", "DIGITAL_TWIN"):
+            self.reject(capture, "requires matching", NEQSIM_MCP_PROFILE=profile)
+        self.assertFalse(result.exists())
+        env = {**os.environ, **mode}
+        issued = json.loads(subprocess.check_output(capture, env=env))
+        self.assertEqual(issued["verified_profile"], "ENTERPRISE")
+        self.check_attachment(result, "local-stdio", issued, proof)
+        for receiver in (
+            [*cli, self.script, "--verify"],
+            [*cli, self.root / "tests/full_pack_replay.py"],
+        ):
+            verify = [*receiver, result, *trial, "--sha256", issued["artifact_sha256"], *proof]
+            self.reject(verify, "requires matching", NEQSIM_MCP_PROFILE="")
+            self.reject(verify, "requires matching", NEQSIM_MCP_PROFILE="STUDY_TEAM")
+            checked = json.loads(subprocess.check_output(verify, env=env))
+            self.assertEqual(checked["verified_profile"], "ENTERPRISE")
+            self.assertEqual(checked["request_sha256"], ticket["request_sha256"])
+            self.assertEqual(
+                checked["wet_gas_water_ppm_mol"], issued["wet_gas_water_ppm_mol"]
+            )
+
     def test_prepared_transfer(self):
         cli = [sys.executable, "-I", "-S", self.script]
         request = self.root / "request.json"

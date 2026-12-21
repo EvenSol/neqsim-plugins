@@ -159,6 +159,7 @@ class StdioSession:
         self.protocol = None
 
     def __enter__(self):
+        self.verified_profile = None
         self.proc = subprocess.Popen(
             self.command,
             env=self.env,
@@ -209,6 +210,7 @@ class StdioSession:
             if expected:
                 reply = invoke(self, PROFILE_TOOL, PROFILE_QUERY)
                 require_active_profile(reply, expected)
+                self.verified_profile = expected
             return self
         except BaseException as exc:
             self.__exit__(None, None, None)

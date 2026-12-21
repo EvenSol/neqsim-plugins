@@ -72,6 +72,25 @@ or contradictory response stops the study without a direct retry. The
 check does not change the profile or enforce authorization on later calls.
 An unconfigured public session makes no extra tool call.
 
+For a managed transfer, prepare the request with the approved profile
+already configured. For example, after generating a fresh trial ID, run
+
+```sh
+NEQSIM_MCP_PROFILE=ENTERPRISE python scripts/replay_water.py --prepare request.json --trial ID
+```
+
+Keep the request digest separately. Check that the preparation receipt
+says `required_profile` is `ENTERPRISE`. Both capture and replay require
+the same profile configured independently on the receiving host. Compare
+each execution receipt's `verified_profile` with the original requirement.
+The file cannot select the host profile. A mismatch stops execution.
+`--check` can inspect the transfer offline without verifying a running JVM.
+
+These requests use `neqsim.wet-gas.request.v2`. Older receivers reject
+them. Requests prepared without an explicit profile and all previous
+v1 requests remain unbound. Prepare a fresh trial for managed evidence.
+Keep each study kit together with its matching session package.
+
 For a synthetic Enterprise trial in an approved POSIX shell, run
 
 ```sh
