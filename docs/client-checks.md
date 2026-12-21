@@ -21,6 +21,34 @@ approval or successful host execution.
 3. Repeat without a permitted runtime. Require explicit non-execution and no fabricated results. Test an invalid feed and an unavailable private workflow.
 4. Record client-specific manual steps and any gaps in the roadmap. Never send private fixtures to a public executor.
 
+### Read case 01 from the public pack offline
+
+Use trusted session and public ZIPs from the same build. With both ZIPs
+in the current directory, try this in a new POSIX shell.
+
+```sh
+python -m zipfile -e neqsim.zip session
+export NEQSIM_OFFLINE=1
+export NEQSIM_PUBLIC_PACKS="$PWD/neqsim-public-packs.zip"
+scripts=session/skills/neqsim/scripts
+python -I -S "$scripts/route.py" "Flash methane and water"
+python -I -S "$scripts/catalog.py" --read neqsim-fluid-quality-check --kind skill --source community
+python -I -S "$scripts/catalog.py" --read pvt-agent --kind agent --source community
+```
+
+Repeat with the extracted public root containing `sources.json` as
+`NEQSIM_PUBLIC_PACKS`. In both runs check `workflow_receipt.json` for
+the same two revisions, rendered member paths and text digests.
+The links still point to the source files. The public builder reformats
+agent instructions, so the recorded digest covers the text actually read.
+No calculation has run. Keep the receipt local as it includes the request.
+
+The session verifies the source pins file, owning package manifest and
+requested member against its build index. This does not authenticate
+the publisher or check unrelated files. A missing or mismatched explicit
+pack stops the read even with a populated cache. Restore the matching
+pair before continuing. Leave the variable unset for source checkouts.
+
 From 0.1.11 onward, compare the first response and the downloaded case's
 `workflow` with the following command from the installed skill directory.
 

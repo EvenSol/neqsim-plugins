@@ -30,7 +30,9 @@ class Routing(unittest.TestCase):
         cls.work.mkdir()
 
     def run_script(self, name, *args, env=None, check=True):
-        environment = {**os.environ, "NEQSIM_OFFLINE": "1", **(env or {})}
+        environment = {**os.environ, "NEQSIM_OFFLINE": "1"}
+        environment.pop("NEQSIM_PUBLIC_PACKS", None)
+        environment.update(env or {})
         return subprocess.run(
             [sys.executable, "-I", "-S", str(self.scripts / name), *args],
             text=True,
@@ -79,6 +81,92 @@ class Routing(unittest.TestCase):
         result = self.run_script("route.py", "zzzzqq xxyyzz", "--no-receipt", check=False)
         self.assertEqual(result.returncode, 1)
         self.assertIn("No pinned workflow matches", result.stderr)
+
+    @unittest.skipUnless((ROOT / "dist/neqsim-public-packs.zip").exists(), "build both ZIPs first")
+    def test_offline_public_pack(self):
+        archive = ROOT / "dist/neqsim-public-packs.zip"
+        unpacked = self.work / "public"
+        with ZipFile(archive) as bundle:
+            bundle.extractall(unpacked)
+        for root in (archive, unpacked):
+            with self.subTest(root=root.name):
+                receipt = self.work / "flash.json"
+                self.run_script("route.py", "Flash methane and water", "--receipt", str(receipt))
+                for kind, name, member in (
+                    ("skill", "neqsim-fluid-quality-check", "skills/neqsim-fluid-quality-check/SKILL.md"),
+                    ("agent", "pvt-agent", "agents/pvt-agent.md"),
+                ):
+                    path = "neqsim-community/" + member
+                    result = self.run_script(
+                        "catalog.py", "--read", name, "--kind", kind, "--source", "community",
+                        "--receipt", str(receipt), env={"NEQSIM_PUBLIC_PACKS": str(root)},
+                    )
+                    expected = (unpacked / path).read_text(encoding="utf-8")
+                    self.assertEqual(result.stdout, expected if expected.endswith("\n") else expected + "\n")
+                    rows = json.loads(receipt.read_text())["workflows"]
+                    item = next(row for row in rows if row["id"] == name)
+                    self.assertEqual(item["read_from"], "public pack " + path)
+                    self.assertEqual(item["sha256"], hashlib.sha256(expected.encode()).hexdigest())
+                    self.assertTrue(item["read"])
+                    self.assertNotIn(str(self.work), result.stderr)
+
+    @unittest.skipUnless((ROOT / "dist/neqsim-public-packs.zip").exists(), "build both ZIPs first")
+    def test_public_pack_rejects_substitution(self):
+        root = self.work / "changed"
+        archive = ROOT / "dist/neqsim-public-packs.zip"
+        member = "neqsim-community/agents/pvt-agent.md"
+        receipt = self.work / "unchanged.json"
+        self.run_script("route.py", "Flash methane and water", "--receipt", str(receipt))
+        before = receipt.read_bytes()
+        # An explicit pack must never fall through to another source.
+        checkout = self.work / "alternate/neqsim-community-agents/agents/pvt-agent"
+        checkout.mkdir(parents=True)
+        (checkout / "AGENT.md").write_text("unverified alternate")
+
+        def reject(path):
+            result = self.run_script(
+                "catalog.py", "--read", "pvt-agent", "--kind", "agent", "--source", "community",
+                "--receipt", str(receipt), check=False,
+                env={"NEQSIM_PUBLIC_PACKS": str(path), "NEQSIM_WORKFLOW_ROOTS": str(self.work / "alternate")},
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(result.stdout, "")
+            self.assertIn("public pack", result.stderr)
+            self.assertEqual(receipt.read_bytes(), before)
+
+        reject(root)
+        with ZipFile(archive) as bundle:
+            bundle.extractall(root)
+        target = root / member
+        original = target.read_bytes()
+        target.write_bytes(b"X" + original[1:])
+        reject(root)
+        target.write_bytes(original)
+        (root / "sources.json").write_text("{}")
+        reject(root)
+        damaged = self.work / "bad.zip"
+        damaged.write_bytes(b"not a ZIP")
+        reject(damaged)
+        with ZipFile(archive) as source, ZipFile(damaged, "w") as output:
+            for name in ("sources.json", "neqsim-community/plugin.json", member):
+                output.writestr(name, source.read(name))
+            with self.assertWarns(UserWarning):
+                output.writestr(member, original)
+        reject(damaged)
+
+    @unittest.skipUnless((ROOT / "dist/neqsim-public-packs.zip").exists(), "build both ZIPs first")
+    def test_identical_ids_stay_with_their_owners(self):
+        name = "neqsim-compressor-antisurge-recycle"
+        archive = ROOT / "dist/neqsim-public-packs.zip"
+        for source, owner in (("core", "neqsim"), ("community", "neqsim-community")):
+            result = self.run_script(
+                "catalog.py", "--read", name, "--kind", "skill", "--source", source,
+                env={"NEQSIM_PUBLIC_PACKS": str(archive)},
+            )
+            member = f"{owner}/skills/{name}/SKILL.md"
+            self.assertIn("public pack " + member, result.stderr)
+            with ZipFile(archive) as bundle:
+                self.assertEqual(result.stdout.rstrip(), bundle.read(member).decode().rstrip())
 
     def test_read_from_local_checkout_marks_the_receipt(self):
         roots = self.work / "roots"
