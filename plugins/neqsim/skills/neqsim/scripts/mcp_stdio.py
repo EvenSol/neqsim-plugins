@@ -18,6 +18,9 @@ from tempfile import TemporaryDirectory
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mcp_session import (
+    PROFILE_ERROR,
+    PROFILE_QUERY,
+    PROFILE_TOOL,
     RELEASE,
     SHA256,
     file_sha256,
@@ -27,6 +30,7 @@ from mcp_session import (
     launch_profile,
     load_record,
     payloads_failed,
+    require_active_profile,
     response_context,
     read_arguments,
     validate_arguments,
@@ -201,9 +205,15 @@ class StdioSession:
             }:
                 raise RuntimeError(f"Unsupported MCP protocol: {self.protocol}")
             self.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+            expected = (self.env or {}).get("NEQSIM_MCP_PROFILE")
+            if expected:
+                reply = invoke(self, PROFILE_TOOL, PROFILE_QUERY)
+                require_active_profile(reply, expected)
             return self
-        except BaseException:
+        except BaseException as exc:
             self.__exit__(None, None, None)
+            if isinstance(exc, Exception) and (self.env or {}).get("NEQSIM_MCP_PROFILE"):
+                raise RuntimeError(PROFILE_ERROR) from None
             raise
 
     def __exit__(self, *_):

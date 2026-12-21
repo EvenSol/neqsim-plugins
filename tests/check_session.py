@@ -357,6 +357,18 @@ def check_launch_policy(scripts):
         )
         profile = json.loads(json.loads(result.stdout)["content"][0]["text"])
         assert profile["status"] == "success" and profile["activeMode"] == "ENTERPRISE"
+        # Submit a real case from the extracted installation in a fresh
+        # managed JVM. The successful probe above must not be reused.
+        flash = subprocess.run(
+            [sys.executable, *flags, scripts / client, "--call", "runFlash"],
+            input=(scripts.parent / "references/methane-water.json").read_bytes(),
+            capture_output=True,
+            env=env,
+            check=True,
+        )
+        payload = json.loads(json.loads(flash.stdout)["content"][0]["text"])
+        assert payload["status"] == "success" and payload["provenance"]["converged"]
+        assert payload["data"]["flash"]["model"] == "CPA"
         for key, value in (
             ("NEQSIM_MCP_PROFILE", "ENTERPRIZE"),
             ("_JAVA_OPTIONS", "-Dneqsim.mcp.profile=ENTERPRISE"),

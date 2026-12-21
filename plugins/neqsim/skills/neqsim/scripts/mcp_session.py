@@ -172,6 +172,44 @@ def stdio_launch(jar):
     return args, env
 
 
+PROFILE_TOOL = "manageIndustrialProfile"
+PROFILE_QUERY = {"profileJson": {"action": "getActive"}}
+PROFILE_ERROR = "Cannot verify local MCP profile. No case was submitted."
+
+
+def require_active_profile(response, expected):
+    """Require the pinned getActive contract from this JVM before sending a case."""
+    if response.get("isError", False) is not False:
+        raise RuntimeError(PROFILE_ERROR)
+    records = []
+    if "structuredContent" in response:
+        records.append(response["structuredContent"])
+    for block in response.get("content", []):
+        if block.get("type") != "text":
+            raise RuntimeError(PROFILE_ERROR)
+        records.append(load_record(block["text"]))
+
+    # The 3.32.0 server repeats the mode in its normalized data. A partial
+    # or contradictory reply cannot establish the deployment setting.
+    if not records or any(record != records[0] for record in records[1:]):
+        raise RuntimeError(PROFILE_ERROR)
+    record = records[0]
+    if (
+        not isinstance(record, dict)
+        or record.get("tool") != PROFILE_TOOL
+        or record.get("status") != "success"
+        or record.get("activeMode") != expected
+        or not isinstance(record.get("data"), dict)
+        or record["data"].get("activeMode") != expected
+        or not isinstance(record.get("validation"), dict)
+        or record["validation"].get("valid") is not True
+        or not isinstance(record.get("qualityGate"), dict)
+        or record["qualityGate"].get("verdict") != "passed"
+        or payloads_failed(records)
+    ):
+        raise RuntimeError(PROFILE_ERROR)
+
+
 @asynccontextmanager
 async def open_session():
     """Reuse a single Java process across tool discovery and a complete study."""
@@ -188,12 +226,27 @@ async def open_session():
         raise FileNotFoundError("Java 21+ not found on PATH")
     args, env = stdio_launch(resolve_jar())
     server = StdioServerParameters(env=env, command="java", args=args)
-    async with (
-        stdio_client(server) as streams,
-        ClientSession(*streams, read_timeout_seconds=timedelta(minutes=2)) as session,
-    ):
-        await session.initialize()
-        yield session
+    expected = env.get("NEQSIM_MCP_PROFILE")
+    try:
+        async with (
+            stdio_client(server) as streams,
+            ClientSession(*streams, read_timeout_seconds=timedelta(minutes=2)) as session,
+        ):
+            await session.initialize()
+            if expected:
+                reply = await session.call_tool(PROFILE_TOOL, PROFILE_QUERY)
+                require_active_profile(
+                    reply.model_dump(mode="json", by_alias=True, exclude_none=True),
+                    expected,
+                )
+                expected = None
+            yield session
+    except Exception:
+        # Task group failures can include server diagnostics. Report only the
+        # failed check, and preserve ordinary errors once the session is usable.
+        if expected:
+            raise RuntimeError(PROFILE_ERROR) from None
+        raise
 
 
 async def available_tools(session):
@@ -924,5 +977,5 @@ def payloads_failed(payloads, *, batch=None, hydrate=None):
 if __name__ == "__main__":
     try:
         sys.exit(asyncio.run(main()))
-    except ValueError as exc:
+    except (ValueError, RuntimeError) as exc:
         sys.exit(str(exc))

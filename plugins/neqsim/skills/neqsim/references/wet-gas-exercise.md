@@ -64,18 +64,24 @@ It cannot discover every external policy. Set `NEQSIM_REQUIRE_MCP=1`
 when the installation requires server execution. Enforce access in
 the deployment itself. The client checks cannot authenticate callers.
 
-Before case 01, check the effective profile in a separate session with
-the same launch settings. For a synthetic Enterprise trial in a POSIX
-shell, run
+When an industrial profile is explicitly configured, both session clients
+ask the newly initialized local runner for its active mode before sending
+case inputs. This read-only check runs once per JVM session, including the
+Python full-pack replay command. It sends no case data. A missing, failed
+or contradictory response stops the study without a direct retry. The
+check does not change the profile or enforce authorization on later calls.
+An unconfigured public session makes no extra tool call.
+
+For a synthetic Enterprise trial in an approved POSIX shell, run
 
 ```sh
 export NEQSIM_MCP_PROFILE=ENTERPRISE
-printf '%s\n' '{"profileJson":{"action":"getActive"}}' | \
-  python scripts/mcp_stdio.py --call manageIndustrialProfile
+python scripts/replay_water.py --capture enterprise-wet-gas.json
 ```
 
-Require a successful response with `activeMode` equal to `ENTERPRISE`.
-Stop on a mismatch. NeqSim 3.32.0 defaults unknown modes to desktop.
+Use a new filename and keep the original capture receipt. A receipt
+is not a signed assertion of identity or permission.
+NeqSim 3.32.0 defaults unknown modes to desktop.
 The session scripts reject unknown or conflicting names before launch.
 Use `NEQSIM_MCP_PROFILE` for portability. A single unquoted uppercase
 `-Dneqsim.mcp.profile` assignment in `JAVA_TOOL_OPTIONS` or
