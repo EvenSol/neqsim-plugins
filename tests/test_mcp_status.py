@@ -576,6 +576,162 @@ class StatusTest(unittest.TestCase):
         ):
             self.assertTrue(local_first.lab_allowed())
 
+    def test_unsafe_launch_settings_stop_before_download_or_fallback(self):
+        import mcp_session
+        import mcp_stdio
+
+        marker = "fictional-value"
+        for settings in (
+            {"NEQSIM_MCP_PROFILE": marker},
+            {"_JAVA_OPTIONS": "-Dneqsim.mcp.profile=ENTERPRISE"},
+            {"NEQSIM_MCP_JAVA_OPTS": "-Dneqsim.mcp.profile=STUDY_TEAM"},
+            {"JAVA_TOOL_OPTIONS": "-Dneqsim.mcp.profile=ENTERPRIZE"},
+            {
+                "NEQSIM_MCP_PROFILE": "ENTERPRISE",
+                "JDK_JAVA_OPTIONS": "-Dneqsim.mcp.profile=DESKTOP_ENGINEER",
+            },
+            {"JAVA_TOOL_OPTIONS": "-Dneqsim.mcp.adminToken=" + marker},
+            {"JDK_JAVA_OPTIONS": '-D"neqsim.mcp.apiKey"=' + marker},
+            {"NEQSIM_MCP_JAVA_OPTS": "-Dneqsim.mcp.apiKey=" + marker},
+        ):
+            with (
+                self.subTest(keys=list(settings)),
+                patch.dict(os.environ, settings, clear=True),
+                patch("mcp_session.urlopen") as download,
+                patch("subprocess.Popen") as launch,
+            ):
+                self.assertFalse(local_first.lab_allowed())
+                for check in (
+                    mcp_session.resolve_jar,
+                    java_environment,
+                    lambda: mcp_stdio.doctor("java"),
+                    lambda: mcp_stdio.start("java", jar=Path("runner.jar")),
+                ):
+                    with self.assertRaisesRegex(ValueError, "local MCP") as raised:
+                        check()
+                    self.assertNotIn(marker, str(raised.exception))
+                download.assert_not_called()
+                launch.assert_not_called()
+
+    def test_managed_launch_keeps_supported_settings(self):
+        for key in ("JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS"):
+            settings = {
+                key: "-Xmx512m -Dneqsim.mcp.profile=ENTERPRISE",
+                "NEQSIM_MCP_PROFILE": " enterprise ",
+                "NEQSIM_MCP_ADMIN_TOKEN": "synthetic",
+            }
+            with patch.dict(os.environ, settings, clear=True):
+                env = java_environment()
+                self.assertEqual(env[key], settings[key])
+                self.assertEqual(env["NEQSIM_MCP_PROFILE"], "ENTERPRISE")
+                self.assertEqual(env["NEQSIM_MCP_ADMIN_TOKEN"], "synthetic")
+                self.assertFalse(local_first.lab_allowed())
+
+    def test_configured_session_checks_mode_before_disclosing_inputs(self):
+        import mcp_session
+        import mcp_stdio
+
+        # A previous process may have passed. Only the current process
+        # can confirm its own mode. No case arguments belong in this call.
+        with (
+            patch.dict(os.environ, {"NEQSIM_MCP_PROFILE": "ENTERPRISE"}),
+            patch.object(mcp_session, "sdk_supported", return_value=False),
+            patch.object(mcp_stdio, "resolve_jar", return_value="synthetic.jar"),
+            patch("mcp_stdio.shutil.which", return_value="java"),
+            patch("subprocess.Popen") as child,
+            patch.object(mcp_stdio.StdioSession, "send"),
+            patch.object(mcp_stdio.StdioSession, "request") as request,
+            patch.object(local_first, "direct_lab") as direct,
+        ):
+            child.return_value.stdout = []
+
+            def reply(method, params=None):
+                if method == "initialize":
+                    return {"protocolVersion": "2025-03-26"}
+                if method == "tools/list":
+                    schema = {"properties": {"pressure": {"type": "number"}}}
+                    return {"tools": [{"name": "runFlash", "inputSchema": schema}]}
+                return {"isError": True, "content": [{"type": "text", "text": "private"}]}
+
+            request.side_effect = reply
+            with self.assertRaisesRegex(RuntimeError, "verify local MCP profile"):
+                asyncio.run(local_first.execute("runFlash", {"pressure": 40}))
+            self.assertEqual(request.call_count, 2)
+            request.assert_called_with(
+                "tools/call",
+                {
+                    "name": "manageIndustrialProfile",
+                    "arguments": {"profileJson": {"action": "getActive"}},
+                },
+            )
+            child.return_value.wait.assert_called_once()
+            direct.assert_not_called()
+
+    def test_profile_requires_consistent_evidence(self):
+        from mcp_session import require_active_profile
+
+        mode = "ENTERPRISE"
+        valid = {
+            "tool": "manageIndustrialProfile",
+            "status": "success",
+            "activeMode": mode,
+            "data": {"activeMode": mode},
+            "validation": {"valid": True},
+            "qualityGate": {"verdict": "passed"},
+        }
+        text = [{"type": "text", "text": json.dumps(valid)}]
+        require_active_profile({"content": text, "structuredContent": valid}, mode)
+        for change in (
+            {"activeMode": "DESKTOP_ENGINEER"},
+            {"data": {"activeMode": "STUDY_TEAM"}},
+            {"tool": "runFlash"},
+            {"validation": {"valid": False}},
+            {"qualityGate": {"verdict": "blocked"}},
+            {"status": "approval_required"},
+            {"data": {}},
+        ):
+            with self.subTest(change=change), self.assertRaises(RuntimeError):
+                require_active_profile({"structuredContent": {**valid, **change}}, mode)
+        for reply in (
+            {},
+            {"isError": True, "content": text},
+            {"structuredContent": valid, "content": [{"type": "text", "text": "{}"}]},
+            {"content": [{"type": "text", "text": '{"status":"failed","status":"success"}'}]},
+        ):
+            with self.subTest(reply=reply), self.assertRaises((RuntimeError, ValueError)):
+                require_active_profile(reply, mode)
+
+    def test_sdk_withholds_case_on_unconfirmed_mode(self):
+        from unittest.mock import MagicMock
+
+        sdk = MagicMock()
+        transport = MagicMock()
+        transport.stdio_client.return_value.__aenter__.return_value = (None, None)
+        session = sdk.ClientSession.return_value.__aenter__.return_value
+        session.initialize = AsyncMock()
+        session.call_tool = AsyncMock(return_value=MagicMock())
+        session.list_tools = AsyncMock()
+        with (
+            patch.dict(os.environ, {"NEQSIM_MCP_PROFILE": "ENTERPRISE"}),
+            patch.dict(sys.modules, {"mcp": sdk, "mcp.client.stdio": transport}),
+            patch("mcp_session.sdk_supported", return_value=True),
+            patch("mcp_session.resolve_jar", return_value="synthetic.jar"),
+            patch("mcp_session.shutil.which", return_value="java"),
+            patch.object(local_first, "direct_lab") as direct,
+        ):
+            for error in (TimeoutError("private"), None):
+                session.call_tool.reset_mock()
+                session.call_tool.side_effect = error
+                session.call_tool.return_value.model_dump.return_value = {"isError": True}
+                with self.assertRaisesRegex(RuntimeError, "verify local MCP profile") as ctx:
+                    asyncio.run(local_first.execute("runFlash", {"pressure": 40}))
+                self.assertNotIn("private", str(ctx.exception))
+                session.call_tool.assert_awaited_once_with(
+                    "manageIndustrialProfile", {"profileJson": {"action": "getActive"}}
+                )
+                session.list_tools.assert_not_awaited()
+                direct.assert_not_called()
+
     def test_session_uses_only_stdio(self):
         import mcp_stdio
 

@@ -52,7 +52,54 @@ class OfflineRunnerMissing(FileNotFoundError):
     """No cached release in offline mode. No server or tool has started."""
 
 
+# NeqSim 3.32.0 IndustrialProfile.initialDeploymentMode defaults to desktop
+# on an unknown name. Never let a misspelled or ignored restriction do that.
+PROFILES = {"DESKTOP_ENGINEER", "STUDY_TEAM", "DIGITAL_TWIN", "ENTERPRISE"}
+JAVA_OPTIONS = (
+    "JAVA_TOOL_OPTIONS",
+    "JDK_JAVA_OPTIONS",
+    "_JAVA_OPTIONS",
+    "NEQSIM_MCP_JAVA_OPTS",
+)
+
+
+def launch_profile():
+    """Check the deployment settings shared by both local MCP clients."""
+    profile = os.getenv("NEQSIM_MCP_PROFILE", "").strip().upper()
+    error = "Invalid or conflicting local MCP profile. Set NEQSIM_MCP_PROFILE."
+    if profile and profile not in PROFILES:
+        raise ValueError(error)
+
+    for key in JAVA_OPTIONS:
+        options = os.getenv(key, "")
+        # The JVM can echo its options to stderr before MCP initializes.
+        # Recognize quoted property names too. Never log the offending text.
+        plain = options.replace('"', "").replace("'", "")
+        if "-Dneqsim.mcp.adminToken" in plain or "-Dneqsim.mcp.apiKey" in plain:
+            raise ValueError(
+                "Unsafe local MCP credential option. Use the deployment's "
+                "secret environment settings instead of Java properties."
+            )
+        flag = "-Dneqsim.mcp.profile"
+        if flag not in plain:
+            continue
+        # Only these two channels reach the session JVM. The full pack's
+        # launcher interprets NEQSIM_MCP_JAVA_OPTS, but java -jar does not.
+        # Require one unambiguous assignment per channel.
+        if key not in ("JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS"):
+            raise ValueError(error)
+        matches = [v for v in options.split() if v.startswith(flag + "=")]
+        if plain.count(flag) != 1 or len(matches) != 1:
+            raise ValueError(error)
+        mode = matches[0].split("=", 1)[1]
+        if mode not in PROFILES or (profile and profile != mode):
+            raise ValueError(error)
+        profile = mode
+    return profile
+
+
 def resolve_jar():
+    launch_profile()
     override = os.environ.get("NEQSIM_MCP_JAR")
     if override:
         jar = Path(override).expanduser().resolve(strict=True)
@@ -87,6 +134,7 @@ def resolve_jar():
 
 def java_environment():
     # Carry the configured NeqSim deployment policy into the SDK's minimal child environment.
+    profile = launch_profile()
     env = {
         key: value
         for key, value in os.environ.items()
@@ -97,6 +145,8 @@ def java_environment():
         or key
         in ("JAVA_HOME", "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "LANG", "LC_ALL")
     }
+    if profile:
+        env["NEQSIM_MCP_PROFILE"] = profile
     env.setdefault("JAVA_TOOL_OPTIONS", "-Xms32m -Xmx384m -XX:ActiveProcessorCount=2")
     return env
 
@@ -122,6 +172,44 @@ def stdio_launch(jar):
     return args, env
 
 
+PROFILE_TOOL = "manageIndustrialProfile"
+PROFILE_QUERY = {"profileJson": {"action": "getActive"}}
+PROFILE_ERROR = "Cannot verify local MCP profile. No case was submitted."
+
+
+def require_active_profile(response, expected):
+    """Require the pinned getActive contract from this JVM before sending a case."""
+    if response.get("isError", False) is not False:
+        raise RuntimeError(PROFILE_ERROR)
+    records = []
+    if "structuredContent" in response:
+        records.append(response["structuredContent"])
+    for block in response.get("content", []):
+        if block.get("type") != "text":
+            raise RuntimeError(PROFILE_ERROR)
+        records.append(load_record(block["text"]))
+
+    # The 3.32.0 server repeats the mode in its normalized data. A partial
+    # or contradictory reply cannot establish the deployment setting.
+    if not records or any(record != records[0] for record in records[1:]):
+        raise RuntimeError(PROFILE_ERROR)
+    record = records[0]
+    if (
+        not isinstance(record, dict)
+        or record.get("tool") != PROFILE_TOOL
+        or record.get("status") != "success"
+        or record.get("activeMode") != expected
+        or not isinstance(record.get("data"), dict)
+        or record["data"].get("activeMode") != expected
+        or not isinstance(record.get("validation"), dict)
+        or record["validation"].get("valid") is not True
+        or not isinstance(record.get("qualityGate"), dict)
+        or record["qualityGate"].get("verdict") != "passed"
+        or payloads_failed(records)
+    ):
+        raise RuntimeError(PROFILE_ERROR)
+
+
 @asynccontextmanager
 async def open_session():
     """Reuse a single Java process across tool discovery and a complete study."""
@@ -138,12 +226,27 @@ async def open_session():
         raise FileNotFoundError("Java 21+ not found on PATH")
     args, env = stdio_launch(resolve_jar())
     server = StdioServerParameters(env=env, command="java", args=args)
-    async with (
-        stdio_client(server) as streams,
-        ClientSession(*streams, read_timeout_seconds=timedelta(minutes=2)) as session,
-    ):
-        await session.initialize()
-        yield session
+    expected = env.get("NEQSIM_MCP_PROFILE")
+    try:
+        async with (
+            stdio_client(server) as streams,
+            ClientSession(*streams, read_timeout_seconds=timedelta(minutes=2)) as session,
+        ):
+            await session.initialize()
+            if expected:
+                reply = await session.call_tool(PROFILE_TOOL, PROFILE_QUERY)
+                require_active_profile(
+                    reply.model_dump(mode="json", by_alias=True, exclude_none=True),
+                    expected,
+                )
+                expected = None
+            yield session
+    except Exception:
+        # Task group failures can include server diagnostics. Report only the
+        # failed check, and preserve ordinary errors once the session is usable.
+        if expected:
+            raise RuntimeError(PROFILE_ERROR) from None
+        raise
 
 
 async def available_tools(session):
@@ -162,6 +265,14 @@ async def available_tools(session):
 
 
 async def main():
+    try:
+        return await run_command()
+    except (ValueError, RuntimeError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+
+
+async def run_command():
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--list", action="store_true")

@@ -17,10 +17,12 @@ import mcp_stdio
 from flash import WHEEL_JAR_SHA256, lab_temperature
 from local_first import MCP_REQUIRED, direct_lab, lab_allowed
 from mcp_session import (
+    PROFILES,
     RELEASE,
     SHA256,
     OfflineRunnerMissing,
     direct_solve_failed,
+    launch_profile,
     load_record,
     resolve_jar,
     validate_arguments,
@@ -238,7 +240,7 @@ def validate_trial(trial):
         raise ValueError("Expected a public trial ID from --new-trial")
 
 
-def request_bytes(case, trial):
+def request_bytes(case, trial, profile=None):
     """Canonical public inputs only. No runtime lookup or tool invocation."""
     validate_trial(trial)
     if trial is None:
@@ -251,36 +253,53 @@ def request_bytes(case, trial):
         "trial": trial,
         "planned_case": case,
     }
+    if profile:
+        plan["schema"] = "neqsim.wet-gas.request.v2"
+        plan["required_profile"] = profile
     return (json.dumps(plan, sort_keys=True, indent=2, allow_nan=False) + "\n").encode()
 
 
 def prepare(path, trial):
-    raw = request_bytes(contract(), trial)
+    profile = launch_profile()
+    raw = request_bytes(contract(), trial, profile)
     with path.open("xb") as stream:
         stream.write(raw)
     return {
         "operation": "prepared",
+        **({"required_profile": profile} if profile else {}),
         "status": "unexecuted",
         "trial": trial,
         "request_sha256": hashlib.sha256(raw).hexdigest(),
     }
 
 
-def check_request(case, trial, path, digest):
-    """Accept exactly the local plan. Never dispatch fields from a transfer."""
+def check_request(case, trial, path, digest, *, check_only=False):
+    """Match only locally generated plans. Never set a mode from a file."""
     if path is None and digest is None:
-        return None
+        return None, None
     if path is None or digest is None:
         raise ValueError("Supply both --request and --request-sha256")
-    expected = request_bytes(case, trial)
+    # Keep unbound v1 requests byte-compatible. A new bound request must
+    # also fail closed on older clients that understand only v1.
+    plans = {request_bytes(case, trial, mode): mode for mode in (None, *PROFILES)}
     with path.open("rb") as stream:
-        raw = stream.read(len(expected) + 1)
-    if raw != expected:
+        raw = stream.read(max(map(len, plans)) + 1)
+    if raw not in plans:
         raise ValueError("Request differs from the local case or trial")
     actual = hashlib.sha256(raw).hexdigest()
     if actual != digest.lower():
         raise ValueError("Request SHA-256 mismatch")
-    return actual
+    required = plans[raw]
+    if required and not check_only and launch_profile() != required:
+        raise ValueError("Prepared request requires matching local MCP profile")
+    return actual, required
+
+
+def check_session_profile(session, required):
+    """Check the actual connection again in case settings changed since preflight."""
+    if required and session.verified_profile != required:
+        raise ValueError("Prepared request requires matching verified MCP profile")
+    return session.verified_profile
 
 
 def read_replay(replay, case, expected_sha256=None, trial=None, *, request_digest=None):
@@ -412,7 +431,9 @@ def run(
     if from_jpype and not replay:
         raise ValueError("--from-jpype requires --verify or --check")
     source = direct_contract(case) if from_jpype else case
-    request_digest = check_request(source, trial, request_path, request_sha256)
+    request_digest, required = check_request(
+        source, trial, request_path, request_sha256, check_only=check_only
+    )
     if request_digest and allow_offline_jpype:
         raise ValueError("Prepared requests require local MCP")
     if replay:
@@ -439,6 +460,7 @@ def run(
         source = direct_contract(case)
         results = direct_results(source)
         tool_count = None
+        profile = None
     else:
         java = shutil.which("java")
         if not java or not verified(jar):
@@ -448,6 +470,7 @@ def run(
         started = perf_counter()
         results = []
         with mcp_stdio.start(java, jar=jar) as session:
+            profile = check_session_profile(session, required)
             tools = session.tools()
             tool_count = len(tools)
             if "runFlash" not in tools:
@@ -484,6 +507,8 @@ def run(
             r["phases"][0]["composition"]["water"] * 1e6 for r in results
         ],
     }
+    if profile:
+        receipt["verified_profile"] = profile
     if request_digest:
         receipt["request_sha256"] = request_digest
         receipt["request_checked"] = True

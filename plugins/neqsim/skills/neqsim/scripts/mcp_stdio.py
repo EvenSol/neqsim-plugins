@@ -18,14 +18,19 @@ from tempfile import TemporaryDirectory
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mcp_session import (
+    PROFILE_ERROR,
+    PROFILE_QUERY,
+    PROFILE_TOOL,
     RELEASE,
     SHA256,
     file_sha256,
     JAR_NAME,
     check_flash_fields,
     java_environment as java_environment,  # Re-export for the full-pack receiver.
+    launch_profile,
     load_record,
     payloads_failed,
+    require_active_profile,
     response_context,
     read_arguments,
     validate_arguments,
@@ -99,6 +104,7 @@ def doctor(java):
     """Say what this host has and what is still needed, without starting the server."""
     from importlib.metadata import PackageNotFoundError, version
 
+    launch_profile()
     path, trusted = runtime_path()
     usable = path.is_file() and (trusted or verified(path))
     major = java_major(java) if java else None
@@ -153,6 +159,7 @@ class StdioSession:
         self.protocol = None
 
     def __enter__(self):
+        self.verified_profile = None
         self.proc = subprocess.Popen(
             self.command,
             env=self.env,
@@ -199,9 +206,16 @@ class StdioSession:
             }:
                 raise RuntimeError(f"Unsupported MCP protocol: {self.protocol}")
             self.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+            expected = (self.env or {}).get("NEQSIM_MCP_PROFILE")
+            if expected:
+                reply = invoke(self, PROFILE_TOOL, PROFILE_QUERY)
+                require_active_profile(reply, expected)
+                self.verified_profile = expected
             return self
-        except BaseException:
+        except BaseException as exc:
             self.__exit__(None, None, None)
+            if isinstance(exc, Exception) and (self.env or {}).get("NEQSIM_MCP_PROFILE"):
+                raise RuntimeError(PROFILE_ERROR) from None
             raise
 
     def __exit__(self, *_):

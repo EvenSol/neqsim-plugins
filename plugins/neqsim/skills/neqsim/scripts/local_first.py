@@ -11,7 +11,9 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mcp_session import (
+    JAVA_OPTIONS,
     check_flash_fields,
+    launch_profile,
     read_arguments,
     response_context,
     validate_arguments,
@@ -31,10 +33,11 @@ MCP_REQUIRED = (
 
 def lab_allowed():
     """Only the public desktop lab can substitute JPype for an absent runner."""
-    # NeqSim 3.32.0 IndustrialProfile reads neqsim.mcp.profile or
-    # NEQSIM_MCP_PROFILE. JPype cannot apply the server's deployment policy.
-    # Treat unknown profiles as managed. Never echo settings or credentials.
-    profile = os.getenv("NEQSIM_MCP_PROFILE", "").strip().upper()
+    # JPype cannot apply the server's deployment policy.
+    try:
+        profile = launch_profile()
+    except ValueError:
+        return False
     if profile not in ("", "DESKTOP_ENGINEER"):
         return False
     if os.getenv("QUARKUS_PROFILE", "").strip().lower() not in ("", "stdio"):
@@ -45,22 +48,10 @@ def lab_allowed():
     ):
         return False
 
-    # A system property can override the environment profile. Do not guess
-    # at JVM option precedence or parse credential values in the client.
-    policy_flags = (
-        "-Dneqsim.mcp.profile",
-        "-Dneqsim.mcp.adminToken",
-        "-Dneqsim.mcp.apiKey",
-        "-Dquarkus.profile",
-    )
-    for key in (
-        "JAVA_TOOL_OPTIONS",
-        "JDK_JAVA_OPTIONS",
-        "NEQSIM_MCP_JAVA_OPTS",
-        "_JAVA_OPTIONS",
-    ):
-        options = os.getenv(key, "")
-        if any(flag in options for flag in policy_flags):
+    # An explicit JVM profile, including a desktop override, requires MCP.
+    for key in JAVA_OPTIONS:
+        options = os.getenv(key, "").replace('"', "").replace("'", "")
+        if "-Dneqsim.mcp.profile" in options or "-Dquarkus.profile" in options:
             return False
     return True
 
