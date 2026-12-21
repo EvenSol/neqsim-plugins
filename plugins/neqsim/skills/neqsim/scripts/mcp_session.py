@@ -265,6 +265,14 @@ async def available_tools(session):
 
 
 async def main():
+    try:
+        return await run_command()
+    except (ValueError, RuntimeError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+
+
+async def run_command():
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--list", action="store_true")
@@ -975,7 +983,4 @@ def payloads_failed(payloads, *, batch=None, hydrate=None):
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(asyncio.run(main()))
-    except (ValueError, RuntimeError) as exc:
-        sys.exit(str(exc))
+    sys.exit(asyncio.run(main()))
