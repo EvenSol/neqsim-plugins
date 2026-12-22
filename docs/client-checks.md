@@ -31,14 +31,31 @@ python -m zipfile -e neqsim.zip session
 export NEQSIM_OFFLINE=1
 export NEQSIM_PUBLIC_PACKS="$PWD/neqsim-public-packs.zip"
 scripts=session/skills/neqsim/scripts
-python -I -S "$scripts/route.py" "Flash methane and water"
-python -I -S "$scripts/catalog.py" --read neqsim-fluid-quality-check --kind skill --source community
-python -I -S "$scripts/catalog.py" --read pvt-agent --kind agent --source community
+request="Flash methane and water"
+receipt="case 01.json"
+python -I -S "$scripts/route.py" "$request" --receipt "$receipt"
+python -I -S "$scripts/catalog.py" --read neqsim-fluid-quality-check --kind skill --source community --receipt "$receipt"
+python -I -S "$scripts/catalog.py" --read pvt-agent --kind agent --source community --receipt "$receipt"
+python -I -S "$scripts/route.py" "$request" --check-receipt "$receipt"
 ```
 
 Repeat with the extracted public root containing `sources.json` as
-`NEQSIM_PUBLIC_PACKS`. In both runs check `workflow_receipt.json` for
-the same two revisions, rendered member paths and text digests.
+`NEQSIM_PUBLIC_PACKS`. Use a new receipt filename for each study. The printed
+POSIX commands carry the same filename or `--no-receipt`, which leaves
+an existing default receipt untouched. Run the reads sequentially.
+
+On a receiving client, repeat only the final command using the original
+request and the same trusted session build. Expect `matched_pack_reads`
+of 2 and `executed` false. This read-only check needs neither the public ZIP
+nor a network connection. It reconstructs the route and compares the exact
+ordered entries, revisions, paths, links, roles and rendered digests against
+the session index. Unread search alternatives are optional. Extra workflows,
+checkout reads, missing prerequisites or a different request fail this strict
+comparison. Keep any failed receipt for diagnosis and route into a fresh file.
+The check establishes consistency only. Anyone with the public build can
+reconstruct these entries, so it cannot attest to who read them or prove
+that a conversation occurred.
+
 The links still point to the source files. The public builder reformats
 agent instructions, so the recorded digest covers the text actually read.
 No calculation has run. Keep the receipt local as it includes the request.

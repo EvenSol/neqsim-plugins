@@ -10,6 +10,7 @@ import argparse
 import json
 from pathlib import Path
 import re
+import shlex
 import sys
 
 # Hosts that set PYTHONSAFEPATH=1 (or run python -P) omit the script directory.
@@ -17,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import orchestrate
 import workflow_receipt
-from workflow_registry import AGENTS, CORE, Registry
+from workflow_registry import CORE, Registry
 
 REFS = Path(__file__).resolve().parents[1] / "references"
 STOP = set(
@@ -75,9 +76,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("request", help="the user's request, in their words")
     parser.add_argument("--top", type=int, default=5, help="candidates in a catalog search")
-    parser.add_argument("--receipt", default=workflow_receipt.DEFAULT_NAME,
-                        help="receipt file to write (default %(default)s)")
-    parser.add_argument("--no-receipt", action="store_true")
+    recording = parser.add_mutually_exclusive_group()
+    recording.add_argument("--receipt", default=workflow_receipt.DEFAULT_NAME,
+                           help="receipt file to write (default %(default)s)")
+    recording.add_argument("--no-receipt", action="store_true")
+    recording.add_argument("--check-receipt", metavar="FILE",
+                           help="compare public pack reads to the current route offline, without writing")
     parser.add_argument("--json", action="store_true", help="print JSON")
     args = parser.parse_args()
     mode, selected = route(args.request, args.top)
@@ -106,6 +110,14 @@ def main():
         print("No pinned workflow matches. Search the upstream code or ask for the method reference.",
               file=sys.stderr)
         sys.exit(1)
+    if args.check_receipt is not None:
+        try:
+            receipt = workflow_receipt.load(args.check_receipt, Registry(REFS))
+            count = workflow_receipt.check_pack(receipt, args.request, mode, rows, REFS)
+        except (OSError, ValueError, KeyError) as exc:
+            parser.error(str(exc))
+        print(json.dumps({"route": mode, "matched_pack_reads": count, "executed": False}))
+        return
     if not args.no_receipt:
         workflow_receipt.write_route(args.receipt, args.request, mode, rows)
     if args.json:
@@ -120,13 +132,14 @@ def main():
         if item["required_skills"]:
             print("  requires: " + ", ".join(s["id"] for s in item["required_skills"]))
     print("\nRead these before running the calculation (use the host's file or web tool if the command cannot fetch):")
+    target = "--no-receipt" if args.no_receipt else "--receipt=" + shlex.quote(args.receipt)
     seen = set()
     for resolved, _ in reading:
         for row in [*resolved["required_skills"], resolved["workflow"]]:
             key = (row["repo"], row["kind"], row["id"])
             if key not in seen:
                 seen.add(key)
-                print(f"  python scripts/catalog.py --read {row['id']} --kind {row['kind']} --source {origin(row['repo'])}")
+                print(f"  python scripts/catalog.py --read {row['id']} --kind {row['kind']} --source {origin(row['repo'])} {target}")
     if mode != "study plan" and len(selected) > 1:
         print("The other candidates are listed in the receipt. Read one only if the first does not fit.")
     if not args.no_receipt:

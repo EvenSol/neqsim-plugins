@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shlex
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -167,6 +168,93 @@ class Routing(unittest.TestCase):
             self.assertIn("public pack " + member, result.stderr)
             with ZipFile(archive) as bundle:
                 self.assertEqual(result.stdout.rstrip(), bundle.read(member).decode().rstrip())
+
+    def follow_plan(self, request, *args):
+        plan = self.run_script("route.py", request, *args)
+        commands = [shlex.split(line)[2:] for line in plan.stdout.splitlines()
+                    if line.startswith("  python scripts/catalog.py ")]
+        self.assertTrue(commands)
+        for command in commands:
+            self.run_script("catalog.py", *command, env={
+                "NEQSIM_PUBLIC_PACKS": str(ROOT / "dist/neqsim-public-packs.zip"),
+            })
+
+    @unittest.skipUnless((ROOT / "dist/neqsim-public-packs.zip").exists(), "build both ZIPs first")
+    def test_printed_commands_preserve_receipt_scope(self):
+        request = "Flash methane and water"
+        default = self.work / "workflow_receipt.json"
+        self.addCleanup(default.unlink, missing_ok=True)
+        self.run_script("route.py", "natural gas phase envelope")
+        original = default.read_bytes()
+        receipt = self.work / "team's case 01.json"
+        self.follow_plan(request, "--receipt", receipt.name)
+        self.follow_plan(request, "--no-receipt")
+        self.assertEqual(default.read_bytes(), original)
+        before = receipt.read_bytes()
+        result = self.run_script("route.py", request, "--check-receipt", receipt.name)
+        self.assertEqual(json.loads(result.stdout), {
+            "route": "study plan", "matched_pack_reads": 2, "executed": False,
+        })
+        self.assertEqual(receipt.read_bytes(), before)
+
+    def test_read_rejects_mixed_or_duplicate_sources_before_output(self):
+        receipt = self.work / "stale.json"
+        self.run_script("route.py", "Flash methane and water", "--receipt", receipt.name)
+        original = receipt.read_text()
+        for field, value in (("revision", "a" * 40), ("url", "old"), ("path", "old"),
+                             ("duplicate", None), ("invalid", None)):
+            with self.subTest(field=field):
+                data = json.loads(original)
+                rows = data["workflows"]
+                if field == "duplicate":
+                    rows.append(rows[0])
+                elif field == "invalid":
+                    rows.append(None)
+                else:
+                    rows[1][field] = value  # stale prerequisite, current agent
+                receipt.write_text(json.dumps(data))
+                before = receipt.read_bytes()
+                result = self.run_script(
+                    "catalog.py", "--read", "pvt-agent", "--kind", "agent", "--source",
+                    "community", "--receipt", receipt.name, check=False,
+                    env={"NEQSIM_PUBLIC_PACKS": "absent.zip"},
+                )
+                self.assertEqual(result.returncode, 2)
+                self.assertRegex(result.stderr, "pinned catalog|workflow")
+                self.assertNotIn("public pack ZIP", result.stderr)
+                self.assertFalse(result.stdout)
+                self.assertEqual(receipt.read_bytes(), before)
+
+    @unittest.skipUnless((ROOT / "dist/neqsim-public-packs.zip").exists(), "build both ZIPs first")
+    def test_check_rejects_incomplete_or_changed_evidence(self):
+        receipt = self.work / "transfer.json"
+        request = "Flash methane and water"
+        self.follow_plan(request, "--receipt", receipt.name)
+        original = receipt.read_text()
+        for field, value in (("sha256", "0" * 64), ("read", 1), ("read", False),
+                             ("read_from", "cache"), ("role", "candidate"),
+                             ("missing", None), ("request", "Different request")):
+            with self.subTest(field=field):
+                data = json.loads(original)
+                if field == "missing":
+                    data["workflows"].pop()
+                elif field == "request":
+                    data[field] = value
+                else:
+                    data["workflows"][1][field] = value
+                receipt.write_text(json.dumps(data))
+                before = receipt.read_bytes()
+                result = self.run_script("route.py", request, "--check-receipt", receipt.name, check=False)
+                self.assertEqual(result.returncode, 2)
+                self.assertFalse(result.stdout)
+                self.assertEqual(receipt.read_bytes(), before)
+
+    @unittest.skipUnless((ROOT / "dist/neqsim-public-packs.zip").exists(), "build both ZIPs first")
+    def test_unread_alternatives_are_optional(self):
+        request = "design a heat exchanger network for waste heat recovery"
+        self.follow_plan(request, "--receipt", "search.json")
+        result = self.run_script("route.py", request, "--check-receipt", "search.json")
+        self.assertEqual(json.loads(result.stdout)["route"], "catalog search")
 
     def test_read_from_local_checkout_marks_the_receipt(self):
         roots = self.work / "roots"
