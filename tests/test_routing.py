@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shlex
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -30,7 +31,9 @@ class Routing(unittest.TestCase):
         cls.work.mkdir()
 
     def run_script(self, name, *args, env=None, check=True):
-        environment = {**os.environ, "NEQSIM_OFFLINE": "1", **(env or {})}
+        environment = {**os.environ, "NEQSIM_OFFLINE": "1"}
+        environment.pop("NEQSIM_PUBLIC_PACKS", None)
+        environment.update(env or {})
         return subprocess.run(
             [sys.executable, "-I", "-S", str(self.scripts / name), *args],
             text=True,
@@ -79,6 +82,221 @@ class Routing(unittest.TestCase):
         result = self.run_script("route.py", "zzzzqq xxyyzz", "--no-receipt", check=False)
         self.assertEqual(result.returncode, 1)
         self.assertIn("No pinned workflow matches", result.stderr)
+
+    @unittest.skipUnless((ROOT / "dist/neqsim-public-packs.zip").exists(), "build both ZIPs first")
+    def test_offline_public_pack(self):
+        archive = ROOT / "dist/neqsim-public-packs.zip"
+        unpacked = self.work / "public"
+        with ZipFile(archive) as bundle:
+            bundle.extractall(unpacked)
+        for root in (archive, unpacked):
+            with self.subTest(root=root.name):
+                receipt = self.work / "flash.json"
+                self.run_script("route.py", "Flash methane and water", "--receipt", str(receipt))
+                for kind, name, member in (
+                    ("skill", "neqsim-fluid-quality-check", "skills/neqsim-fluid-quality-check/SKILL.md"),
+                    ("agent", "pvt-agent", "agents/pvt-agent.md"),
+                ):
+                    path = "neqsim-community/" + member
+                    result = self.run_script(
+                        "catalog.py", "--read", name, "--kind", kind, "--source", "community",
+                        "--receipt", str(receipt), env={"NEQSIM_PUBLIC_PACKS": str(root)},
+                    )
+                    expected = (unpacked / path).read_text(encoding="utf-8")
+                    self.assertEqual(result.stdout, expected if expected.endswith("\n") else expected + "\n")
+                    rows = json.loads(receipt.read_text())["workflows"]
+                    item = next(row for row in rows if row["id"] == name)
+                    self.assertEqual(item["read_from"], "public pack " + path)
+                    self.assertEqual(item["sha256"], hashlib.sha256(expected.encode()).hexdigest())
+                    self.assertTrue(item["read"])
+                    self.assertNotIn(str(self.work), result.stderr)
+
+    @unittest.skipUnless((ROOT / "dist/neqsim-public-packs.zip").exists(), "build both ZIPs first")
+    def test_public_pack_rejects_substitution(self):
+        root = self.work / "changed"
+        archive = ROOT / "dist/neqsim-public-packs.zip"
+        member = "neqsim-community/agents/pvt-agent.md"
+        receipt = self.work / "unchanged.json"
+        self.run_script("route.py", "Flash methane and water", "--receipt", str(receipt))
+        before = receipt.read_bytes()
+        # An explicit pack must never fall through to another source.
+        checkout = self.work / "alternate/neqsim-community-agents/agents/pvt-agent"
+        checkout.mkdir(parents=True)
+        (checkout / "AGENT.md").write_text("unverified alternate")
+
+        def reject(path):
+            result = self.run_script(
+                "catalog.py", "--read", "pvt-agent", "--kind", "agent", "--source", "community",
+                "--receipt", str(receipt), check=False,
+                env={"NEQSIM_PUBLIC_PACKS": str(path), "NEQSIM_WORKFLOW_ROOTS": str(self.work / "alternate")},
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(result.stdout, "")
+            self.assertIn("public pack", result.stderr)
+            self.assertEqual(receipt.read_bytes(), before)
+
+        reject(root)
+        with ZipFile(archive) as bundle:
+            bundle.extractall(root)
+        target = root / member
+        original = target.read_bytes()
+        target.write_bytes(b"X" + original[1:])
+        reject(root)
+        target.write_bytes(original)
+        (root / "sources.json").write_text("{}")
+        reject(root)
+        damaged = self.work / "bad.zip"
+        damaged.write_bytes(b"not a ZIP")
+        reject(damaged)
+        with ZipFile(archive) as source, ZipFile(damaged, "w") as output:
+            for name in ("sources.json", "neqsim-community/plugin.json", member):
+                output.writestr(name, source.read(name))
+            with self.assertWarns(UserWarning):
+                output.writestr(member, original)
+        reject(damaged)
+
+    @unittest.skipUnless((ROOT / "dist/neqsim-public-packs.zip").exists(), "build both ZIPs first")
+    def test_identical_ids_stay_with_their_owners(self):
+        name = "neqsim-compressor-antisurge-recycle"
+        archive = ROOT / "dist/neqsim-public-packs.zip"
+        for source, owner in (("core", "neqsim"), ("community", "neqsim-community")):
+            result = self.run_script(
+                "catalog.py", "--read", name, "--kind", "skill", "--source", source,
+                env={"NEQSIM_PUBLIC_PACKS": str(archive)},
+            )
+            member = f"{owner}/skills/{name}/SKILL.md"
+            self.assertIn("public pack " + member, result.stderr)
+            with ZipFile(archive) as bundle:
+                self.assertEqual(result.stdout.rstrip(), bundle.read(member).decode().rstrip())
+
+    def follow_plan(self, request, *args):
+        plan = self.run_script("route.py", request, *args)
+        commands = [shlex.split(line)[2:] for line in plan.stdout.splitlines()
+                    if line.startswith("  python scripts/catalog.py ")]
+        self.assertTrue(commands)
+        for command in commands:
+            self.run_script("catalog.py", *command, env={
+                "NEQSIM_PUBLIC_PACKS": str(ROOT / "dist/neqsim-public-packs.zip"),
+            })
+
+    @unittest.skipUnless((ROOT / "dist/neqsim-public-packs.zip").exists(), "build both ZIPs first")
+    def test_printed_commands_preserve_receipt_scope(self):
+        request = "Flash methane and water"
+        default = self.work / "workflow_receipt.json"
+        self.addCleanup(default.unlink, missing_ok=True)
+        self.run_script("route.py", "natural gas phase envelope")
+        original = default.read_bytes()
+        receipt = self.work / "team's case 01.json"
+        self.follow_plan(request, "--receipt", receipt.name)
+        self.follow_plan(request, "--no-receipt")
+        self.assertEqual(default.read_bytes(), original)
+        before = receipt.read_bytes()
+        result = self.run_script("route.py", request, "--check-receipt", receipt.name)
+        self.assertEqual(json.loads(result.stdout), {
+            "route": "study plan", "matched_pack_reads": 2, "executed": False,
+        })
+        self.assertEqual(receipt.read_bytes(), before)
+
+    def test_read_rejects_mixed_or_duplicate_sources_before_output(self):
+        receipt = self.work / "stale.json"
+        self.run_script("route.py", "Flash methane and water", "--receipt", receipt.name)
+        original = receipt.read_text()
+        for field, value in (("revision", "a" * 40), ("url", "old"), ("path", "old"),
+                             ("duplicate", None), ("invalid", None)):
+            with self.subTest(field=field):
+                data = json.loads(original)
+                rows = data["workflows"]
+                if field == "duplicate":
+                    rows.append(rows[0])
+                elif field == "invalid":
+                    rows.append(None)
+                else:
+                    rows[1][field] = value  # stale prerequisite, current agent
+                receipt.write_text(json.dumps(data))
+                before = receipt.read_bytes()
+                result = self.run_script(
+                    "catalog.py", "--read", "pvt-agent", "--kind", "agent", "--source",
+                    "community", "--receipt", receipt.name, check=False,
+                    env={"NEQSIM_PUBLIC_PACKS": "absent.zip"},
+                )
+                self.assertEqual(result.returncode, 2)
+                self.assertRegex(result.stderr, "pinned catalog|workflow")
+                self.assertNotIn("public pack ZIP", result.stderr)
+                self.assertFalse(result.stdout)
+                self.assertEqual(receipt.read_bytes(), before)
+
+    @unittest.skipUnless((ROOT / "dist/neqsim-public-packs.zip").exists(), "build both ZIPs first")
+    def test_check_rejects_incomplete_or_changed_evidence(self):
+        receipt = self.work / "transfer.json"
+        request = "Flash methane and water"
+        self.follow_plan(request, "--receipt", receipt.name)
+        original = receipt.read_text()
+        for field, value in (("sha256", "0" * 64), ("read", 1), ("read", False),
+                             ("read_from", "cache"), ("role", "candidate"),
+                             ("missing", None), ("request", "Different request")):
+            with self.subTest(field=field):
+                data = json.loads(original)
+                if field == "missing":
+                    data["workflows"].pop()
+                elif field == "request":
+                    data[field] = value
+                else:
+                    data["workflows"][1][field] = value
+                receipt.write_text(json.dumps(data))
+                before = receipt.read_bytes()
+                result = self.run_script("route.py", request, "--check-receipt", receipt.name, check=False)
+                self.assertEqual(result.returncode, 2)
+                self.assertFalse(result.stdout)
+                self.assertEqual(receipt.read_bytes(), before)
+
+    @unittest.skipUnless((ROOT / "dist/neqsim-public-packs.zip").exists(), "build both ZIPs first")
+    def test_unread_alternatives_are_optional(self):
+        request = "design a heat exchanger network for waste heat recovery"
+        self.follow_plan(request, "--receipt", "search.json")
+        result = self.run_script("route.py", request, "--check-receipt", "search.json")
+        self.assertEqual(json.loads(result.stdout)["route"], "catalog search")
+
+    @unittest.skipUnless((ROOT / "dist/neqsim-public-packs.zip").exists(), "build both ZIPs first")
+    def test_envelope_includes_the_extra_core_skill(self):
+        request = "report the natural gas phase envelope"
+        self.follow_plan(request, "--receipt", "envelope.json")
+        receipt = self.work / "envelope.json"
+        self.assertEqual(
+            {(w["repo"], w["id"]) for w in json.loads(receipt.read_text())["workflows"] if w["read"]},
+            {("neqsim", "neqsim-phase-envelope"), ("neqsim-community-agents", "pvt-agent"),
+             ("neqsim-community-skills", "neqsim-fluid-quality-check")},
+        )
+        self.run_script("route.py", request, "--check-receipt", receipt.name)
+
+    def test_specialist_scope_and_combined_studies(self):
+        def agents(request):
+            result = self.run_script("route.py", request, "--json", "--no-receipt")
+            return [row["id"] for row in json.loads(result.stdout)["workflows"]]
+
+        self.assertIn("ccs-transport-agent", agents("Screen the pipeline for dense CO₂ transport"))
+        self.assertNotIn("ccs-transport-agent", agents("Flash pipeline gas with trace CO2"))
+        self.assertNotIn("teg-dehydration-agent", agents("Flash methane with trace TEG"))
+        self.assertNotIn("artificial-lift-agent", agents("check well composition and phase fractions"))
+        self.assertIn("production-optimization-agent", agents("Optimize the flow assurance screening case"))
+        self.assertEqual(agents("Characterize this oil sample before gas lift"),
+                         ["pvt-agent", "fluid-characterization-agent"])
+
+    def test_missing_planned_skill_stops_routing(self):
+        import shutil
+
+        copy = self.work / "incomplete"
+        shutil.copytree(self.skill, copy)
+        refs = copy / "references"
+        catalog = refs / "catalog.tsv"
+        lines = catalog.read_text().splitlines(keepends=True)
+        catalog.write_text("".join(line for line in lines
+                                   if not line.startswith("skill\tneqsim-phase-envelope\tneqsim\t")))
+        result = self.run_script(copy / "scripts/route.py", "natural gas phase envelope",
+                                 "--receipt", "missing-skill.json", check=False)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Missing skill", result.stderr)
+        self.assertFalse(result.stdout)
+        self.assertFalse((self.work / "missing-skill.json").exists())
 
     def test_read_from_local_checkout_marks_the_receipt(self):
         roots = self.work / "roots"

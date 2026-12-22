@@ -15,7 +15,7 @@ python scripts/route.py "<the user's request, in their words>"
 
 It uses the catalog in this package and needs no network. It prints the matching agent(s), the skills they require, their pinned source links and a `catalog.py --read` command for each file, and writes `workflow_receipt.json` in the working directory. Then:
 
-1. Read each printed file, required skills first, with `python scripts/catalog.py --read ID --kind KIND --source SOURCE`. It prints the pinned text from a local checkout (`NEQSIM_WORKFLOW_ROOTS`), the cache, or the pinned commit on GitHub, and marks the receipt. If it cannot fetch, open the printed link with the host's file or web tool.
+1. Run the printed read commands in order, required skills first. For multiple studies, give each route its own `--receipt FILE` and keep that option on each read. For offline access to the matching public distribution, set `NEQSIM_PUBLIC_PACKS` to the local `neqsim-public-packs.zip` or its extracted root. This reads the rendered pack instructions and records their relative path and digest. Stop if verification fails. Without that setting, the command reads from a local checkout (`NEQSIM_WORKFLOW_ROOTS`), the cache, or the pinned commit on GitHub, and marks the receipt. If it cannot fetch, open the printed link with the host's file or web tool.
 2. A match is a candidate. When `Basis` says `catalog search`, only the first candidate is for reading; take another only if the first does not fit, and say why. Follow the agent's own rules, including the ones that stop the study (for example an unresolved sample review).
 3. In the answer, name the agents and skills used, with revisions, and any you skipped and why. Reading a workflow is not evidence that a calculation ran or was validated.
 

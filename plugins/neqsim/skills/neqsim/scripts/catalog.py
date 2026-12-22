@@ -47,7 +47,9 @@ def main():
         action="store_true",
         help="print the pinned text of an exact ID (needs --kind and --source)",
     )
-    parser.add_argument(
+    recording = parser.add_mutually_exclusive_group()
+    recording.add_argument("--no-receipt", action="store_true", help="leave all receipts untouched")
+    recording.add_argument(
         "--receipt",
         help="receipt file to update with --read (default workflow_receipt.json if it exists)",
     )
@@ -56,8 +58,8 @@ def main():
         not args.query or not args.kind or not args.source or args.details or args.resolve
     ):
         parser.error("--read requires an ID, --kind and --source, without --details or --resolve")
-    if args.receipt is not None and not args.read:
-        parser.error("--receipt requires --read")
+    if (args.receipt is not None or args.no_receipt) and not args.read:
+        parser.error("Receipt options require --read")
     if args.resolve and (
         not args.query or not args.kind or not args.source or args.details
     ):
@@ -73,16 +75,23 @@ def main():
                 else (AGENTS if args.kind == "agent" else SKILLS)
             )
             row = registry.resolve(repo, args.kind, args.query)["workflow"]
+            path = Path(args.receipt if args.receipt is not None else workflow_receipt.DEFAULT_NAME)
+            receipt = None
+            if not args.no_receipt and (args.receipt is not None or path.exists()):
+                receipt = workflow_receipt.load(path, registry)
             text, origin = workflow_read.read(row, REFERENCES)
+            # A cache miss can take seconds. Do not overwrite a different study
+            # routed into the same file while the download was in progress.
+            if receipt is not None and workflow_receipt.load(path, registry) != receipt:
+                raise ValueError("Workflow receipt changed during read")
             sha = workflow_read.digest(text)
-            print(text, end="" if text.endswith("\n") else "\n")
+            print(text, end="" if text.endswith("\n") else "\n", flush=True)
+            if receipt is not None:
+                workflow_receipt.mark_read(path, receipt, row, sha, origin)
             print(
                 f"# {row['repo']}/{row['path']} @ {row['revision']} sha256 {sha[:12]} from {origin}",
                 file=sys.stderr,
             )
-            receipt = Path(args.receipt or workflow_receipt.DEFAULT_NAME)
-            if args.receipt or receipt.exists():
-                workflow_receipt.mark_read(receipt, row, sha, origin)
             return
         if args.resolve:
             repo = (

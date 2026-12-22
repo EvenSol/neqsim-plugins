@@ -21,6 +21,58 @@ approval or successful host execution.
 3. Repeat without a permitted runtime. Require explicit non-execution and no fabricated results. Test an invalid feed and an unavailable private workflow.
 4. Record client-specific manual steps and any gaps in the roadmap. Never send private fixtures to a public executor.
 
+### Read case 01 from the public pack offline
+
+Use trusted session and public ZIPs from the same build. With both ZIPs
+in the current directory, try this in a new POSIX shell.
+
+```sh
+python -m zipfile -e neqsim.zip session
+export NEQSIM_OFFLINE=1
+export NEQSIM_PUBLIC_PACKS="$PWD/neqsim-public-packs.zip"
+scripts=session/skills/neqsim/scripts
+request="Flash methane and water"
+receipt="case 01.json"
+python -I -S "$scripts/route.py" "$request" --receipt "$receipt"
+python -I -S "$scripts/catalog.py" --read neqsim-fluid-quality-check --kind skill --source community --receipt "$receipt"
+python -I -S "$scripts/catalog.py" --read pvt-agent --kind agent --source community --receipt "$receipt"
+python -I -S "$scripts/route.py" "$request" --check-receipt "$receipt"
+```
+
+Repeat with the extracted public root containing `sources.json` as
+`NEQSIM_PUBLIC_PACKS`. Use a new receipt filename for each study. The printed
+POSIX commands carry the same filename or `--no-receipt`, which leaves
+an existing default receipt untouched. Run the reads sequentially.
+
+On a receiving client, repeat only the final command using the original
+request and the same trusted session build. Expect `matched_pack_reads`
+of 2 and `executed` false. This read-only check needs neither the public ZIP
+nor a network connection. It reconstructs the route and compares the exact
+ordered entries, revisions, paths, links, roles and rendered digests against
+the session index. Unread search alternatives are optional. Extra workflows,
+checkout reads, missing prerequisites or a different request fail this strict
+comparison. Keep any failed receipt for diagnosis and route into a fresh file.
+The check establishes consistency only. Anyone with the public build can
+reconstruct these entries, so it cannot attest to who read them or prove
+that a conversation occurred.
+
+The links still point to the source files. The public builder reformats
+agent instructions, so the recorded digest covers the text actually read.
+No calculation has run. Keep the receipt local as it includes the request.
+
+Repeat with “report the natural gas phase envelope”. Expect three reads
+covering the community PVT agent, its fluid check and the core envelope
+skill. A missing planned skill must stop routing. Run
+`python tests/test_routing_prompts.py` to check the specialist choices for
+TEG dehydration, artificial lift, CO₂ transport and flow assurance.
+A specialist listed only as a search alternative does not count as selected.
+
+The session verifies the source pins file, owning package manifest and
+requested member against its build index. This does not authenticate
+the publisher or check unrelated files. A missing or mismatched explicit
+pack stops the read even with a populated cache. Restore the matching
+pair before continuing. Leave the variable unset for source checkouts.
+
 From 0.1.11 onward, compare the first response and the downloaded case's
 `workflow` with the following command from the installed skill directory.
 
