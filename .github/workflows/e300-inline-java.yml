@@ -31,17 +31,6 @@ jobs:
     steps:
       - name: Check out plugin
         uses: actions/checkout@v4
-      - name: Check out exact merged NeqSim core
-        uses: actions/checkout@v4
-        with:
-          repository: equinor/neqsim
-          ref: c8fc8749f48e7edbf29d5e798e5c111be75ee049
-          path: neqsim-core
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "21"
-          cache: maven
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -82,11 +71,27 @@ jobs:
           if missing:
               raise SystemExit(f"Packaged session is incomplete: {missing}")
           PY
+      - name: Check out exact merged NeqSim core
+        # Build the plugin package first so its repository scan cannot touch the
+        # independently pinned core checkout used for qualification.
+        uses: actions/checkout@v4
+        with:
+          repository: equinor/neqsim
+          ref: c8fc8749f48e7edbf29d5e798e5c111be75ee049
+          path: neqsim-core
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
       - name: Build unchanged core and independent MCP runner
         working-directory: neqsim-core
         run: |
           test "$(git rev-parse HEAD)" = "c8fc8749f48e7edbf29d5e798e5c111be75ee049"
-          test -z "$(git status --porcelain)"
+          if [[ -n "$(git status --porcelain)" ]]; then
+            git status --short
+            exit 1
+          fi
           ./mvnw -B install -DskipTests -Dmaven.javadoc.skip=true
           cd neqsim-mcp-server
           ../mvnw -B package -DskipTests -Dmaven.javadoc.skip=true -Plocal-dev
@@ -285,3 +290,4 @@ jobs:
             neqsim-core/neqsim-mcp-server/target/neqsim-mcp-server-1.0.0-SNAPSHOT-runner.jar
             neqsim-mcp-runner.jar.sha256
             inline-e300-evidence.json
+
