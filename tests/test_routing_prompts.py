@@ -20,7 +20,13 @@ def route(prompt):
     if result.returncode:
         return None
     ids = set()
-    for item in json.loads(result.stdout)["workflows"]:
+    output = json.loads(result.stdout)
+    # Only the first catalog match gets a read command. Alternatives are
+    # discovery hints and cannot satisfy a specialist handoff.
+    selected = output["workflows"]
+    if output["route"] == "catalog search":
+        selected = selected[:1]
+    for item in selected:
         ids.add(item["id"])
         ids.update(skill["id"] for skill in item["required_skills"])
     return ids

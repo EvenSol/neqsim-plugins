@@ -60,6 +60,13 @@ The links still point to the source files. The public builder reformats
 agent instructions, so the recorded digest covers the text actually read.
 No calculation has run. Keep the receipt local as it includes the request.
 
+Repeat with “report the natural gas phase envelope”. Expect three reads
+covering the community PVT agent, its fluid check and the core envelope
+skill. A missing planned skill must stop routing. Run
+`python tests/test_routing_prompts.py` to check the specialist choices for
+TEG dehydration, artificial lift, CO₂ transport and flow assurance.
+A specialist listed only as a search alternative does not count as selected.
+
 The session verifies the source pins file, owning package manifest and
 requested member against its build index. This does not authenticate
 the publisher or check unrelated files. A missing or mismatched explicit

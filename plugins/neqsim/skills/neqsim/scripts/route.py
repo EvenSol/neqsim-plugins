@@ -62,10 +62,17 @@ def route(request, top=5):
         plan = orchestrate.plan(request, REFS)
         mode = "study plan"
         for step in plan:
-            repo, _, rest = step["source"].partition("/")
-            kind = "agent"
-            selected.append((registry.resolve(repo, kind, step["id"]), step))
-    except ValueError:
+            repo = step["source"].partition("/")[0]
+            resolved = registry.resolve(repo, "agent", step["id"], step["revision"])
+            # The planner can add request-specific prerequisites, such as the
+            # core envelope skill, beyond an agent's static catalog entries.
+            resolved["required_skills"] = [
+                registry.resolve(skill["source"].partition("/")[0], "skill",
+                                 skill["id"], skill["revision"])["workflow"]
+                for skill in step["skills"]
+            ]
+            selected.append((resolved, step))
+    except orchestrate.NoStudyIntent:
         mode = "catalog search"
         for repo, kind, name in search(registry, request, top):
             selected.append((registry.resolve(repo, kind, name), None))
@@ -84,7 +91,10 @@ def main():
                            help="compare public pack reads to the current route offline, without writing")
     parser.add_argument("--json", action="store_true", help="print JSON")
     args = parser.parse_args()
-    mode, selected = route(args.request, args.top)
+    try:
+        mode, selected = route(args.request, args.top)
+    except (OSError, ValueError, KeyError) as exc:
+        parser.error(str(exc))
     rows, out = [], []
     # A study plan is a decision. A catalog search only offers candidates: the
     # first is the one to read, the others are listed so a poor match is visible.

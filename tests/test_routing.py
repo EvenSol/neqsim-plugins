@@ -256,6 +256,48 @@ class Routing(unittest.TestCase):
         result = self.run_script("route.py", request, "--check-receipt", "search.json")
         self.assertEqual(json.loads(result.stdout)["route"], "catalog search")
 
+    @unittest.skipUnless((ROOT / "dist/neqsim-public-packs.zip").exists(), "build both ZIPs first")
+    def test_envelope_includes_the_extra_core_skill(self):
+        request = "report the natural gas phase envelope"
+        self.follow_plan(request, "--receipt", "envelope.json")
+        receipt = self.work / "envelope.json"
+        self.assertEqual(
+            {(w["repo"], w["id"]) for w in json.loads(receipt.read_text())["workflows"] if w["read"]},
+            {("neqsim", "neqsim-phase-envelope"), ("neqsim-community-agents", "pvt-agent"),
+             ("neqsim-community-skills", "neqsim-fluid-quality-check")},
+        )
+        self.run_script("route.py", request, "--check-receipt", receipt.name)
+
+    def test_specialist_scope_and_combined_studies(self):
+        def agents(request):
+            result = self.run_script("route.py", request, "--json", "--no-receipt")
+            return [row["id"] for row in json.loads(result.stdout)["workflows"]]
+
+        self.assertIn("ccs-transport-agent", agents("Screen the pipeline for dense CO₂ transport"))
+        self.assertNotIn("ccs-transport-agent", agents("Flash pipeline gas with trace CO2"))
+        self.assertNotIn("teg-dehydration-agent", agents("Flash methane with trace TEG"))
+        self.assertNotIn("artificial-lift-agent", agents("check well composition and phase fractions"))
+        self.assertIn("production-optimization-agent", agents("Optimize the flow assurance screening case"))
+        self.assertEqual(agents("Characterize this oil sample before gas lift"),
+                         ["pvt-agent", "fluid-characterization-agent"])
+
+    def test_missing_planned_skill_stops_routing(self):
+        import shutil
+
+        copy = self.work / "incomplete"
+        shutil.copytree(self.skill, copy)
+        refs = copy / "references"
+        catalog = refs / "catalog.tsv"
+        lines = catalog.read_text().splitlines(keepends=True)
+        catalog.write_text("".join(line for line in lines
+                                   if not line.startswith("skill\tneqsim-phase-envelope\tneqsim\t")))
+        result = self.run_script(copy / "scripts/route.py", "natural gas phase envelope",
+                                 "--receipt", "missing-skill.json", check=False)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Missing skill", result.stderr)
+        self.assertFalse(result.stdout)
+        self.assertFalse((self.work / "missing-skill.json").exists())
+
     def test_read_from_local_checkout_marks_the_receipt(self):
         roots = self.work / "roots"
         target = roots / "neqsim-community-agents/agents/pvt-agent/AGENT.md"
