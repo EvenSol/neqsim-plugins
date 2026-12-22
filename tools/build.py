@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import hashlib
 import io
 import json
 import shutil
@@ -183,6 +184,23 @@ def write_session_identity(session, manifest):
     )
 
 
+def index_public_pack(session, full, rows, excluded):
+    """Bind each rendered workflow to the session without bundling a second copy."""
+    from workflow_read import pack_member
+
+    names = ["sources.json", "neqsim/plugin.json", "neqsim-community/plugin.json"]
+    for row in rows:
+        if row["repo"] == "neqsim-community-agents" and row["id"] in excluded:
+            continue
+        names.append(pack_member(row))
+    index = {}
+    for name in names:
+        data = (full / name).read_bytes()
+        index[name] = [len(data), hashlib.sha256(data).hexdigest()]
+    target = session / "skills/neqsim/references/public-pack.json"
+    target.write_text(json.dumps(index, sort_keys=True) + "\n", encoding="utf-8")
+
+
 def build_gas_water_study(stage):
     """Package the two validated public archives and only the study's source files."""
     with ZipFile(stage / "neqsim-gas-water-study.zip", "w") as kit:
@@ -319,7 +337,6 @@ def build(args, repos):
             encoding="utf-8",
         )
         shutil.copy2(ROOT / "LICENSE", session / "LICENSE")
-        zip_tree(session, stage / "neqsim.zip")
 
         full = stage / "full"
         subprocess.run(
@@ -365,6 +382,8 @@ def build(args, repos):
         ):
             path.write_text(json.dumps(catalog, indent=2) + "\n", encoding="utf-8")
         shutil.copy2(REFERENCES / "sources.json", full / "sources.json")
+        index_public_pack(session, full, rows, excluded)
+        zip_tree(session, stage / "neqsim.zip")
         zip_tree(full, stage / "neqsim-public-packs.zip")
         build_gas_water_study(stage)
         for name in (

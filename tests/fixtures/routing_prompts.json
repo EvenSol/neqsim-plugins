@@ -1,5 +1,5 @@
 {
- "about": "Prompts for checking Step 0 routing. `study` prompts should be routed; `exempt` prompts should not need routing (SKILL.md). `expect` ids must appear in route.py output, `forbid` ids must not. `known_gap` marks an expectation the router does not meet at the pinned catalog: it is reported, not failed; move it to `pass` when fixed. Expectations are the author's judgement, review them before relying on them.",
+ "about": "Prompts for checking Step 0 routing. `study` prompts should be routed; `exempt` prompts should not need routing (SKILL.md). `expect` ids must be selected for reading by route.py, `forbid` ids must not. `known_gap` marks an expectation the router does not meet at the pinned catalog: it is reported, not failed; move it to `pass` when fixed. Expectations are the author's judgement, review them before relying on them.",
  "pinned_catalog": "neqsim-community-agents 22c0735, neqsim-community-skills d3b5a59, neqsim 1c7032b",
  "prompts": [
   {
@@ -37,7 +37,8 @@
    "id": "envelope",
    "prompt": "report the natural gas phase envelope",
    "expect": [
-    "pvt-agent"
+    "pvt-agent",
+    "neqsim-phase-envelope"
    ],
    "forbid": [
     "fluid-characterization-agent"
@@ -100,7 +101,8 @@
    "id": "teg",
    "prompt": "TEG dehydration water dew point of the sales gas",
    "expect": [
-    "teg-dehydration-agent"
+    "teg-dehydration-agent",
+    "neqsim-teg-dehydration-modeling"
    ],
    "forbid": [],
    "status": "pass",
@@ -120,20 +122,22 @@
    "id": "gas-lift",
    "prompt": "gas lift versus ESP for this well",
    "expect": [
-    "artificial-lift-agent"
+    "artificial-lift-agent",
+    "neqsim-artificial-lift-screening"
    ],
    "forbid": [],
-   "status": "known_gap",
+   "status": "pass",
    "class": "study"
   },
   {
    "id": "ccs",
    "prompt": "CO2 transport pipeline phase behaviour for CCS",
    "expect": [
-    "ccs-transport-agent"
+    "ccs-transport-agent",
+    "neqsim-ccs-transport-chain"
    ],
    "forbid": [],
-   "status": "known_gap",
+   "status": "pass",
    "class": "study"
   },
   {
@@ -145,7 +149,7 @@
    "forbid": [
     "production-optimization-agent"
    ],
-   "status": "known_gap",
+   "status": "pass",
    "class": "study"
   },
   {

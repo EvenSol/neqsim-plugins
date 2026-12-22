@@ -15,6 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from workflow_registry import AGENTS, CORE, Registry
 
 REFS = Path(__file__).resolve().parents[1] / "references"
+CARBON = r"(?:CO[2₂]|carbon dioxide|CCS)"
+TRANSPORT = r"(?:transport(?:ation)?|pipelines?)"
 ROLES = {
     "pvt-agent": (r"\b(pvt|flash|fluid|composition|phase)\b", (), "checked fluid"),
     "fluid-characterization-agent": (
@@ -24,6 +26,22 @@ ROLES = {
         r"characteri[sz](?:e|ing)\b.*?\b(?:sample|fluid|oil|pvt|condensate|whitson|pedersen))\b",
         ("pvt-agent",),
         "sample and assay review",
+    ),
+    "artificial-lift-agent": (
+        r"\b(?:(?:gas|artificial)[ -]lift|electric submersible pumps?|ESP)\b",
+        ("pvt-agent",),
+        "lift feasibility screen for review",
+    ),
+    "teg-dehydration-agent": (
+        r"(?s)\A(?=.*\b(?:TEG|triethylene[ -]glycol)\b)"
+        r"(?=.*\b(?:dehydrat|dry|dew[ -]?point|regenerat|recycl|absor|stripp|plant|still|contactor))",
+        ("pvt-agent",),
+        "dehydration and regeneration study for review",
+    ),
+    "ccs-transport-agent": (
+        rf"\b(?:{CARBON}[ -]{TRANSPORT}|{TRANSPORT} (?:of |for )?(?:dense )?{CARBON})\b",
+        ("pvt-agent",),
+        "CO2 transport margins for review",
     ),
     "reservoir-to-facility-screening-agent": (
         r"reservoir|well|tie.in|subsea|field",
@@ -36,7 +54,7 @@ ROLES = {
         "hydrate equilibrium margins for review",
     ),
     "flow-assurance-engineer-agent": (
-        r"wax|flow assurance",
+        r"wax|flow[ -]assurance",
         ("pvt-agent",),
         "operating margins",
     ),
@@ -75,6 +93,10 @@ def characterization_handoff(request):
     return handoff
 
 
+class NoStudyIntent(ValueError):
+    """Only an unmatched request may fall back to general catalog search."""
+
+
 def plan(request, refs=REFS):
     registry = Registry(refs)
 
@@ -96,11 +118,12 @@ def plan(request, refs=REFS):
     )
     if envelope:
         wanted.add("pvt-agent")
+    # Specialist screening is not a request to optimize production.
+    screening = {"hydrate-screening-agent", "flow-assurance-engineer-agent",
+                 "artificial-lift-agent", "ccs-transport-agent", "teg-dehydration-agent"}
+    if wanted & screening and not re.search(r"optim|constraint|capacity|bottleneck", request, re.I):
+        wanted.discard("production-optimization-agent")
     if "hydrate-screening-agent" in wanted:
-        # A hydrate screen alone needs neither an optimization nor a
-        # process report. Keep explicit process and combined studies.
-        if not re.search(r"optim|constraint|capacity|bottleneck", request, re.I):
-            wanted.discard("production-optimization-agent")
         if wanted <= {
             "hydrate-screening-agent",
             "pvt-agent",
@@ -122,7 +145,7 @@ def plan(request, refs=REFS):
     ):
         wanted.remove("process-study-report")
     if not wanted:
-        raise ValueError(
+        raise NoStudyIntent(
             "No supported study intent. Search the full catalog before selecting a specialist."
         )
     result = {}

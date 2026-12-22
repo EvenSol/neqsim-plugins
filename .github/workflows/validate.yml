@@ -49,3 +49,35 @@ jobs:
           name: neqsim-public-plugins
           path: dist/*.zip
           if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.repository == 'equinor/neqsim-plugins' && startsWith(github.event.head_commit.message, 'Release NeqSim plugin v')
+    needs: public-distribution
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      checks: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: neqsim-public-plugins
+          path: dist
+      - name: Confirm E300 qualification and publish verified archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v$(jq -r .version plugins/neqsim/plugin.json)"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(git log -1 --format=%s)" = "Release NeqSim plugin $tag"
+          test "$(unzip -p dist/neqsim.zip plugin.json | jq -r .version)" = "${tag#v}"
+          run=$(gh run list --workflow e300-inline-java.yml --commit "$GITHUB_SHA" --event push --json databaseId --jq '.[0].databaseId')
+          [[ "$run" =~ ^[0-9]+$ ]]
+          gh run watch "$run" --exit-status --interval 20
+          (cd dist && sha256sum neqsim.zip neqsim-public-packs.zip neqsim-gas-water-study.zip > SHA256SUMS)
+          gh release create "$tag" --target "$GITHUB_SHA" --title "NeqSim plugin $tag" --notes-file RELEASE_NOTES.md dist/*.zip dist/SHA256SUMS
