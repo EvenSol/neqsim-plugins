@@ -84,6 +84,7 @@ See the [command-line reference](https://github.com/equinor/neqsim-plugins/blob/
 ## More
 
 - [User manual](USER_MANUAL.md): how to use the plugin step by step.
+- [Calculation gallery](https://github.com/equinor/neqsim-plugins/blob/main/docs/calculation-gallery/README.md): checked examples from a flash to a dynamic run, with figures and known problems.
 - [Working with process models](https://github.com/equinor/neqsim-plugins/blob/main/docs/process-models.md): which NeqSim tool does what, what was tested and known gaps.
 - [Subsea network (SURF) studies](https://github.com/equinor/neqsim-plugins/blob/main/docs/surf-studies.md): what runs in a session and its limits.
 - [Running inside a session](https://github.com/equinor/neqsim-plugins/blob/main/docs/local-session.md): requirements, offline use and E300 fluid cases.

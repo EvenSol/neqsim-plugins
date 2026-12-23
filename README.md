@@ -54,6 +54,8 @@ the root. Inspect each dependency's own basis before using it. A null basis
 means the publisher provided no classification. These declarations do not
 establish that a calculation ran or was validated.
 
+See the [calculation gallery](docs/calculation-gallery/README.md) for checked examples from a flash to a dynamic run, with figures.
+
 Contributors can use the [cross-platform development prompt](docs/development-prompt.md) to plan, implement and qualify one improvement at a time.
 
 ## Build the distribution
