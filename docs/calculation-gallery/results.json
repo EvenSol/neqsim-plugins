@@ -213,6 +213,71 @@
   "final_pressure_bara": 59.99953191826694,
   "final_level_percent": 52.484130859375
  },
+ "liberation": {
+  "bubble_point_bara": 119.05239677429199,
+  "table": [
+   {
+    "pressure_bara": 250,
+    "Bo": 1.7354397796451249,
+    "Rs": 198.8097271528285,
+    "oil_density_kg_m3": 577.4659035580438
+   },
+   {
+    "pressure_bara": 200,
+    "Bo": 1.767716574637956,
+    "Rs": 198.8097271528285,
+    "oil_density_kg_m3": 566.9219346594605
+   },
+   {
+    "pressure_bara": 150,
+    "Bo": 1.8078777498988452,
+    "Rs": 198.8097271528285,
+    "oil_density_kg_m3": 554.3280238276163
+   },
+   {
+    "pressure_bara": 120,
+    "Bo": 1.837403678925653,
+    "Rs": 198.8097271528285,
+    "oil_density_kg_m3": 545.4203188541101
+   },
+   {
+    "pressure_bara": 100,
+    "Bo": 1.7370665293022742,
+    "Rs": 167.4681730730571,
+    "oil_density_kg_m3": 561.0025968554013
+   },
+   {
+    "pressure_bara": 80,
+    "Bo": 1.644013987632265,
+    "Rs": 138.46310436335577,
+    "oil_density_kg_m3": 577.1236300503518
+   },
+   {
+    "pressure_bara": 60,
+    "Bo": 1.5607806606496957,
+    "Rs": 112.4421722933717,
+    "oil_density_kg_m3": 592.8613243926351
+   },
+   {
+    "pressure_bara": 40,
+    "Bo": 1.4834355798352645,
+    "Rs": 88.42881434014139,
+    "oil_density_kg_m3": 608.4915289626039
+   },
+   {
+    "pressure_bara": 20,
+    "Bo": 1.4037381185209217,
+    "Rs": 64.58557811629773,
+    "oil_density_kg_m3": 624.8495160357718
+   },
+   {
+    "pressure_bara": 1.01325,
+    "Bo": 1.076666912022999,
+    "Rs": 0.0,
+    "oil_density_kg_m3": 657.507683474155
+   }
+  ]
+ },
  "checks": [
   {
    "case": "Flash",
@@ -302,6 +367,46 @@
    "tolerance": 0.01,
    "unit": "bara",
    "basis": "steady start",
+   "passed": true
+  },
+  {
+   "case": "Differential liberation",
+   "quantity": "Bo at 120 bara (largest difference)",
+   "neqsim": 1.837403678925653,
+   "check": 1.8374055218147447,
+   "tolerance": 0.0036748110436294894,
+   "unit": "m³/Sm³",
+   "basis": "separate flashes, gas removed at each step",
+   "passed": true
+  },
+  {
+   "case": "Differential liberation",
+   "quantity": "Rs at 250 bara (largest difference)",
+   "neqsim": 198.8097271528285,
+   "check": 198.81454116326375,
+   "tolerance": 0.3976290823265275,
+   "unit": "Sm³/Sm³",
+   "basis": "separate flashes, gas removed at each step",
+   "passed": true
+  },
+  {
+   "case": "Differential liberation",
+   "quantity": "gas phases -0.5 bar from the bubble point",
+   "neqsim": 1,
+   "check": 1,
+   "tolerance": 0,
+   "unit": "phases",
+   "basis": "separate flash",
+   "passed": true
+  },
+  {
+   "case": "Differential liberation",
+   "quantity": "gas phases +0.5 bar from the bubble point",
+   "neqsim": 0,
+   "check": 0,
+   "tolerance": 0,
+   "unit": "phases",
+   "basis": "separate flash",
    "passed": true
   }
  ]

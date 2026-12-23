@@ -1,6 +1,6 @@
 # What you can calculate with the NeqSim plugin
 
-This page follows one gas from a simple flash to a dynamic run. For each step it shows what you can ask, the answer NeqSim gave and how the answer was checked. All data are invented.
+This page follows one gas from a simple flash to a dynamic run, and ends with a laboratory experiment on an oil. For each step it shows what you can ask, the answer NeqSim gave and how the answer was checked. All data are invented.
 
 The numbers and figures come from `gallery.py`, which calls the calculation tools through the plugin (NeqSim 3.32.0). It stops with an error if a check fails. The checks show that the calculations are consistent. They do not validate the models against measurements.
 
@@ -15,6 +15,7 @@ The numbers and figures come from `gallery.py`, which calls the calculation tool
 | 5 | Pipeline and hydrates | `runPipeline`, `runFlowAssurance` | Arrival 10.8 °C, hydrates possible from about 10 km | Heat balance by hand gives 10.1 °C |
 | 6 | Relief valve | `runRelief` | 729 mm², orifice J | Critical flow equation by hand gives 730 mm² |
 | 7 | Dynamic run | `runDynamic` | Highest pressure 60.16 bara after a 20 % feed increase | Pressure returns to the 60 bara set point |
+| 8 | Differential liberation | `runPVT` | Bubble point 119.1 bara, Rs 199 Sm³/Sm³, for an oil at 90 °C | The same experiment built from separate flashes gives the same curves |
 
 ## Light: fluid properties
 
@@ -76,6 +77,26 @@ NeqSim asks for 729 mm² and selects orifice J (830 mm²). This is a screening r
 
 The pressure is back at the set point after five minutes. The level controller is slower: the level is 52.5 % and has not returned to 50 %. This case uses a simpler fluid with methane, ethane and n-heptane.
 
+## Reservoir fluid: laboratory experiment
+
+### 8. Differential liberation
+
+> Run a differential liberation on this oil at 90 °C with PR, from 250 bara to 1.01325 bara. Show Bo and Rs against pressure and mark the bubble point.
+
+**The oil**, in mol%: nitrogen 0.2, CO2 0.8, methane 35, ethane 6, propane 5, n-butane 4, n-pentane 3, n-hexane 4, n-heptane 8, n-octane 9, n-nonane 10, n-decane 15.
+
+![Oil volume factor and dissolved gas against pressure, with an independent check at each pressure](figures/differential-liberation.png)
+
+| Pressure, bara | Bo, m³/Sm³ | Rs, Sm³/Sm³ | Oil density, kg/m³ |
+| --- | --- | --- | --- |
+| 250 | 1.735 | 198.8 | 577 |
+| 120 | 1.837 | 198.8 | 545 |
+| 60 | 1.561 | 112.4 | 593 |
+| 20 | 1.404 | 64.6 | 625 |
+| 1.01 | 1.077 | 0.0 | 658 |
+
+End the pressure list at 1.01325 bara. Bo and Rs refer to the oil that is left after the last step, so a list that stops at 20 bara gives Bo 1.44 and Rs 133 at 250 bara for the same oil. `runPVT` uses components from the NeqSim database. It does not take an oil with a C7+ fraction.
+
 ## Results to be careful with in 3.32.0
 
 These calculations run and report success, but the result was wrong or incomplete when we checked it.
@@ -90,6 +111,10 @@ These calculations run and report success, but the result was wrong or incomplet
 | Norwegian petroleum tax and field economics | Old tax rules and hidden default tariffs | Check against your own cash flow | [638](https://github.com/EvenSol/NeqSim-Colab/issues/638), [639](https://github.com/EvenSol/NeqSim-Colab/issues/639) |
 | Product specification check | An off-spec product is reported as a failed calculation | Read the values in the reply | [647](https://github.com/EvenSol/NeqSim-Colab/issues/647) |
 | Vapour pressure of the liquid in a wet gas | Shown as 0.0 bara | Use the separated liquid stream | [646](https://github.com/EvenSol/NeqSim-Colab/issues/646) |
+| Vapour pressure of a pure component with CPA | Far too high for propane, butane and others | Use SRK or PR | [652](https://github.com/EvenSol/NeqSim-Colab/issues/652) |
+| Ammonia, MEA, SO2, ethylene and about 200 other components | The tools say the component is unknown | Ask for the direct Python API | [653](https://github.com/EvenSol/NeqSim-Colab/issues/653) |
+| PVT experiments on a dry gas or an oil with a low bubble point | Saturation pressure 1000, 1001 or 11.0 bara, or NaN for the saturation temperature | Treat these values as "not found" and check with flashes | [659](https://github.com/EvenSol/NeqSim-Colab/issues/659) |
+| Viscosity of liquid water with GERG-2008 | Up to 97 % too low | Use SRK, PR or CPA for the water viscosity | [660](https://github.com/EvenSol/NeqSim-Colab/issues/660) |
 | Report or chart from the MCP report tools | Empty report, swapped axes in the phase envelope | Ask for a process study report, or for charts drawn from the results | [636](https://github.com/EvenSol/NeqSim-Colab/issues/636), [637](https://github.com/EvenSol/NeqSim-Colab/issues/637) |
 
 ## Run it yourself

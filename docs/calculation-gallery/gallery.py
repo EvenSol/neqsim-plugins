@@ -1,8 +1,9 @@
 """Calculate the gallery in README.md with the NeqSim plugin's MCP tools.
 
-One invented wet gas is followed from a flash to a dynamic run. Every case is
-compared with a check that does not use the tool under test. The script stops
-with an error if a check fails, so the numbers in README.md can be trusted.
+One invented wet gas is followed from a flash to a dynamic run. The last case
+is a laboratory experiment on an invented oil. Every case is compared with a
+check that does not use the tool under test. The script stops with an error if
+a check fails, so the numbers in README.md can be trusted.
 
     pip install matplotlib CoolProp
     python docs/calculation-gallery/gallery.py
@@ -29,7 +30,10 @@ FIGURES = HERE / "figures"
 GAS = {"nitrogen": 0.01, "CO2": 0.02, "methane": 0.80, "ethane": 0.08, "propane": 0.05, "n-butane": 0.02,
        "n-hexane": 0.02}
 COOLPROP_NAMES = {"nitrogen": "Nitrogen", "CO2": "CarbonDioxide", "methane": "Methane", "ethane": "Ethane",
-                  "propane": "Propane", "n-butane": "n-Butane", "n-hexane": "n-Hexane"}
+                  "propane": "Propane", "n-butane": "n-Butane", "n-hexane": "n-Hexane", "n-pentane": "n-Pentane",
+                  "n-heptane": "n-Heptane", "n-octane": "n-Octane", "n-nonane": "n-Nonane", "nC10": "n-Decane"}
+OIL = {"nitrogen": 0.002, "CO2": 0.008, "methane": 0.35, "ethane": 0.06, "propane": 0.05, "n-butane": 0.04,
+       "n-pentane": 0.03, "n-hexane": 0.04, "n-heptane": 0.08, "n-octane": 0.09, "n-nonane": 0.10, "nC10": 0.15}
 FLOW_KG_HR = 50000.0
 EFFICIENCY = 0.75
 R = 8.314462618  # J/(mol K)
@@ -332,6 +336,87 @@ def dynamic(neqsim):
             "final_pressure_bara": pressure[-1], "final_level_percent": level[-1]}
 
 
+def single_flash(neqsim, moles, celsius, bara):
+    """TP flash of ``moles`` (mol of each component). Return the oil (moles, m3) and the gas released (mol)."""
+    total = sum(moles.values())
+    feed = {c: n / total for c, n in moles.items()}
+    data = neqsim.call("runFlash", {"components": feed, "temperature": celsius, "temperatureUnit": "C",
+                                    "pressure": bara, "pressureUnit": "bara", "eos": "PR", "flashType": "TP"})
+    phase = {name: {c: float(v["value"]) for c, v in x.items()}
+             for name, x in data["fluid"]["composition"].items()}
+    oil = phase["oil"]
+    # Vapour fraction from methane. A single-phase oil has no gas.
+    vapour = (feed["methane"] - oil["methane"]) / (phase["gas"]["methane"] - oil["methane"]) if "gas" in phase else 0.0
+    oil_moles = {c: total * (1 - vapour) * x for c, x in oil.items()}
+    mass = sum(n * CoolProp.PropsSI("M", COOLPROP_NAMES[c]) for c, n in oil_moles.items())  # kg
+    volume = mass / float(data["fluid"]["properties"]["oil"]["density"]["value"])
+    return oil_moles, volume, total * vapour
+
+
+def liberation_by_flashes(neqsim, celsius, pressures):
+    """Differential liberation built from separate flashes: remove all gas at each pressure, keep the oil."""
+    moles, volumes, released = dict(OIL), [], []
+    for pressure in pressures:
+        moles, volume, gas = single_flash(neqsim, moles, celsius, pressure)
+        volumes.append(volume)
+        released.append(gas)
+    _, tank_volume, tank_gas = single_flash(neqsim, moles, 15, 1.01325)
+    released.append(tank_gas)
+    standard_m3 = R * 288.15 / 101325  # m3 per mol of ideal gas at 15 °C and 1.01325 bara
+    bo = [v / tank_volume for v in volumes]
+    # Rs is the gas still dissolved, so it is all the gas released at the lower pressures.
+    rs = [sum(released[i + 1:]) * standard_m3 / tank_volume for i in range(len(pressures))]
+    return bo, rs
+
+
+def differential_liberation(neqsim):
+    """Case 8: oil volume factor and solution gas ratio at reservoir temperature."""
+    celsius, pressures = 90, [250, 200, 150, 120, 100, 80, 60, 40, 20, 1.01325]
+    data = neqsim.call("runPVT", {"pvtJson": {
+        "components": OIL, "model": "PR", "temperature_C": celsius, "pressure_bara": pressures[0],
+        "experiment": "differentialLiberation", "experimentConfig": {"pressures_bara": pressures}}})
+    bubble = data["saturationPressure_bara"]
+    flash_bo, flash_rs = liberation_by_flashes(neqsim, celsius, pressures)
+    curves = (("Bo", "m³/Sm³", data["Bo"], flash_bo), ("Rs", "Sm³/Sm³", data["Rs"], flash_rs))
+    for name, unit, values, reference in curves:
+        i = max(range(len(pressures)), key=lambda n: abs(values[n] - reference[n]))
+        check("Differential liberation", f"{name} at {pressures[i]:g} bara (largest difference)", values[i],
+              reference[i], 0.002 * max(reference), unit, "separate flashes, gas removed at each step")
+    for shift, expected in ((-0.5, True), (0.5, False)):
+        gas = single_flash(neqsim, OIL, celsius, bubble + shift)[2]
+        check("Differential liberation", f"gas phases {shift:+g} bar from the bubble point", int(gas > 0),
+              int(expected), 0, "phases", "separate flash")
+
+    # The bubble point is a corner in both curves. The oil is undersaturated above it, so Rs is constant there.
+    figure, panels = plt.subplots(1, 2, figsize=(7.2, 4.0), dpi=200)
+    figure.text(0.02, 0.95, "Differential liberation of an oil at 90 °C", fontsize=12, fontweight="bold", color=INK)
+    figure.text(0.02, 0.90, "PR, invented composition from README.md, reference oil at 15 °C and 1.01325 bara",
+                fontsize=8.5, color=MUTED)
+    titles = ("Oil volume factor Bo, m³/Sm³", "Dissolved gas Rs, Sm³/Sm³")
+    for axes, title, (_, _, values, reference) in zip(panels, titles, curves):
+        axes.plot(pressures, values, "-", color=BLUE, lw=2, label="NeqSim plugin, runPVT")
+        axes.plot(pressures, reference, "x", color=INK, ms=7, mew=1.5, clip_on=False, label="Separate flashes, check")
+        axes.axvline(bubble, color=MUTED, lw=1, ls=(0, (4, 3)))
+        axes.set_title(title, loc="left", fontsize=9, color=INK)
+        axes.set_xlabel("Pressure, bara", color=MUTED)
+        axes.grid(color=GRID, linewidth=0.8)
+        axes.set_axisbelow(True)
+        axes.tick_params(colors=MUTED, length=0)
+        axes.set_xlim(0, 260)
+        for side in axes.spines.values():
+            side.set_visible(False)
+    panels[0].set_ylim(1.0, 2.0)
+    panels[1].set_ylim(0, 240)
+    panels[0].annotate(f"Bubble point\n{bubble:.1f} bara", (bubble, 1.06), (6, 0), textcoords="offset points",
+                       fontsize=8.5, color=INK)
+    figure.legend(*panels[1].get_legend_handles_labels(), frameon=False, fontsize=8.5, loc="upper right")
+    figure.subplots_adjust(left=0.07, right=0.98, top=0.80, bottom=0.13, wspace=0.18)
+    save(figure, "differential-liberation.png")
+    return {"bubble_point_bara": bubble,
+            "table": [{"pressure_bara": p, "Bo": b, "Rs": r, "oil_density_kg_m3": d}
+                      for p, b, r, d in zip(pressures, data["Bo"], data["Rs"], data["oilDensity"])]}
+
+
 def main():
     java = shutil.which("java")
     if not java:
@@ -346,6 +431,7 @@ def main():
         results["pipeline"] = pipeline_and_hydrate(neqsim)
         results["relief"] = relief(neqsim)
         results["dynamic"] = dynamic(neqsim)
+        results["liberation"] = differential_liberation(neqsim)
     results["checks"] = checks
     (HERE / "results.json").write_text(json.dumps(results, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     if not all(row["passed"] for row in checks):
