@@ -218,6 +218,35 @@ or credentials. Ask the sending client in a new conversation
 > trial ID to the capture command. Return the JSON attachment and report
 > its SHA-256 separately. If execution fails, report the failure.
 
+### Compare the case files before a client trial
+
+Two installations can have the same version and source pins while their
+discovery scripts differ. In the trusted evaluator's extracted
+`skills/neqsim` directory, use a fresh ID and the path to the installed
+skill. This works with a detached skill and needs no Java or network.
+
+```sh
+python -I -S scripts/replay_water.py --check-install /path/to/installed/skills/neqsim
+python -I -S scripts/replay_water.py --prepare request.json --trial ID --bind-session
+```
+
+Expect `case_files_matched`, `executed: false` and an identical
+`session_sha256` on preparation. The comparison covers the public
+instructions, workflow index and catalog, case inputs, source pins,
+routing, execution and replay scripts listed in `CASE_FILES`. It ignores
+unrelated local files. It checks byte equality only. Obtain the reference
+build independently and keep the runner checksum and profile checks in place.
+
+Where the installed files are inaccessible, record the inspection as
+unavailable. Send only the approved synthetic request and its separately
+recorded digest for the [prepared trial](../benchmarks/gas-water-study.md#prepare-case-01-without-a-solver).
+Use the original v3 request for capture, attachment checks and replay on
+both receivers. A profile requirement still applies. A missing file,
+different digest or unsupported schema stops the trial. Record the failure
+and start a new trial after correcting the installation. Existing v1 and
+v2 replays cannot establish matching client files. Neither file comparison
+nor numerical replay establishes a signed-in conversation.
+
 ### Hosts that expose only the skill directory
 
 On 14 December 2026, a local Java MCP trial using files exposed by the
