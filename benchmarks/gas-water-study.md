@@ -100,8 +100,16 @@ From the extracted session skill, the evaluator runs
 ID. The student needs only Python 3.12 and the packaged skill.
 
 ```sh
-python -I -S scripts/replay_water.py --prepare request.json --trial ID
+python -I -S scripts/replay_water.py --prepare request.json --trial ID --bind-session
 ```
+
+For a client qualification trial, use the trusted evaluator copy to prepare
+the request. `--bind-session` includes a digest of the public case files in
+the v3 request. Capture and both receivers reconstruct that digest locally.
+A different build or an older client must stop before calculation. Keep any
+existing deployment profile requirement. Never drop the flag to retry a
+failed qualification. Legacy v1 and v2 requests remain usable for replay
+without this file comparison.
 
 The receipt must say `unexecuted`. The planned route and workflow describe
 what to run. No tool has run and there are no results. Keep the printed

@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import unittest
@@ -59,6 +60,88 @@ class OfflineReplay(unittest.TestCase):
         self.assertFalse(proc.stdout)
         self.assertIn(message, proc.stderr)
         return proc.stderr
+
+    def test_install_check_reads_only_case_files(self):
+        cli = [sys.executable, "-I", "-S", self.script, "--check-install"]
+        skill = self.root / "detached"
+        shutil.copytree(self.scripts.parent, skill)
+        (skill / "local-study.json").write_text("unrelated")
+        result = json.loads(subprocess.check_output([*cli, skill], env={**self.offline, "PATH": ""}))
+        self.assertFalse(result["executed"])
+        self.assertEqual(result["operation"], "case_files_matched")
+        self.assertRegex(result["session_sha256"], r"^[0-9a-f]{64}$")
+        # Same version and pins, but a stale routing script and missing index.
+        (skill / "scripts/route.py").write_text("raise AssertionError('must never import')")
+        (skill / "references/public-pack.json").unlink()
+        err = self.reject([*cli, skill], "scripts/route.py")
+        self.assertIn("references/public-pack.json", err)
+        self.assertNotIn(str(skill), err)
+        self.assertNotIn("local-study", err)
+        self.assertNotIn("must never import", err)
+
+    def test_session_bound_request_rejects_drift_before_java(self):
+        skill = self.root / "other-skill"
+        shutil.copytree(self.scripts.parent, skill)
+        cli = [sys.executable, "-I", "-S"]
+        request = self.root / "bound.json"
+        output = self.root / "bound-result.json"
+        trial = ["--trial", self.trial]
+        self.reject([*cli, self.script, "--bind-session", "--capture", output, *trial],
+                    "requires --prepare")
+        prepare = [*cli, self.script, "--prepare", request, "--bind-session", *trial]
+        ticket = json.loads(subprocess.check_output(prepare, env={**self.offline, "PATH": ""}))
+        self.assertEqual(ticket["status"], "unexecuted")
+        plan = json.loads(request.read_bytes())
+        self.assertEqual(plan["schema"], "neqsim.wet-gas.request.v3")
+        self.assertEqual(plan["session_sha256"], ticket["session_sha256"])
+        self.assertNotIn("required_profile", plan)
+        capture = [*cli, skill / "scripts/replay_water.py", "--capture", output, *trial,
+                   "--request", request, "--request-sha256", ticket["request_sha256"]]
+        self.reject(capture, "Offline mode requires")
+        for name in ("SKILL.md", "references/public-pack.json", "scripts/catalog.py"):
+            with self.subTest(file=name):
+                path = skill / name
+                original = path.read_bytes()
+                path.write_bytes(original + b"\n")
+                self.reject(capture, "session files")
+                path.write_bytes(original)
+        (skill / "references/public-pack.json").unlink()
+        self.reject(capture, "references/public-pack.json")
+        self.assertFalse(output.exists())
+
+    def test_session_and_profile_bound_receivers(self):
+        cli = [sys.executable, "-I", "-S"]
+        request = self.root / "bound-profile.json"
+        result = self.root / "bound-profile-result.json"
+        trial = ["--trial", self.trial]
+        env = {**os.environ, "NEQSIM_MCP_PROFILE": "ENTERPRISE"}
+        ticket = json.loads(subprocess.check_output(
+            [*cli, self.script, "--prepare", request, "--bind-session", *trial], env=env
+        ))
+        self.assertEqual(ticket["required_profile"], "ENTERPRISE")
+        proof = ["--request", request, "--request-sha256", ticket["request_sha256"]]
+        capture = [*cli, self.script, "--capture", result, *trial, *proof]
+        self.reject(capture, "requires matching", NEQSIM_MCP_PROFILE="STUDY_TEAM")
+        self.assertFalse(result.exists())
+        issued = json.loads(subprocess.check_output(capture, env=env))
+        self.assertEqual(issued["verified_profile"], "ENTERPRISE")
+        self.check_attachment(result, "local-stdio", issued, proof)
+        for receiver in ([self.script, "--verify"], [self.root / "tests/full_pack_replay.py"]):
+            verify = [*cli, *receiver, result, *trial, "--sha256", issued["artifact_sha256"], *proof]
+            verified = json.loads(subprocess.check_output(verify, env=env))
+            self.assertEqual(verified["request_sha256"], ticket["request_sha256"])
+            self.assertEqual(verified["verified_profile"], "ENTERPRISE")
+
+        # Neither receiver may count an unchanged result against a different
+        # local discovery script, even when all release metadata is identical.
+        other = self.root / "stale"
+        shutil.copytree(self.scripts.parent, other / "skills/neqsim")
+        scripts = other / "skills/neqsim/scripts"
+        (scripts / "route.py").write_text("# older route")
+        for receiver in ([scripts / "replay_water.py", "--check"],
+                         [self.root / "tests/full_pack_replay.py", "--check", other]):
+            self.reject([*cli, *receiver, result, *trial, "--sha256", issued["artifact_sha256"],
+                         *proof], "session files", PATH="")
 
     def test_prepare_only(self):
         import replay_water as replay
