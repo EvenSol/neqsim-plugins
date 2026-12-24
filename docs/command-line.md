@@ -10,6 +10,20 @@ python scripts/local_first.py runFlash --require-mcp < references/methane-water.
 
 The first run downloads and verifies the NeqSim 3.32.0 runner. The bundled client works without the Python MCP SDK and is also used when the host has a different major SDK version preinstalled. Use `python scripts/mcp_stdio.py --batch TOOL` with a JSON array of cases to run a sweep in one Java process. Run `python scripts/mcp_stdio.py --doctor` to see the Java version, the runner, the installed wheel and a `next_steps` list of what is missing. A command that cannot start prints one line that names the missing part. In PowerShell replace `< FILE` with `--input FILE`. For offline use, cache the verified runner first and set `NEQSIM_OFFLINE=1`. For multi-call SDK sessions and direct Java calculations through Python, install `mcp==1.29.0` and `neqsim==3.32.0` in a virtual environment.
 
+## Allow more time for a long simulation
+
+The bundled `mcp_stdio.py` client waits 120 seconds per MCP request by default.
+For a longer solve, set `NEQSIM_MCP_TIMEOUT_SECONDS` to a positive whole
+number of seconds before starting the client.
+
+```sh
+NEQSIM_MCP_TIMEOUT_SECONDS=300 python scripts/mcp_stdio.py --call runFlash < references/methane-water.json
+```
+
+This setting applies to each request in a batch. It leaves the Python MCP SDK
+and server limits unchanged. A tool call that times out may already have run.
+Check the server state before repeating it. The client does not retry the call.
+
 ## Check a local fallback
 
 Use the following public example from the skill directory when testing

@@ -305,13 +305,28 @@ def engineering_failed(response, *, batch=None, hydrate=None):
     return checked_payloads(response, batch=batch, hydrate=hydrate) is None
 
 
+def request_timeout():
+    """Read the bundled client's per-request deadline before launching Java."""
+    raw = os.environ.get("NEQSIM_MCP_TIMEOUT_SECONDS", "120")
+    maximum = int(threading.TIMEOUT_MAX)
+    if len(raw) <= len(str(maximum)) and raw.isascii() and raw.isdecimal():
+        seconds = int(raw)
+        if 0 < seconds <= maximum:
+            return seconds
+    raise ValueError(
+        f"NEQSIM_MCP_TIMEOUT_SECONDS must be a whole number from 1 to {maximum}"
+    )
+
+
 def start(java, *, jar=None):
+    timeout = request_timeout()
     jar = jar if jar is not None else resolve_jar()
     args, env = stdio_launch(jar)
+    env.pop("NEQSIM_MCP_TIMEOUT_SECONDS", None)
     for key in ("PATH", "SYSTEMROOT", "TEMP", "TMP", "HOME"):
         if key in os.environ:
             env[key] = os.environ[key]
-    return StdioSession([java, *args], env)
+    return StdioSession([java, *args], env, timeout=timeout)
 
 
 def call(name, arguments, *, on_started=None, before_invoke=None):
@@ -336,6 +351,11 @@ def call(name, arguments, *, on_started=None, before_invoke=None):
 def invoke(session, name, arguments):
     try:
         return session.request("tools/call", {"name": name, "arguments": arguments})
+    except TimeoutError as exc:
+        raise RuntimeError(
+            f"MCP tools/call timed out after {session.timeout} s. "
+            "The server may have processed the request. Do not retry automatically."
+        ) from exc
     except (OSError, ImportError) as exc:
         raise RuntimeError(
             "MCP invocation failed. Do not retry automatically."
