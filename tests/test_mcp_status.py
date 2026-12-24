@@ -23,6 +23,55 @@ import local_first
 from mcp_session import available_tools
 
 
+class StdioTimeoutTest(unittest.TestCase):
+    def test_per_request_timeout(self):
+        import mcp_stdio
+
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(mcp_stdio.start("java", jar="runner.jar").timeout, 120)
+            os.environ["NEQSIM_MCP_TIMEOUT_SECONDS"] = "300"
+            session = mcp_stdio.start("java", jar="runner.jar")
+            self.assertEqual(session.timeout, 300)
+            self.assertNotIn("NEQSIM_MCP_TIMEOUT_SECONDS", session.env)
+
+    def test_invalid_timeout_fails_before_startup(self):
+        import mcp_stdio
+
+        with patch.dict(os.environ), patch.object(mcp_stdio, "resolve_jar") as resolve:
+            for value in ("", "0", "-1", "1.5", "inf", "9" * 50):
+                with self.subTest(value=value):
+                    os.environ["NEQSIM_MCP_TIMEOUT_SECONDS"] = value
+                    with self.assertRaisesRegex(ValueError, "NEQSIM_MCP_TIMEOUT_SECONDS"):
+                        mcp_stdio.start("java")
+            resolve.assert_not_called()
+
+    def test_timeout_identifies_limit_without_retrying(self):
+        import mcp_stdio
+        import queue
+
+        session = mcp_stdio.StdioSession(["java"], timeout=300)
+        with (
+            patch("mcp_stdio.time.monotonic", return_value=100.0),
+            patch.object(session, "send") as send,
+            patch.object(session.messages, "get", side_effect=queue.Empty) as get,
+        ):
+            with self.assertRaisesRegex(
+                RuntimeError, "timed out after 300.*Do not retry automatically"
+            ):
+                mcp_stdio.invoke(session, "runProcess", {})
+            send.assert_called_once()
+            get.assert_called_once()
+            self.assertEqual(get.call_args.kwargs["timeout"], 300)
+
+    def test_other_transport_failure_is_not_a_timeout(self):
+        import mcp_stdio
+
+        session = mcp_stdio.StdioSession(["java"])
+        with patch.object(session, "send", side_effect=BrokenPipeError):
+            with self.assertRaisesRegex(RuntimeError, "invocation failed"):
+                mcp_stdio.invoke(session, "runProcess", {})
+
+
 class EnvelopeTest(unittest.TestCase):
     def test_envelope_feed_and_options(self):
         from mcp_session import validate_arguments, check_flash_fields
