@@ -216,7 +216,7 @@ def compare(actual, saved, path="results"):
     elif isinstance(actual, list):
         if len(actual) != len(saved):
             raise ValueError(f"Length mismatch at {path}")
-        for i, (a, b) in enumerate(zip(actual, saved)):
+        for i, (a, b) in enumerate(zip(actual, saved, strict=True)):
             compare(a, b, f"{path}[{i}]")
     elif isinstance(actual, float):
         if not math.isclose(actual, saved, abs_tol=1e-8, rel_tol=0):
@@ -240,7 +240,54 @@ def validate_trial(trial):
         raise ValueError("Expected a public trial ID from --new-trial")
 
 
-def request_bytes(case, trial, profile=None):
+# Fixed public inputs for case 01. A host may expose only skills/neqsim.
+# Never walk a workspace or accept filenames from the transferred request.
+CASE_FILES = (
+    "SKILL.md",
+    "references/catalog.tsv", "references/methane-water.json",
+    "references/public-pack.json", "references/session.json",
+    "references/sources.json", "references/workflows.json",
+    "scripts/catalog.py", "scripts/flash.py", "scripts/local_first.py",
+    "scripts/mcp_session.py", "scripts/mcp_stdio.py", "scripts/orchestrate.py",
+    "scripts/replay_water.py", "scripts/route.py", "scripts/water_lab.py",
+    "scripts/workflow_read.py", "scripts/workflow_receipt.py", "scripts/workflow_registry.py",
+)
+BOUND_SCHEMA = "neqsim.wet-gas.request.v3"
+
+
+def case_hashes(skill):
+    """Read only regular files inside this skill. Do not import the candidate."""
+    root = skill.resolve()
+    hashes = {}
+    for name in CASE_FILES:
+        path = root / name
+        try:
+            if path.resolve() != path or not path.is_file():
+                continue
+            with path.open("rb") as stream:
+                data = stream.read(1024 * 1024 + 1)
+            if len(data) <= 1024 * 1024:
+                hashes[name] = hashlib.sha256(data).hexdigest()
+        except (OSError, RuntimeError):
+            continue
+    return hashes
+
+
+def session_digest(candidate=None):
+    """Compare the public case files. The evaluator supplies the trusted build."""
+    reference = case_hashes(REFS.parent)
+    actual = reference if candidate is None else case_hashes(candidate)
+    changed = [
+        name for name in CASE_FILES
+        if name not in reference or actual.get(name) != reference[name]
+    ]
+    if changed:
+        raise ValueError("Missing or different case 01 session files: " + ", ".join(changed))
+    manifest = json.dumps(reference, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(manifest).hexdigest()
+
+
+def request_bytes(case, trial, profile=None, session_sha256=None):
     """Canonical public inputs only. No runtime lookup or tool invocation."""
     validate_trial(trial)
     if trial is None:
@@ -256,16 +303,21 @@ def request_bytes(case, trial, profile=None):
     if profile:
         plan["schema"] = "neqsim.wet-gas.request.v2"
         plan["required_profile"] = profile
+    if session_sha256:
+        plan["schema"] = BOUND_SCHEMA
+        plan["session_sha256"] = session_sha256
     return (json.dumps(plan, sort_keys=True, indent=2, allow_nan=False) + "\n").encode()
 
 
-def prepare(path, trial):
+def prepare(path, trial, *, bind_session=False):
     profile = launch_profile()
-    raw = request_bytes(contract(), trial, profile)
+    session = session_digest() if bind_session else None
+    raw = request_bytes(contract(), trial, profile, session)
     with path.open("xb") as stream:
         stream.write(raw)
     return {
         "operation": "prepared",
+        **({"session_sha256": session} if session else {}),
         **({"required_profile": profile} if profile else {}),
         "status": "unexecuted",
         "trial": trial,
@@ -279,13 +331,16 @@ def check_request(case, trial, path, digest, *, check_only=False):
         return None, None
     if path is None or digest is None:
         raise ValueError("Supply both --request and --request-sha256")
-    # Keep unbound v1 requests byte-compatible. A new bound request must
-    # also fail closed on older clients that understand only v1.
-    plans = {request_bytes(case, trial, mode): mode for mode in (None, *PROFILES)}
+    # Keep legacy requests byte-compatible. Compare only canonical plans
+    # generated locally, including the local file digest for a bound trial.
     with path.open("rb") as stream:
-        raw = stream.read(max(map(len, plans)) + 1)
+        raw = stream.read(65537)
+    if len(raw) > 65536:
+        raise ValueError("Public request exceeds 64 KiB")
+    session = session_digest() if BOUND_SCHEMA.encode() in raw else None
+    plans = {request_bytes(case, trial, mode, session): mode for mode in (None, *PROFILES)}
     if raw not in plans:
-        raise ValueError("Request differs from the local case or trial")
+        raise ValueError("Request differs from the local case, trial or session files")
     actual = hashlib.sha256(raw).hexdigest()
     if actual != digest.lower():
         raise ValueError("Request SHA-256 mismatch")
@@ -337,7 +392,7 @@ def read_replay(replay, case, expected_sha256=None, trial=None, *, request_diges
         case["requests"]
     ):
         raise ValueError("Incomplete temperature sweep")
-    for index, (row, request) in enumerate(zip(saved["results"], case["requests"])):
+    for index, (row, request) in enumerate(zip(saved["results"], case["requests"], strict=True)):
         # The sender copies this setpoint from the request. It is not a
         # calculated value and must not use the phase-result tolerance.
         if row["temperature_K"] != request["temperature"]:
@@ -529,6 +584,14 @@ if __name__ == "__main__":
     mode.add_argument(
         "--prepare", type=Path, help="write unexecuted public inputs only"
     )
+    mode.add_argument(
+        "--check-install", type=Path, metavar="SKILL",
+        help="compare case 01 files with a local skills/neqsim directory without executing it",
+    )
+    parser.add_argument(
+        "--bind-session", action="store_true",
+        help="require the same case 01 files throughout a prepared trial",
+    )
     parser.add_argument(
         "--request", type=Path, help="original unexecuted case 01 request"
     )
@@ -552,7 +615,11 @@ if __name__ == "__main__":
         help="expect a tagged direct capture for checking or MCP verification",
     )
     args = parser.parse_args()
-    if (args.new_trial or args.prepare) and (
+    if args.bind_session and not args.prepare:
+        parser.error("--bind-session requires --prepare")
+    if args.check_install and args.trial is not None:
+        parser.error("--check-install cannot take --trial")
+    if (args.new_trial or args.prepare or args.check_install) and (
         args.allow_offline_jpype
         or args.from_jpype
         or args.request is not None
@@ -567,8 +634,14 @@ if __name__ == "__main__":
         print(secrets.token_hex(16))
         sys.exit(0)
     try:
+        if args.check_install:
+            print(json.dumps({
+                "operation": "case_files_matched", "executed": False,
+                "session_sha256": session_digest(args.check_install),
+            }))
+            sys.exit(0)
         if args.prepare:
-            print(json.dumps(prepare(args.prepare, args.trial)))
+            print(json.dumps(prepare(args.prepare, args.trial, bind_session=args.bind_session)))
             sys.exit(0)
         receipt, _ = run(
             args.capture,
