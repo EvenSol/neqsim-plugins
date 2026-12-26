@@ -19,6 +19,13 @@ CARBON = r"(?:CO[2₂]|carbon dioxide|CCS)"
 TRANSPORT = r"(?:transport(?:ation)?|pipelines?)"
 ROLES = {
     "pvt-agent": (r"\b(pvt|flash|fluid|composition|phase)\b", (), "checked fluid"),
+    # A core agent. Dry gas seal systems only: labyrinth seals have their own workflow.
+    "rotating-equipment": (
+        r"\b(?:dry[- ]gas[- ]seals?|seal[- ]gas|compressor (?:shaft )?seals?|"
+        r"(?:primary|secondary)[- ]seal vent)\b",
+        (),
+        "seal system evidence and limits for review",
+    ),
     "fluid-characterization-agent": (
         r"\b(?:plus[- ]fraction|heavy[- ]end|whitson (?:gamma|split)|"
         r"(?:pvt|fluid) (?:lab |laboratory )?reports?|contaminated (?:pvt |fluid )?samples?|"
@@ -120,7 +127,8 @@ def plan(request, refs=REFS):
         wanted.add("pvt-agent")
     # Specialist screening is not a request to optimize production.
     screening = {"hydrate-screening-agent", "flow-assurance-engineer-agent",
-                 "artificial-lift-agent", "ccs-transport-agent", "teg-dehydration-agent"}
+                 "artificial-lift-agent", "ccs-transport-agent", "teg-dehydration-agent",
+                 "rotating-equipment"}
     if wanted & screening and not re.search(r"optim|constraint|capacity|bottleneck", request, re.I):
         wanted.discard("production-optimization-agent")
     if "hydrate-screening-agent" in wanted:
@@ -130,6 +138,11 @@ def plan(request, refs=REFS):
             "process-study-report",
         } and not re.search(r"pfd|process report", request, re.I):
             wanted.discard("process-study-report")
+    # "Compressor" and "export" name the machine here, not a process study.
+    if "rotating-equipment" in wanted and not re.search(
+        r"process|separator|separation|plant", request, re.I
+    ):
+        wanted.discard("process-engineer-agent")
     specialist = "fluid-characterization-agent"
     if specialist in wanted:
         # A fluid report belongs to the PVT specialist. Do not schedule a
@@ -164,7 +177,7 @@ def plan(request, refs=REFS):
             dependencies = list(result)
         for dep in dependencies:
             add(dep)
-        repo = CORE if name == "process-study-report" else AGENTS
+        repo = CORE if name in ("process-study-report", "rotating-equipment") else AGENTS
         selected = registry.resolve(repo, "agent", name)
         result[name] = {
             **compact(selected["workflow"]),

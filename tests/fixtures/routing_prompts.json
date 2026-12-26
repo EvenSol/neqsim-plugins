@@ -285,6 +285,64 @@
    "forbid": [],
    "status": "pass",
    "class": "exempt"
+  },
+  {
+   "id": "seal-troubleshoot",
+   "prompt": "troubleshoot dry gas seal failures on our export compressor",
+   "expect": [
+    "rotating-equipment"
+   ],
+   "forbid": [
+    "process-engineer-agent"
+   ],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "seal-heater",
+   "prompt": "size the seal gas heater for a compressor",
+   "expect": [
+    "rotating-equipment"
+   ],
+   "forbid": [
+    "process-engineer-agent"
+   ],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "seal-vent",
+   "prompt": "primary vent flow is high on compressor seal",
+   "expect": [
+    "rotating-equipment"
+   ],
+   "forbid": [
+    "process-engineer-agent"
+   ],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "seal-filter",
+   "prompt": "liquid in the seal gas filter",
+   "expect": [
+    "rotating-equipment"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "seal-labyrinth",
+   "prompt": "labyrinth seal leakage across the balance piston",
+   "expect": [
+    "neqsim-labyrinth-seal-study"
+   ],
+   "forbid": [
+    "rotating-equipment"
+   ],
+   "status": "pass",
+   "class": "study"
   }
  ]
 }
