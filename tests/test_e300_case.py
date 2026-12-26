@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "plugins/neqsim/skills/neqsim/scripts"
 sys.path.insert(0, str(SCRIPTS))
 import e300_case as case
+from mcp_session import WHEEL_RELEASE
 
 DECK = Path(__file__).parent / "fixtures" / "synthetic.e300"
 FEED = {"temperature": "80 C", "pressure": "50 bara"}
@@ -418,8 +419,8 @@ def native_engine(test):
     import jpype
 
     wheel = distribution("neqsim")
-    test.assertEqual(wheel.version, case.RELEASE)
-    jar = wheel.locate_file(f"neqsim/lib/neqsim-{case.RELEASE}.jar")
+    test.assertEqual(wheel.version, WHEEL_RELEASE)
+    jar = wheel.locate_file(f"neqsim/lib/neqsim-{WHEEL_RELEASE}.jar")
     test.assertTrue(jar.is_file())
     if not jpype.isJVMStarted():
         jpype.startJVM(classpath=[str(jar)])

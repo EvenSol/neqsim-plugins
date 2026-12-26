@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from mcp_session import RELEASE, load_record
+from mcp_session import WHEEL_RELEASE, load_record
 
 # Java library in the published neqsim 3.32.0 Python wheel, distinct from the MCP runner.
 # It is the neqsim-3.32.0.jar asset of the NeqSim release.
@@ -63,12 +63,12 @@ def verified_engine():
         installed = version("neqsim")
     except PackageNotFoundError as exc:
         raise ImportError(
-            f"the neqsim wheel is not installed. Run: pip install neqsim=={RELEASE}"
+            f"the neqsim wheel is not installed. Run: pip install neqsim=={WHEEL_RELEASE}"
         ) from exc
-    if installed != RELEASE:
+    if installed != WHEEL_RELEASE:
         raise ValueError(
-            f"Expected the pinned neqsim {RELEASE} wheel, found {installed}. "
-            f"Run: pip install neqsim=={RELEASE}"
+            f"Expected the pinned neqsim {WHEEL_RELEASE} wheel, found {installed}. "
+            f"Run: pip install neqsim=={WHEEL_RELEASE}"
         )
     from neqsim import jneqsim, jpype
 
@@ -134,7 +134,7 @@ def methane_water_flash(temperature_k=293.15):
         if not within(recovered, amount):
             raise ValueError(f"Component balance failed for {name}")
     return {
-        "neqsim_python_version": RELEASE,
+        "neqsim_python_version": WHEEL_RELEASE,
         "loaded_runtime_sha256": WHEEL_JAR_SHA256,
         "eos": "SRK-CPA (Statoil)",
         "mixing_rule": 10,

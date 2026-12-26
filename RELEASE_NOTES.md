@@ -1,24 +1,22 @@
-# NeqSim plugin 0.1.16
+# NeqSim plugin 0.1.17
 
-This update keeps the Java runner, Python wheel and public workflow catalog pinned to the same revisions as 0.1.15.
+This update moves the MCP server to NeqSim 4.0.0-alpha.1, a prerelease. The Python wheel stays at 3.32.0, because no 4.0.0 wheel is published. The workflow catalog and source revisions are the same as in 0.1.16.
 
 ## Changes
 
-- Save portable E300 cases in a configured private project directory and reopen them after restarting the local MCP server. See the [process guide](docs/process-models.md).
-- Preserve equipment temperatures when reading canonical and legacy E300 inputs.
-- Check the required deployment profile inside local MCP sessions and reject ambiguous launch settings. The wet-gas study can use local MCP when a managed runner is unavailable.
-- Check the resolved hydrate feed and thermodynamic model before comparing results. Report MEG suppression error separately at matched pressures.
+- Run the NeqSim 4.0.0-alpha.1 MCP server, checked against SHA-256 `943d0ac23ecdf5878e5d1839855e50eb8c82df99737526f7dc3fd34797b56b81`. It was built from equinor/neqsim commit `ae67a8b96b` on 2026-12-26, which is later than the `v4.0.0-alpha.1` tag.
+- Pin the server and the Python wheel separately. The direct Python route and the server can now give different numbers, so state which one a result comes from.
+- Add an LP suction scrubber to the three-stage separation case. The new server found 0.70 mass% liquid at the LP compressor inlet, which 3.32.0 did not report.
+- Update the CO2-rich fluid reference density from 707.73 to 705.60 kg/m3. The server now uses measured interaction parameters for CO2 with oxygen and argon.
 
-## Still open in 3.32.0
+## Changed behaviour
 
-- `useCompressorChart: true` with no map fails with only "Failed to run unit operation".
-- A `runProcess` reply for about 20 units is still trimmed. Check `truncation`.
-- Gas injection and gas lift lines cannot be studied with the `surf-study` toolkit.
-- `runDynamic` can report `passed` for a result that is not physical. Read the trends ([NeqSim-Colab #530](https://github.com/EvenSol/NeqSim-Colab/issues/530)).
-- The JSON builder does not wire `SimpleTEGAbsorber` (no gas-out or liquid-out), so the TEG library case uses a trayed column as contactor ([#528](https://github.com/EvenSol/NeqSim-Colab/issues/528)).
-- A JSON `DistillationColumn` reads `reboilerTemperature` and `condenserTemperature` as kelvin whatever unit is given, and the gate still passes. Give kelvin ([#529](https://github.com/EvenSol/NeqSim-Colab/issues/529)).
-- `DrawioPfdExporter` leaves blocking layout defects on a TEG loop and a gas/liquid boundary swap on the 22-unit case ([#531](https://github.com/EvenSol/NeqSim-Colab/issues/531)).
+- Many calculations are corrected since 3.32.0, so results can differ. Compare before you continue an existing study.
+- `runDynamic` now gives a gate warning for large pressure excursions and saturated controllers. The three-stage trip case and the two-stage feed-ramp case get this warning, and 3.32.0 passed both.
+- Saved E300 cases and replay files from earlier versions are tied to their original plugin and server version. Create them again to use them here.
+
+The limits listed for 3.32.0 in the 0.1.16 notes have not all been retested on this server.
 
 ## Upgrade
 
-Replace the session plugin with `neqsim.zip`, or update both `neqsim` and `neqsim-community` from `neqsim-public-packs.zip`. The standalone `neqsim-gas-water-study.zip` includes both archives. Install `neqsim==3.32.0` for the direct Python route. Keep older replay files with their original plugin and source revisions. Changing the version in a saved file invalidates its checksum. The public wet-gas case, the two-stage separation example and the gas network example gave the same numbers on 3.31.0 and 3.32.0.
+Replace the session plugin with `neqsim.zip`, or update both `neqsim` and `neqsim-community` from `neqsim-public-packs.zip`. The standalone `neqsim-gas-water-study.zip` includes both archives. Install `neqsim==3.32.0` for the direct Python route.

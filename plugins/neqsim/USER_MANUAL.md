@@ -6,7 +6,7 @@
 
 This manual is for people who use the plugin by talking to an assistant (Claude, ChatGPT, Copilot or Codex). You do not run commands yourself. The manual shows what to ask, with examples that were run with NeqSim 3.32.0, and the numbers and figures come from those runs.
 
-Plugin 0.1.15 · NeqSim 3.32.0
+Plugin 0.1.17 · NeqSim 4.0.0-alpha.1 server. The examples below were run with 3.32.0, so your numbers can differ.
 
 | | Chapter | You learn to |
 | --- | --- | --- |
@@ -67,7 +67,7 @@ You can also steer it: "Use only the NeqSim MCP tools" or "Use NeqSim's Python i
 
 > Check whether NeqSim can run here.
 
-NeqSim needs **Java 21 or newer** and **Python 3.10 or newer**. The first calculation downloads the NeqSim program (about 88 MB) once. In our test that first calculation took 9 seconds and the next one 4 seconds.
+NeqSim needs **Java 21 or newer** and **Python 3.10 or newer**. The first calculation downloads the NeqSim program (about 95 MB) once. In our test that first calculation took 9 seconds and the next one 4 seconds.
 
 | If the assistant says | What to do |
 | --- | --- |

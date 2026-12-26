@@ -15,8 +15,8 @@
     }
   ],
   "validated": {
-    "neqsim": "3.32.0",
-    "date": "2026-12-18",
+    "neqsim": "4.0.0-alpha.1",
+    "date": "2026-12-26",
     "gate": "passed",
     "notes": "Steady state passes."
   },
