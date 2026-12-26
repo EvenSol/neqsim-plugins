@@ -221,7 +221,7 @@ def capture_lab(output, trial=None, *, allow_offline_jpype=False):
             trial=trial,
             allow_offline_jpype=allow_offline_jpype,
         )
-        engine = WHEEL_RELEASE if receipt["route"] == "local-jpype" else RELEASE
+        engine = WHEEL_RELEASE if receipt.get("route") == "local-jpype" else RELEASE
         write_lab(stage, worksheet(rows), receipt, engine)
         stage.rename(output)
     return receipt
