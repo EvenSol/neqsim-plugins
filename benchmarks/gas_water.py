@@ -100,13 +100,19 @@ def score_points(points, predictions):
 
 def reference_route(engine):
     """Select once before starting the study. Never retry a failed call."""
+    from mcp_session import WHEEL_RELEASE
+
     try:
         wheel = version("neqsim")
     except PackageNotFoundError:
         return "runner-java"
-    if wheel != engine:
-        raise ValueError("Installed NeqSim wheel differs from the pinned engine")
-    return "wheel-jpype"
+    if wheel == engine:
+        return "wheel-jpype"
+    if wheel == WHEEL_RELEASE:
+        # The pinned wheel is another release than the server. Check the server
+        # against its own JAR, not against a different engine.
+        return "runner-java"
+    raise ValueError("Installed NeqSim wheel differs from the pinned engine")
 
 
 def jpype_phases(row):
