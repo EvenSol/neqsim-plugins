@@ -21,6 +21,15 @@ FEED = {"temperature": "80 C", "pressure": "50 bara"}
 XML = b'<simulation temperature="353.15 K" pressure="50 bara" flowRate="10000 kg/hr" separator="HP"/>'
 
 
+def unexpected_warnings(result):
+    """These cases give no equipment sizes, and the server may say so."""
+    return [
+        w
+        for w in result.get("warnings") or []
+        if not w.startswith("EQUIPMENT_NOT_SIZED:")
+    ]
+
+
 class PortableCase(unittest.TestCase):
     def test_move_and_cleanup(self):
         data = DECK.read_bytes().replace(b"\n", b"\r\n")
@@ -274,7 +283,7 @@ class PortableTrain(unittest.TestCase):
                 result = json.loads(json.loads(cli("run", name))["content"][0]["text"])
                 self.assertEqual(result["status"], "success")
                 self.assertTrue(result["provenance"]["converged"])
-                self.assertFalse(result.get("warnings"))
+                self.assertEqual(unexpected_warnings(result), [])
                 report = result["report"]
                 self.check_train(report)
                 powers.append(report["compressor"]["power"])
@@ -599,7 +608,7 @@ class PortableMixer(unittest.TestCase):
                     )
                     self.assertEqual(result["status"], "success")
                     self.assertTrue(result["provenance"]["converged"])
-                    self.assertFalse(result.get("warnings"))
+                    self.assertEqual(unexpected_warnings(result), [])
                     report = result["report"]
                     self.assertEqual(
                         report["massBalanceEvidence"]["failedUnitCount"], 0

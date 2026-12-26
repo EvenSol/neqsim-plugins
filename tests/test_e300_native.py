@@ -18,6 +18,7 @@ SCRIPTS = Path(
 REFS = SCRIPTS.parent / "references"
 sys.path.insert(0, str(SCRIPTS))
 import e300_case as case
+from mcp_session import WHEEL_RELEASE
 
 
 def native_reference():
@@ -27,9 +28,9 @@ def native_reference():
     import jpype
 
     wheel = distribution("neqsim")
-    if wheel.version != case.RELEASE:
+    if wheel.version != WHEEL_RELEASE:
         raise ValueError("Use the pinned NeqSim wheel")
-    jar = wheel.locate_file(f"neqsim/lib/neqsim-{case.RELEASE}.jar")
+    jar = wheel.locate_file(f"neqsim/lib/neqsim-{WHEEL_RELEASE}.jar")
     jpype.startJVM(classpath=[str(jar)])
     sim = jpype.JPackage("neqsim")
     source = Path("process.json").read_text(encoding="utf-8")
@@ -222,7 +223,13 @@ class NativeExchange(unittest.TestCase):
                     result = json.loads(json.loads(output)["content"][0]["text"])
                     self.assertEqual(result["status"], "success")
                     self.assertTrue(result["provenance"]["converged"])
-                    self.assertFalse(result.get("warnings"))
+                    # The case gives no equipment sizes, and the server may say so.
+                    unexpected = [
+                        w
+                        for w in result.get("warnings") or []
+                        if not w.startswith("EQUIPMENT_NOT_SIZED:")
+                    ]
+                    self.assertEqual(unexpected, [])
                     flow = result["report"]["HP"]["gas"]["conditions"]["overall"][
                         "mass flow"
                     ]
