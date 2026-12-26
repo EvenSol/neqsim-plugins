@@ -40,7 +40,18 @@ python -I -S "$scripts/route.py" "$request" --check-receipt "$receipt"
 ```
 
 Repeat with the extracted public root containing `sources.json` as
-`NEQSIM_PUBLIC_PACKS`. Use a new receipt filename for each study. The printed
+`NEQSIM_PUBLIC_PACKS`. Use a new receipt filename for each study. Routing refuses to overwrite a
+file, including the default `workflow_receipt.json`. For example, keep
+`case 01.json` and start another trial with
+`python -I -S "$scripts/route.py" "$request" --receipt "case 01 repeat.json"`.
+To resume the first study, repeat its printed read commands with the original
+receipt and pack. An identical read leaves the receipt untouched. A different
+source or digest requires a fresh route.
+
+Each read stages its update beside the receipt until the text has been
+flushed. If an interrupted run leaves `.case 01.json.pending`, preserve it
+locally for diagnosis and start a new receipt. Never submit a pending file
+as completed evidence. The printed
 POSIX commands carry the same filename or `--no-receipt`, which leaves
 an existing default receipt untouched. Run the reads sequentially.
 

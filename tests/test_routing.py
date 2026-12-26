@@ -91,7 +91,7 @@ class Routing(unittest.TestCase):
             bundle.extractall(unpacked)
         for root in (archive, unpacked):
             with self.subTest(root=root.name):
-                receipt = self.work / "flash.json"
+                receipt = self.work / f"flash-{root.name}.json"
                 self.run_script("route.py", "Flash methane and water", "--receipt", str(receipt))
                 for kind, name, member in (
                     ("skill", "neqsim-fluid-quality-check", "skills/neqsim-fluid-quality-check/SKILL.md"),
@@ -354,6 +354,100 @@ class Routing(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 2)
         self.assertNotIn("wrong revision", result.stdout)
+
+    def test_route_never_replaces_a_study_or_an_attachment(self):
+        for name in ("workflow_receipt.json", "case 01.json"):
+            with self.subTest(name=name):
+                path = self.work / name
+                self.addCleanup(path.unlink, missing_ok=True)
+                args = () if name == "workflow_receipt.json" else ("--receipt", name)
+                self.run_script("route.py", "Flash methane and water", *args)
+                for previous in (path.read_bytes(), b"unrelated attachment"):
+                    path.write_bytes(previous)
+                    result = self.run_script("route.py", "natural gas phase envelope",
+                                             *args, check=False)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn("--receipt", result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
+                    self.assertFalse(result.stdout)
+                    self.assertEqual(path.read_bytes(), previous)
+
+    @unittest.skipUnless((ROOT / "dist/neqsim-public-packs.zip").exists(), "build both ZIPs first")
+    def test_reread_cannot_change_pack_evidence(self):
+        request = "Flash methane and water"
+        path = self.work / "verified.json"
+        self.follow_plan(request, "--receipt", path.name)
+        before = path.read_bytes()
+        args = ("--read", "pvt-agent", "--kind", "agent", "--source", "community",
+                "--receipt", path.name)
+        self.run_script("catalog.py", *args, env={
+            "NEQSIM_PUBLIC_PACKS": str(ROOT / "dist/neqsim-public-packs.zip"),
+        })
+        self.assertEqual(path.read_bytes(), before)
+        checkout = self.work / "switched-source"
+        agent = checkout / "neqsim-community-agents/agents/pvt-agent/AGENT.md"
+        agent.parent.mkdir(parents=True)
+        agent.write_text("alternative instructions", encoding="utf-8")
+        result = self.run_script("catalog.py", *args, check=False,
+                                 env={"NEQSIM_WORKFLOW_ROOTS": str(checkout)})
+        self.assertEqual(result.returncode, 2)
+        self.assertFalse(result.stdout)
+        self.assertIn("different", result.stderr)
+        self.assertEqual(path.read_bytes(), before)
+        self.run_script("route.py", request, "--check-receipt", path.name)
+
+    def test_failed_output_or_changed_study_cannot_commit_a_read(self):
+        path = self.work / "flush.json"
+        self.run_script("route.py", "Flash methane and water", "--receipt", path.name)
+        before = path.read_bytes()
+        # Exercise the boundary between rendering a workflow and marking it read.
+        code = """
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import workflow_receipt as wr
+from workflow_registry import Registry
+path = Path(sys.argv[2])
+registry = Registry(Path(sys.argv[1]).parent / "references")
+receipt = wr.load(path, registry)
+with wr.record_read(path, receipt, receipt["workflows"][0], "digest", "source", registry):
+    if sys.argv[3] == "broken":
+        raise BrokenPipeError("client disconnected")
+    path.write_text("{}", encoding="utf-8")
+"""
+        for mode, error, expected in (("broken", "client disconnected", before),
+                                      ("changed", "Invalid workflow receipt", b"{}")):
+            result = subprocess.run(
+                [sys.executable, "-I", "-S", "-c", code, self.scripts, path, mode],
+                text=True, capture_output=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(error, result.stderr)
+            self.assertEqual(path.read_bytes(), expected)
+            self.assertFalse((self.work / ".flush.json.pending").exists())
+
+    def test_interrupted_update_preserves_previous_receipt(self):
+        path = self.work / "pending.json"
+        self.run_script("route.py", "Flash methane and water", "--receipt", path.name)
+        before = path.read_bytes()
+        pending = self.work / ".pending.json.pending"
+        pending.write_bytes(b"another writer")
+        root = self.work / "local"
+        agent = root / "neqsim-community-agents/agents/pvt-agent/AGENT.md"
+        agent.parent.mkdir(parents=True)
+        agent.write_text("local", encoding="utf-8")
+        args = ("--read", "pvt-agent", "--kind", "agent", "--source", "community",
+                "--receipt", path.name)
+        env = {"NEQSIM_WORKFLOW_ROOTS": str(root)}
+        result = self.run_script("catalog.py", *args, check=False, env=env)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("pending", result.stderr)
+        self.assertEqual(path.read_bytes(), before)
+        self.assertEqual(pending.read_bytes(), b"another writer")
+        pending.unlink()
+        self.run_script("catalog.py", *args, env=env)
+        self.assertFalse(pending.exists())
+        self.assertTrue(json.loads(path.read_bytes())["workflows"][0]["read"])
 
     def test_read_needs_exact_identity(self):
         result = self.run_script("catalog.py", "--read", "pvt-agent", check=False)
