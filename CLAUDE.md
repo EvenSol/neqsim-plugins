@@ -14,7 +14,7 @@ When in doubt, it belongs upstream. This repository keeps only what would make n
 
 ## Before you write anything
 
-1. **Check what already exists.** List the MCP tools (`python scripts/mcp_stdio.py --list`, `--describe TOOL`), inspect the pinned NeqSim 3.32.0 library, and search the catalog (`python scripts/catalog.py "keywords"`). Prefer an existing tool, agent or skill and test it first. Also check upstream `equinor/neqsim` master (a shallow clone): a feature or fix may exist there but not in the pinned release, and a gap that only exists in 3.32.0 is a guidance item below, not an upstream bug.
+1. **Check what already exists.** List the MCP tools (`python scripts/mcp_stdio.py --list`, `--describe TOOL`), inspect the pinned NeqSim library (server 4.0.0-alpha.1, wheel 3.32.0), and search the catalog (`python scripts/catalog.py "keywords"`). Prefer an existing tool, agent or skill and test it first. Also check upstream `equinor/neqsim` master (a shallow clone): a feature or fix may exist there but not in the pinned release, and a gap that only exists in 3.32.0 is a guidance item below, not an upstream bug.
 2. **Say where it belongs.** State in your reply which row of the table the change falls in and why.
 3. **If it belongs upstream,** describe the change for NeqSim or the community repository (an issue or pull request text). Do not open a pull request or issue unless the user asks. Do not write the same logic here as a permanent substitute.
 4. **If a temporary workaround here is unavoidable,** keep it small, label it in code and docs as temporary with the upstream gap it covers, and say how to remove it once NeqSim has the feature.
@@ -22,19 +22,19 @@ When in doubt, it belongs upstream. This repository keeps only what would make n
 ## Other rules
 
 - Report what was tested and what was not. Do not describe an untested tool, agent or skill as working.
-- Pin behavior claims to the NeqSim release the plugin targets (currently 3.32.0).
+- Pin behavior claims to the NeqSim release the plugin targets (currently the 4.0.0-alpha.1 server and the 3.32.0 Python wheel).
 - Do not create a pull request unless the user explicitly asks.
 - Keep saved process files and reports out of shared or public storage unless the user says it is approved. They contain the full fluid composition.
 - Develop on the branch named in the session instructions and push there only.
 
 ## Known upstream gaps (NeqSim 3.32.0)
 
-Cover these with guidance in the skill, not with plugin code, until fixed upstream. Each was tested with the pinned 3.32.0 runner or the pinned `devtools` unless it says otherwise:
+Cover these with guidance in the skill, not with plugin code, until fixed upstream. Each was tested with the pinned 3.32.0 runner or the pinned `devtools` unless it says otherwise. They have not all been retested on the 4.0.0-alpha.1 server that the plugin now runs:
 
 - `useCompressorChart: true` with no map fails with a generic "Failed to run unit operation". Unsupported `compressorChart` keys (`speedCurves`, `curves`) are ignored but now give a warning that names them. A screening map can be generated with `compressorChart.generate` (an object) or `compressorChart.template`. It is no vendor curve.
 - `runProcess` replies for flowsheets of about 20 units are still trimmed. In 3.32.0 `report` is kept and `processDefinition`, `pythonScript` and `utilizationSnapshot` are omitted. Check `truncation`, or set `includeStreamSummary` in the process definition for a compact reply.
 - A valve set to raise pressure now fails the `runProcess` quality gate (`VALVE_PRESSURE_RISE`) and the `process-study-report` validation (`EQ-VALVE-DP`), but the `runProcess` `status` still reads `success`. Read `qualityGate` and `validation`.
-- `runDynamic` can report `passed` for a result that is not physical. A two-stage model without outlet valves went from 60 to 1,620 bara after a 10% feed ramp, and a 20% feed step stopped with a convergence error. NeqSim's own three-stage example ran with its documented disturbance. Tell the user to read the trends and to prepare the model for dynamics.
+- `runDynamic` can report `passed` for a result that is not physical. 4.0.0-alpha.1 gives a gate warning for large pressure excursions and saturated controllers, but do not rely on the gate alone. A two-stage model without outlet valves went from 60 to 1,620 bara after a 10% feed ramp, and a 20% feed step stopped with a convergence error. NeqSim's own three-stage example ran with its documented disturbance. Tell the user to read the trends and to prepare the model for dynamics.
 - Component amounts given as percentages give a "sum is 100" warning. The warning is correct (NeqSim normalizes them), so give mole fractions that sum to 1.
 - Separator utilization from the gas load factor disagreed with the sizing basis on 3.31.0 (see `docs/process-models.md`). Not tested again on 3.32.0, so state which basis a utilization study uses.
 - The PFD sheets from `process-report` are A3 and black and white by default. Use `--colour`, `--sheet-size A2` or `A1` and `--single-sheet` when a coloured or one-page drawing is requested. Label any composite as not a controlled drawing.

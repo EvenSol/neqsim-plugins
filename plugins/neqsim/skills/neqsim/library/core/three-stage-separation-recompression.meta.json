@@ -1,6 +1,6 @@
 {
   "title": "Three-stage separation with recompression, controls and ESD trip",
-  "description": "NeqSim's own 22-unit example: HP, IP and LP separators, heated condensate flash, two recompression trains with anti-surge, level controllers and a high-pressure trip on the inlet.",
+  "description": "NeqSim's own example with an added LP suction scrubber, 23 units: HP, IP and LP separators, heated condensate flash, two recompression trains with anti-surge, level controllers and a high-pressure trip on the inlet.",
   "kind": "steady",
   "status": "tested",
   "tags": [
@@ -23,23 +23,23 @@
     }
   ],
   "validated": {
-    "neqsim": "3.32.0",
-    "date": "2026-12-18",
+    "neqsim": "4.0.0-alpha.1",
+    "date": "2026-12-26",
     "gate": "passed",
-    "notes": "Copied from the NeqSim repository (examples/process-json). Reports a MIXER_PRESSURE_MISMATCH warning for the Export mixer (54.3 against 55.0 bara). The reply is truncated unless includeStreamSummary is set, which `run` does."
+    "notes": "The original example sends 0.70 mass% liquid to the LP compressor, which NeqSim 4.0.0-alpha.1 reports as COMPRESSOR_LIQUID_INLET. The LP suction scrubber removes it. Reports a MIXER_PRESSURE_MISMATCH warning for the Export mixer (53.0 against 55.0 bara). The reply is truncated unless includeStreamSummary is set, which `run` does."
   },
-  "source": "equinor/neqsim examples/process-json",
-  "processSha256": "c86b910b9752c1e585e004e37e55b5ee143f0d463cf59b576fee84395e112374",
-  "drawioFor": "c86b910b9752c1e585e004e37e55b5ee143f0d463cf59b576fee84395e112374",
+  "source": "equinor/neqsim examples/process-json, with an LP suction scrubber added",
+  "processSha256": "f7623a0baec8bcb0c4bf9fd27a9eee1ec7eb712996a94781f3140a3290fc4495",
+  "drawioFor": "f7623a0baec8bcb0c4bf9fd27a9eee1ec7eb712996a94781f3140a3290fc4495",
   "drawingReview": {
     "neqsim": "3.32.0",
     "sheets": [
       "Sheet 1 (three-stage-separation-recompression - Separation and liquids (1 of 2)): 2 CROSSING; repaired with spacing x1.25",
       "Sheet 2 (three-stage-separation-recompression - Separation and liquids (2 of 2)): 2 CROSSING; repaired with spacing x1.25",
-      "Sheet 3 (three-stage-separation-recompression - Gas (1 of 2)): 1 CROSSING",
+      "Sheet 3 (three-stage-separation-recompression - Gas (1 of 2)): 1 NUMBER_OVERLAP, 2 CROSSING; NUMBER_OVERLAP: stream number on gasOutStream -> LP suction and on gasOutStream -> LP suction",
       "Sheet 4 (three-stage-separation-recompression - Gas (2 of 2)): 1 CROSSING; repaired with spacing x1.25"
     ],
     "blocking": false
   },
-  "drawingKnownIssues": "Independent review: on sheets 1 and 2 the gas and liquid lines of each separator cross because the exporter stacks the boundary connectors liquid above gas; streams 12 and 13 at the stabiliser flash outlets overlap on one line with one arrowhead and no junction dot; the Export mixer on sheet 4 has no junction dot; recycle returns have no arrowhead on the long segment. All units and all sheet cross-references match the process JSON."
+  "drawingKnownIssues": "Redrawn for the added LP suction scrubber and not independently reviewed again. The exporter reports two stream numbers that overlap at the LP suction mixer on sheet 3. From the review of the drawing before the scrubber was added: on sheets 1 and 2 the gas and liquid lines of each separator cross because the exporter stacks the boundary connectors liquid above gas; streams 12 and 13 at the stabiliser flash outlets overlap on one line with one arrowhead and no junction dot; the Export mixer on sheet 4 has no junction dot; recycle returns have no arrowhead on the long segment. All units and all sheet cross-references match the process JSON."
 }

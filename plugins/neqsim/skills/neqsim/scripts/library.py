@@ -41,7 +41,7 @@ SKILL = Path(__file__).resolve().parents[1]
 LIB = SKILL / "library"
 SHIPPED = ("core", "community", "experimental")
 LAYERS = ("user",) + ("community", "core", "experimental")
-RELEASE = "3.32.0"
+RELEASE = "4.0.0-alpha.1"
 META_KEYS = ("title", "description", "kind", "status", "tags", "classification")
 
 

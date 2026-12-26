@@ -616,8 +616,8 @@ def main():
         properties = archive.read(
             "neqsim/servers/neqsim-mcp-server.properties"
         ).decode()
-        assert "version=3.32.0\n" in properties
-        assert "jar=neqsim-mcp-server-3.32.0-runner.jar\n" in properties
+        assert "version=4.0.0-alpha.1\n" in properties
+        assert "jar=neqsim-mcp-server-4.0.0-alpha.1-runner.jar\n" in properties
     checker = FluidQualityChecker(required_components=("methane", "water"))
     assert checker.check(result["feed_mole_fraction"]).is_usable
     assert not checker.check({"methane": 0.9, "water": -0.1}).is_usable

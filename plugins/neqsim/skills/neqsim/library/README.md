@@ -20,7 +20,7 @@ The same list, with a one-line description of each case, is in [INDEX.md](INDEX.
 | `gas-compression-export` | steady | SRK | Lean gas from 20 to 150 bara in two stages with scrubbers and coolers |
 | `rich-gas-jt-dewpoint-control` | steady | PR | Hydrocarbon dewpoint control with a JT valve and cold separator |
 | `wet-gas-cooling-water-knockout-cpa` | steady | CPA | Water-saturated gas cooled to 15 C, with a free-water separator |
-| `three-stage-separation-recompression` | steady | SRK | NeqSim's 22-unit example with controllers, anti-surge and an ESD trip |
+| `three-stage-separation-recompression` | steady | SRK | NeqSim's example with an added LP suction scrubber (23 units), controllers, anti-surge and an ESD trip |
 | `three-stage-hp-trip` | dynamic | SRK | The same plant, feed pressure rise and high-pressure trip. A demonstration, see below |
 
 The `experimental/` folder holds two more steady cases and their dynamic versions that do **not** hold in NeqSim 3.32.0. They are there for someone who can tune them.
@@ -95,7 +95,7 @@ When you change a shipped case by hand, run `python scripts/library.py diagrams`
 
 | Status | Meaning |
 | --- | --- |
-| `tested` | Runs on NeqSim 3.32.0 with a passed quality gate. This is not validation against measured data. |
+| `tested` | Runs on NeqSim 4.0.0-alpha.1 with a passed quality gate. This is not validation against measured data. |
 | `demonstration` | Runs, and shows how a feature works. Read the notes and the trends before using any number. |
 | `experimental` | Known not to hold, or not finished. Wanted: a working version. |
 | `user` | Yours. Tested only as far as `add` or `save` checked it. |

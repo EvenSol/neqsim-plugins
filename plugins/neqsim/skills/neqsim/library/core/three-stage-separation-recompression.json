@@ -97,9 +97,14 @@
       ]
     },
     {
+      "type": "Separator",
+      "name": "LP suction scrubber",
+      "inlet": "LP suction.outlet"
+    },
+    {
       "type": "Compressor",
       "name": "LP compressor",
-      "inlet": "LP suction.outlet",
+      "inlet": "LP suction scrubber.gasOut",
       "properties": {
         "outletPressure": 18,
         "polytropicEfficiency": 0.78,

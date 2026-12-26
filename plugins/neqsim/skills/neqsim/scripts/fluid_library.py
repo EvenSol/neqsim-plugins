@@ -37,7 +37,7 @@ from pathlib import Path
 SKILL = Path(__file__).resolve().parents[1]
 LIB = SKILL / "library" / "fluids"
 LAYERS = ("user", "community", "core")
-RELEASE = "3.32.0"
+RELEASE = "4.0.0-alpha.1"
 KINDS = ("reservoir", "gas", "liquid")
 REQUIRED = ("title", "description", "kind", "status", "tags", "classification", "format", "file",
             "eos", "source", "validated")

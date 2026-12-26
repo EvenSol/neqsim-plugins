@@ -252,10 +252,10 @@ def field(output, kw, kg_h):
     try:
         version("neqsim")
     except PackageNotFoundError as exc:
-        from mcp_session import RELEASE
+        from mcp_session import WHEEL_RELEASE
 
         raise ImportError(
-            f"the neqsim wheel is not installed. Run: pip install neqsim=={RELEASE}"
+            f"the neqsim wheel is not installed. Run: pip install neqsim=={WHEEL_RELEASE}"
         ) from exc
     workflow = plan("reservoir to export process optimization report")
     # Start stdio before loading the Python binding or JVM.

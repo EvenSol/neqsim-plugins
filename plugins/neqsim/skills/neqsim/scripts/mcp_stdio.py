@@ -23,6 +23,7 @@ from mcp_session import (
     PROFILE_TOOL,
     RELEASE,
     SHA256,
+    WHEEL_RELEASE,
     file_sha256,
     JAR_NAME,
     check_flash_fields,
@@ -127,12 +128,12 @@ def doctor(java):
             )
         else:
             steps.append(
-                "The runner (about 88 MB) is downloaded from the NeqSim GitHub "
+                "The runner (about 95 MB) is downloaded from the NeqSim GitHub "
                 "release and verified on the first call."
             )
-    if wheel != RELEASE:
+    if wheel != WHEEL_RELEASE:
         steps.append(
-            f"Optional, for the direct Python route: pip install neqsim=={RELEASE}"
+            f"Optional, for the direct Python route: pip install neqsim=={WHEEL_RELEASE}"
             + (f" (found {wheel})." if wheel else ".")
         )
     java_ok = bool(java) and (major is None or major >= 21)
