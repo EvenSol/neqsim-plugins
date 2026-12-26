@@ -14,6 +14,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "benchmarks"))
+sys.path.insert(0, str(ROOT / "plugins/neqsim/skills/neqsim/scripts"))
 import gas_water
 
 
@@ -62,7 +63,12 @@ class GasWaterTest(unittest.TestCase):
     def test_version_mismatch_is_not_a_missing_wheel(self):
         with patch.object(gas_water, "version", return_value="unexpected"):
             with self.assertRaisesRegex(ValueError, "wheel differs"):
-                gas_water.reference_route("3.32.0")
+                gas_water.reference_route("4.0.0-alpha.1")
+
+    def test_older_pinned_wheel_uses_the_server_jar(self):
+        with patch.object(gas_water, "version", return_value="3.32.0"):
+            self.assertEqual(gas_water.reference_route("3.32.0"), "wheel-jpype")
+            self.assertEqual(gas_water.reference_route("4.0.0-alpha.1"), "runner-java")
 
     def test_java_batch_rejects_missing_duplicate_or_wrong_state(self):
         gas = "STATE 283.0 43.74 gas 0.9 0.999 0.001 1 1".replace(" ", "\t")
@@ -170,7 +176,7 @@ class GasWaterTest(unittest.TestCase):
             self.assertIn(run.returncode, (0, 2))
             report = json.loads(output.read_text())
             self.assertEqual(run.returncode == 0, report["meets_both_targets"])
-            self.assertEqual(report["reference_route"], "wheel-jpype")
+            self.assertEqual(report["reference_route"], "runner-java")
             digest = hashlib.sha256(output.read_bytes()).hexdigest()
             self.assertIn(f"artifact_sha256={digest}", run.stderr)
             # The recipient has only the downloaded study ZIP and report.

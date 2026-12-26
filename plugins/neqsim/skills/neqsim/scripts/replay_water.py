@@ -20,6 +20,7 @@ from mcp_session import (
     PROFILES,
     RELEASE,
     SHA256,
+    WHEEL_RELEASE,
     OfflineRunnerMissing,
     direct_solve_failed,
     launch_profile,
@@ -62,6 +63,7 @@ def direct_contract(case):
     source = dict(case)
     del source["runner_sha256"], source["tool"]
     source.update(
+        engine=WHEEL_RELEASE,
         route="local-jpype",
         loaded_runtime_sha256=WHEEL_JAR_SHA256,
         fallback_reason="offline runner absent",

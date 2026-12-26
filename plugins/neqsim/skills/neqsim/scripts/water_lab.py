@@ -207,7 +207,7 @@ def write_lab(folder, results, receipt, engine):
 
 def capture_lab(output, trial=None, *, allow_offline_jpype=False):
     # The replay client also imports this module for the component balance.
-    from replay_water import RELEASE, run
+    from replay_water import RELEASE, WHEEL_RELEASE, run
 
     if output.exists() or output.is_symlink():
         raise FileExistsError(output)
@@ -221,7 +221,8 @@ def capture_lab(output, trial=None, *, allow_offline_jpype=False):
             trial=trial,
             allow_offline_jpype=allow_offline_jpype,
         )
-        write_lab(stage, worksheet(rows), receipt, RELEASE)
+        engine = WHEEL_RELEASE if receipt.get("route") == "local-jpype" else RELEASE
+        write_lab(stage, worksheet(rows), receipt, engine)
         stage.rename(output)
     return receipt
 
