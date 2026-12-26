@@ -129,7 +129,12 @@ def main():
         print(json.dumps({"route": mode, "matched_pack_reads": count, "executed": False}))
         return
     if not args.no_receipt:
-        workflow_receipt.write_route(args.receipt, args.request, mode, rows)
+        try:
+            workflow_receipt.write_route(args.receipt, args.request, mode, rows)
+        except FileExistsError:
+            parser.error("Receipt already exists. Use --receipt with a new filename or --no-receipt.")
+        except OSError as exc:
+            parser.error(str(exc))
     if args.json:
         print(json.dumps({"route": mode, "workflows": out}, indent=2))
         return

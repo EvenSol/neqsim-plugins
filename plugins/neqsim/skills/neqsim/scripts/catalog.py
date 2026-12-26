@@ -3,6 +3,7 @@
 import argparse
 import difflib
 import json
+from contextlib import nullcontext
 from pathlib import Path
 import sys
 
@@ -80,14 +81,12 @@ def main():
             if not args.no_receipt and (args.receipt is not None or path.exists()):
                 receipt = workflow_receipt.load(path, registry)
             text, origin = workflow_read.read(row, REFERENCES)
-            # A cache miss can take seconds. Do not overwrite a different study
-            # routed into the same file while the download was in progress.
-            if receipt is not None and workflow_receipt.load(path, registry) != receipt:
-                raise ValueError("Workflow receipt changed during read")
             sha = workflow_read.digest(text)
-            print(text, end="" if text.endswith("\n") else "\n", flush=True)
-            if receipt is not None:
-                workflow_receipt.mark_read(path, receipt, row, sha, origin)
+            update = nullcontext() if receipt is None else workflow_receipt.record_read(
+                path, receipt, row, sha, origin, registry
+            )
+            with update:
+                print(text, end="" if text.endswith("\n") else "\n", flush=True)
             print(
                 f"# {row['repo']}/{row['path']} @ {row['revision']} sha256 {sha[:12]} from {origin}",
                 file=sys.stderr,
