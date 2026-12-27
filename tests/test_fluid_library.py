@@ -1,10 +1,13 @@
 """Offline checks of the fluid library: no Java, no network, no NeqSim run."""
 
+import contextlib
 import importlib.util
+import io
 import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 SKILL = Path(__file__).resolve().parents[1] / "plugins/neqsim/skills/neqsim"
 spec = importlib.util.spec_from_file_location("fluid_library", SKILL / "scripts/fluid_library.py")
@@ -29,6 +32,25 @@ class FluidLibrary(unittest.TestCase):
         for name, e in fl.discover().items():
             self.assertEqual(e["meta"]["classification"], "public", name)
             self.assertEqual(e["meta"]["status"], "synthetic", name)
+
+    def test_flash_skips_summary_numbers_alongside_phases(self):
+        phase = {"density": {"value": 37.71}, "molar mass": {"value": 0.01804}}
+        fluids = [name for name, entry in fl.discover().items() if entry["meta"]["format"] == "fluid-json"]
+        self.assertIn("lean-natural-gas", fluids)
+        for name in fluids:
+            for extra in ({}, {"density_kgm3": 37.71}):
+                with self.subTest(name=name, extra=extra):
+                    properties = {"gas": phase, **extra, "overall": phase}
+                    reply = {"status": "success", "data": {"flash": {"phases": ["gas"]},
+                                                           "fluid": {"properties": properties}}}
+                    output = io.StringIO()
+                    with patch.object(fl, "run_flash", return_value=[reply]), contextlib.redirect_stdout(output):
+                        fl.main(["flash", name, "--temperature", "40:C", "--pressure", "50:bara"])
+                    self.assertEqual([line for line in output.getvalue().splitlines() if ": density" in line], [
+                        "  gas: density 37.71 kg/m3, molar mass 18.04 g/mol",
+                        "  overall: density 37.71 kg/m3, molar mass 18.04 g/mol",
+                    ])
+                    self.assertNotIn("3.32.0", output.getvalue())
 
     def test_add_is_confidential_and_percent_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
