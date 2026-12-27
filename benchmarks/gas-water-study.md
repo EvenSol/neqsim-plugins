@@ -144,7 +144,12 @@ original trial ID and result digest independently of the attachment.
 
 Expect `operation` to be `attachment_checked`, with `executed` and
 `replayed` both false. This receipt records only file checks. It contains
-no calculated values or transfer verdict. Even reversed gas and aqueous
+no calculated values or transfer verdict. The `source_engine` and
+`source_jar_sha256` fields describe the validated case declaration.
+There are no execution fields on this receipt. The full kit also checks
+its Java launcher, MCP command and runner properties against the paired
+session index before returning. Keep both archives from the same build.
+Even reversed gas and aqueous
 labels can satisfy component balances. Keep the result pending until an
 approved computer can complete a fresh numerical replay.
 
@@ -192,7 +197,14 @@ python -I -S tests/full_pack_replay.py ../wet-gas.json --trial ID --sha256 DIGES
 ```
 
 Require `source_route` to be `local-jpype` and `route` to identify the
-receiving MCP launcher. The sender checks fugacity and material balance.
+receiving MCP launcher. Compare `source_engine` and `source_jar_sha256`
+with `execution_engine` and `execution_jar_sha256`. With this build, a
+wheel capture records 3.32.0 for both. Replaying it with MCP preserves
+the 3.32.0 source and records 4.0.0-alpha.1 for execution. This is a
+cross-version numerical comparison. It does not establish physical
+accuracy or general equivalence of the engines.
+
+The sender checks fugacity and material balance.
 The receiver compares the common temperatures, pressures, feed, phase
 fractions, compositions and component residuals with absolute tolerance
 1e-8. It stops on MCP warnings. Only the receiver has an MCP quality

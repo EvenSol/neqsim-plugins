@@ -122,7 +122,7 @@ failed tool call automatically.
 For example, a response can say `status: success` and
 `provenance.converged: true` while reporting
 `provenance.convergence.converged: false`. Reject that attempt even when
-the outer quality gate passes. The pinned 3.32.0 MCP exercises require both
+the outer quality gate passes. The pinned MCP exercises require both
 flags to be true, engine `NeqSim` and origin `direct_computation`.
 Keep the failure with its trial ID. Do not issue an attachment, change
 routes or count a later successful solve as the original attempt.
@@ -305,6 +305,12 @@ The two routes share the same engine. Their agreement tests packaging
 and replay. The separate aqueous methane screen uses measured data.
 
 Require a successful rerun, `trial_checked: true` and `transfer_checked: true`.
+Record the source engine and JAR digest separately from the execution
+engine and JAR digest. A 3.32.0 wheel result can be checked against
+4.0.0-alpha.1 MCP in this build. See the [worked transfer](../benchmarks/gas-water-study.md#when-the-sender-has-only-the-python-wheel).
+An offline check reports only the source identity. If the full pack
+runtime files disagree with the session, restore the matching pair and
+start a fresh trial. Never substitute a different runner for the pin.
 Keep the client version, prompt, observed tool calls, returned digest and
 attachment with the receiver's receipt. Record any manual intervention.
 Identical simulations can produce identical JSON. The trial ID catches
