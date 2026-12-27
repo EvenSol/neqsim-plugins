@@ -2,7 +2,7 @@
 
 This page follows one gas from a simple flash to a dynamic run. For each step it shows what you can ask, the answer NeqSim gave and how the answer was checked. All data are invented.
 
-The numbers and figures come from `gallery.py`, which calls the calculation tools through the plugin (NeqSim 3.32.0). It stops with an error if a check fails. The checks show that the calculations are consistent. They do not validate the models against measurements.
+The original numbers and figures come from `gallery.py` and the NeqSim 3.32.0 runner. The same cases were replayed on the pinned 4.0.0-alpha.1 runner through the plugin's local command-line MCP client: [separate replay results](replay-4.0.0-alpha.1.json), including the runner digest, timings and nine passing checks. The original `results.json` and figures remain 3.32.0 evidence. The script stops with an error if a check fails. The checks show that the calculations are consistent. They do not validate the models against measurements.
 
 **The gas**, in mol%: nitrogen 1, CO2 2, methane 80, ethane 8, propane 5, n-butane 2, n-hexane 2.
 
@@ -78,6 +78,8 @@ The pressure is back at the set point after five minutes. The level controller i
 
 ## Results to be careful with in 3.32.0
 
+These are legacy-release findings. A source fix or a passed gallery replay on a newer runner does not itself qualify these defects.
+
 These calculations run and report success, but the result was wrong or incomplete when we checked it.
 
 | If you ask for | Problem | Do this | Issue |
@@ -98,7 +100,7 @@ From the root of this repository, with Java 21 or newer and Python 3.10 or newer
 
 ```sh
 pip install matplotlib CoolProp
-python docs/calculation-gallery/gallery.py
+python docs/calculation-gallery/gallery.py --output-dir gallery-replay
 ```
 
-The script writes the figures and `results.json`. The example prompts have not been tried in a chat client. The script sends the same calculations directly to the tools.
+The script verifies the selected JAR matches the current pinned release digest and writes new figures and `results.json` under the specified output directory; it refuses to overwrite the historical gallery directory. The example prompts have not been tried in a chat client. The script sends the same calculations directly to the tools. The recorded wall times include the local checks and plots, exclude startup/download, and are not performance guarantees.

@@ -71,6 +71,17 @@ For the direct route, install `neqsim==3.32.0` in the session environment. The P
 
 Tell the user which route produced a result (the MCP tool or direct Python or Java) and which NeqSim version ran. When the user asks for help, how to use the plugin or for the manual, use this plugin's `help` skill. The user manual is `USER_MANUAL.md` in the plugin root. When the user wants to report a bug or make a suggestion, or when a NeqSim limitation blocks their task and they want it reported, use the `report-issue` skill. It drafts the report and a link for the user to submit. Never file an issue for them unasked, and keep their data out of it.
 
+## Release-specific calculation safeguards
+
+For affected legacy 3.32.0 runs, and until the actual installed runner is shown to pass the corresponding regression (not just because the source issue closed):
+
+- For a thermal pipeline case, use the checked `twoFluid` route and name the heat-transfer and ambient-temperature basis. Compare with a zero-heat-transfer control; do not silently accept an unchanged/isothermal temperature profile when heat transfer should matter ([#648](https://github.com/EvenSol/NeqSim-Colab/issues/648)).
+- For a dynamic model with throttling valves, specify a design-consistent initial opening, e.g. the public gallery's 50%, rather than assume a fully open valve is controllable. Verify steady initialization, pressure/level response, controller outputs and saturation ([#649](https://github.com/EvenSol/NeqSim-Colab/issues/649)).
+- For coupled calculations, call one runner at a time, check its response and transfer the solved stream's composition, flow, temperature and pressure explicitly. Do not assume `composeWorkflow` transfers solved states or that aggregate status guarantees every step passed ([#644](https://github.com/EvenSol/NeqSim-Colab/issues/644)).
+- Do not use the affected 3.32.0 `generateReport` or `generateVisualization` tools for professional reports or plots. Use the pinned process-report workflow or chart the named values from checked tool replies; preserve units, basis and warnings ([#636](https://github.com/EvenSol/NeqSim-Colab/issues/636), [#637](https://github.com/EvenSol/NeqSim-Colab/issues/637)).
+
+The calculation gallery's alpha.1 replay is evidence only for its seven cases, not qualification of every legacy failure. See the version-specific limits in `USER_MANUAL.md`.
+
 ## Dynamic runs
 
 For a transient, discover `runDynamic` and send `dynamicJson` with `processJson`, `duration_seconds`, `timeStep_seconds` and, for a disturbance, `boundarySchedule` (`stream` naming a feed, `time_seconds` starting at 0 and rising, and `pressure_bara` or `massFlow_kg_h`). NeqSim adds standard transmitters and controllers when the definition has no `controlPhilosophy`. The reply has `time_seconds`, `transmitters` and controller outputs. Read the trends before reporting. In 3.32.0 the quality gate read `passed` for a two-stage model without outlet valves whose separator pressure rose from 60 to 1,620 bara, and a sudden 20% feed step stopped with a convergence error. Ask for outlet valves, vessel sizes and controllers first, and change a feed gradually. The public example `examples/process-json/three-stage-recompression.json` at the pinned NeqSim revision ran with its documented disturbance.
