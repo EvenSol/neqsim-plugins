@@ -331,6 +331,53 @@ Attach the file, or say where it is, and ask:
 
 With the same NeqSim version the numbers match. If they do not, ask which NeqSim version ran and compare it with the version at the top of this manual.
 
+### Check the initial gas in place
+
+Ask for a reservoir depletion study with 38 GSm³ initially in place and
+production of 10 MSm³/day. Check that the installed `runReservoir` schema
+includes `gasInPlace_GSm3` before running this example. It requires a server
+containing [the reservoir volume fix](https://github.com/equinor/neqsim/pull/6483).
+The 4.0.0-alpha.1 server predates that change.
+
+```json
+{
+  "reservoirJson": {
+    "gasInPlace_GSm3": 38,
+    "model": "SRK",
+    "reservoirTemperature_C": 92,
+    "reservoirPressure_bara": 265,
+    "components": {
+      "nitrogen": 0.012,
+      "CO2": 0.018,
+      "methane": 0.915,
+      "ethane": 0.035,
+      "propane": 0.013,
+      "n-butane": 0.007
+    },
+    "producers": [
+      {
+        "name": "Wells",
+        "flowRate": {
+          "value": 10,
+          "unit": "MSm3/day"
+        }
+      }
+    ],
+    "simulationYears": 8,
+    "timeStepDays": 30
+  }
+}
+```
+
+The input is **38 billion standard cubic metres** at 15 °C and 1.01325 bara.
+Check that the first value of `data.gasInPlace_GSm3` is 38 before interpreting
+the forecast. This synthetic case starts at 265 bara and falls to about
+61.1 bara after eight years. It assumes the specified production schedule.
+
+Use `gasVolume_m3` only for the gas volume at reservoir conditions. The
+legacy `gasVolume_Sm3` also means reservoir volume despite the suffix.
+Never enter 38 billion in that field for this case or combine both bases.
+
 ### Processes with a reservoir fluid file
 
 When a process uses an E300 fluid file, the plugin stores the process and the fluid file together in one case file. Keep that case file and open it the same way. It holds the full fluid data.
