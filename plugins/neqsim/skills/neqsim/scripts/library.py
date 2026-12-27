@@ -485,7 +485,7 @@ def cmd_run(args):
         notes = trend_check(data) if data else []
         print_summary(summary)
         if notes:
-            print("\nTREND CHECK, read before using this result (temporary check, NeqSim 3.32.0):")
+            print("\nTREND CHECK, read before using this result:")
             for n in notes:
                 print(f"  - {n}")
         if data.get("highPressureTrip"):
