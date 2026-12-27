@@ -2,6 +2,26 @@
   "release": "4.0.0-alpha.1",
   "cases": [
     {
+      "name": "ethane-propane-cascade-refrigeration",
+      "layer": "core",
+      "kind": "steady",
+      "status": "demonstration",
+      "title": "Ethane and propane cascade refrigeration",
+      "description": "Two PR refrigerant loops coupled by one exchanger, using named fluid templates and a recycle per loop.",
+      "tags": [
+        "refrigeration",
+        "cascade",
+        "ethane",
+        "propane",
+        "PR"
+      ],
+      "fluidModel": "PR",
+      "units": 11,
+      "file": "core/ethane-propane-cascade-refrigeration.json",
+      "drawing": "core/ethane-propane-cascade-refrigeration.drawio",
+      "parameters": []
+    },
+    {
       "name": "gas-compression-export",
       "layer": "core",
       "kind": "steady",

@@ -56,6 +56,23 @@ class ShippedLibraryTest(unittest.TestCase):
         models = {lib.fluid_model(lib.load_process(c)) for c in lib.discover(("core",))}
         self.assertTrue({"SRK", "PR", "CPA"} <= models, models)
 
+    def test_cascade_keeps_two_fluid_references_and_two_return_streams(self):
+        case = lib.find("ethane-propane-cascade-refrigeration")
+        process = lib.load_process(case)
+        units = {unit["name"]: unit for unit in process["process"]}
+        self.assertEqual(lib.fluid_model(process), "PR")
+        self.assertEqual(set(process["fluids"]), {"ethane", "propane"})
+        self.assertEqual(units["Ethane suction"]["fluidRef"], "ethane")
+        self.assertEqual(units["Propane suction"]["fluidRef"], "propane")
+        self.assertEqual(
+            units["Cascade exchanger"]["inlets"],
+            ["Ethane compressor", "Propane expansion"],
+        )
+        self.assertEqual(
+            {unit["outlet"] for unit in units.values() if unit["type"] == "Recycle"},
+            {"Ethane suction", "Propane suction"},
+        )
+
     def test_shared_layers_hold_only_public_cases(self):
         for case in lib.discover(lib.SHIPPED):
             self.assertEqual(case["meta"].get("classification", "public"), "public")
