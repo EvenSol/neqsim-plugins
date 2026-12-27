@@ -10,7 +10,24 @@ examples alone cannot predict a hydrate curve. In 3.32.0 use explicit
 either `temperature_C` and `pressure_bara` or a `profilePoints` array
 of `km`, `pressure_bara`, `temperature_C` objects. Include water and any
 MEG in the feed. Do not assume an aqueous weight fraction is a total
-mole fraction. The runner rejects a non-empty `analysisConfig` and any
+mole fraction.
+
+For saline water, use the nonreactive electrolyte model `ECPA` with
+charge-balanced dissolved ions on that same mole basis (equal moles of
+`Na+` and `Cl-` for NaCl). Do not enter molecular `NaCl`, `KCl` or
+`CaCl2` in ECPA, and omit zero amounts explicitly. The default ECPA
+mixing rule is 10 (`CLASSIC_TX_CPA`). The electrolyte hydrate map requires
+a server that includes the ECPA map implementation; the pinned
+4.0.0-alpha.1 server and 3.32.0 do not support it. On those versions use
+`runFlash` with `eos: ECPA` and `flashType: hydrateTP` at each station.
+Do not substitute CPA silently. With a compatible newer server, the
+client checks the exact ECPA model, rule and feed returned. For recognized
+salt species in non-electrolyte maps it requires a named ECPA
+applicability warning; an older response saying passed without warning
+fails the client check. Neither the warning nor a successful electrolyte
+calculation establishes validation at every salinity.
+
+The runner rejects a non-empty `analysisConfig` and any
 other field for this analysis, so put an inhibitor in `components`.
 Stop on ambiguous units, missing points or unknown temperatures. Compare
 each returned location and state to the request. The client checks station

@@ -303,6 +303,60 @@ class HydrateStudy(unittest.TestCase):
             ),
         )
 
+    def test_electrolyte_model_identity_and_feed(self):
+        from mcp_session import payloads_failed, validate_arguments
+
+        feed = {"methane": 0.6, "water": 0.4, "Na+": 0.02, "Cl-": 0.02}
+        spec = dict(self.spec, model="ECPA", components=feed)
+        validate_arguments(TOOL, {"flowAssuranceJson": spec})
+        reply = self.profile_reply()
+        model = "Electrolyte-CPA-EOS-statoil"
+        reply["data"]["model"] = model
+        reply["provenance"].update(model=model, thermodynamicModel=model)
+        reply["data"]["feed"]["components"] = {
+            key: value / sum(feed.values()) for key, value in feed.items()
+        }
+        self.assertFalse(payloads_failed([reply], hydrate=spec))
+        rule_spec = dict(spec, mixingRule="10")
+        validate_arguments(TOOL, {"flowAssuranceJson": rule_spec})
+        self.assertFalse(payloads_failed([reply], hydrate=rule_spec))
+        with self.assertRaises(ValueError):
+            validate_arguments(
+                TOOL, {"flowAssuranceJson": dict(spec, mixingRule="CLASSIC")}
+            )
+        for bad in (
+            dict(reply, status="error"),
+            dict(reply, data=dict(reply["data"], model="CPAs-SRK-EOS-statoil")),
+            dict(reply, data=dict(reply["data"], mixingRule=2)),
+        ):
+            self.assertTrue(payloads_failed([bad], hydrate=spec))
+        bad = deepcopy(reply)
+        del bad["data"]["feed"]["components"]["Cl-"]
+        self.assertTrue(payloads_failed([bad], hydrate=spec))
+        for bad_feed in (dict(feed, NaCl=0.01), dict(feed, MEG=0)):
+            with self.assertRaises(ValueError):
+                validate_arguments(
+                    TOOL, {"flowAssuranceJson": dict(spec, components=bad_feed)}
+                )
+
+    def test_saline_cpa_requires_named_warning(self):
+        from mcp_session import payloads_failed
+
+        for salt in ({"Na+": 0.02, "Cl-": 0.02}, {"NaCl": 0.02}):
+            feed = {"methane": 0.6, "water": 0.4, **salt}
+            spec = dict(self.spec, components=feed)
+            reply = self.profile_reply()
+            reply["data"]["feed"]["components"] = {
+                key: value / sum(feed.values()) for key, value in feed.items()
+            }
+            self.assertTrue(payloads_failed([reply], hydrate=spec))
+            reply["qualityGate"]["verdict"] = "warning"
+            self.assertTrue(payloads_failed([reply], hydrate=spec))
+            reply["warnings"] = [
+                "Salt species " + ", ".join(salt) + "; use ECPA with ions"
+            ]
+            self.assertFalse(payloads_failed([reply], hydrate=spec))
+
     def test_transfer_fails_closed(self):
         import hydrate_transfer as transfer
 
