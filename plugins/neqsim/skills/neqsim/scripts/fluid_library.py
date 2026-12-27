@@ -333,10 +333,10 @@ def cmd_flash(args):
         flash = reply.get("data", {}).get("flash", {})
         print(f"  phases: {', '.join(flash.get('phases', []))}")
         for phase, props in reply.get("data", {}).get("fluid", {}).get("properties", {}).items():
-            if "density" in props and "molar mass" in props:
+            if isinstance(props, dict) and "density" in props and "molar mass" in props:
                 print(f"  {phase}: density {float(props['density']['value']):.2f} kg/m3, "
                       f"molar mass {float(props['molar mass']['value']) * 1000:.2f} g/mol")
-        print("  runFlash 3.32.0 takes no mixing rule: the tool default was used.")
+        print("  No mixing rule was supplied to runFlash. The tool default was used.")
         return
     if (tunit, punit) != ("C", "bara"):
         raise SystemExit("For an E300 fluid give the temperature in C and the pressure in bara.")
