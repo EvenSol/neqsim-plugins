@@ -285,6 +285,102 @@
    "forbid": [],
    "status": "pass",
    "class": "exempt"
+  },
+  {
+   "id": "equipment-no",
+   "prompt": "lag utstyrsdesign",
+   "expect": [
+    "mechanical-design"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "equipment-en",
+   "prompt": "equipment design and sizing",
+   "expect": [
+    "mechanical-design"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "weight-no",
+   "prompt": "angi dimensjoner og vekt",
+   "expect": [
+    "mechanical-design"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "weight-en",
+   "prompt": "give me dimensions and weight",
+   "expect": [
+    "mechanical-design"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "plot-no",
+   "prompt": "lag en situasjonsplan for anlegget",
+   "expect": [
+    "mechanical-design",
+    "plant-layout-study",
+    "neqsim-plant-layout-geometry",
+    "neqsim-screening-plot-plan"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "plot-en",
+   "prompt": "show a plot plan and plant layout",
+   "expect": [
+    "mechanical-design",
+    "plant-layout-study",
+    "neqsim-plant-layout-geometry",
+    "neqsim-screening-plot-plan"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "model-no",
+   "prompt": "lag en 3D modell av prosessen",
+   "expect": [
+    "mechanical-design",
+    "plant-layout-study",
+    "neqsim-plant-layout-geometry",
+    "neqsim-screening-plot-plan",
+    "engineering-3d-illustration-agent",
+    "neqsim-engineering-3d-illustration"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "model-en",
+   "prompt": "build a 3D model of the process",
+   "expect": [
+    "mechanical-design",
+    "plant-layout-study",
+    "neqsim-plant-layout-geometry",
+    "neqsim-screening-plot-plan",
+    "engineering-3d-illustration-agent",
+    "neqsim-engineering-3d-illustration"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
   }
  ]
 }

@@ -12,7 +12,7 @@ import sys
 # Hosts that set PYTHONSAFEPATH=1 (or run python -P) omit the script directory.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from workflow_registry import AGENTS, CORE, Registry
+from workflow_registry import AGENTS, CORE, SKILLS, Registry
 
 REFS = Path(__file__).resolve().parents[1] / "references"
 CARBON = r"(?:CO[2₂]|carbon dioxide|CCS)"
@@ -67,6 +67,31 @@ ROLES = {
         r"optim|constraint|capacity|bottleneck|screen",
         ("process-engineer-agent",),
         "feasible operating points",
+    ),
+    "mechanical-design": (
+        (
+            r"\b(?:equipment (?:design|sizing|dimensions|weight)|mechanical design|"
+            r"size (?:the )?equipment|dimensions and weight|utstyrsdesign|"
+            r"dimensjonering av utstyr|dimensjoner og vekt)\b"
+        ),
+        (),
+        "Save tagged dimensions, weights, units and assumptions in equipment.json.",
+    ),
+    "plant-layout-study": (
+        (
+            r"\b(?:plot[ -]?plan|(?:plant|process|equipment|site) layout|"
+            r"situasjonsplan|anleggsplan|utstyrsplassering|anleggslayout)\b"
+        ),
+        ("mechanical-design",),
+        "Use equipment.json to prepare layout.json with matching tags, positions and clearances.",
+    ),
+    "engineering-3d-illustration-agent": (
+        (
+            r"\b(?:3[ -]?d[ -]?(?:model(?:l|s)?|illustration|illustrasjon)|"
+            r"(?:plant|process) in 3d|(?:anlegget|prosessen) i 3d)\b"
+        ),
+        ("plant-layout-study",),
+        "Read equipment.json and layout.json. Flag missing inputs before rendering the illustration.",
     ),
     "process-study-report": (r"report|diagram|pfd|deliverable", (), "study report"),
 }
@@ -164,7 +189,7 @@ def plan(request, refs=REFS):
             dependencies = list(result)
         for dep in dependencies:
             add(dep)
-        repo = CORE if name == "process-study-report" else AGENTS
+        repo = CORE if name in {"mechanical-design", "plant-layout-study", "process-study-report"} else AGENTS
         selected = registry.resolve(repo, "agent", name)
         result[name] = {
             **compact(selected["workflow"]),
@@ -173,6 +198,12 @@ def plan(request, refs=REFS):
             "skills": [compact(row) for row in selected["required_skills"]],
         }
 
+        if name == "plant-layout-study":
+            plot = registry.resolve(SKILLS, "skill", "neqsim-screening-plot-plan")
+            for row in [*plot["required_skills"], plot["workflow"]]:
+                item = compact(row)
+                if item not in result[name]["skills"]:
+                    result[name]["skills"].append(item)
         if name == "pvt-agent" and envelope and specialist not in wanted:
             # Resolve only when requested and preserve the community feed check.
             target = registry.resolve(CORE, "skill", "neqsim-phase-envelope")
