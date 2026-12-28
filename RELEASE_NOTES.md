@@ -1,3 +1,9 @@
+# NeqSim plugin 0.1.20
+
+Development mode starts on hosts that refuse the GitHub API or rate limit the
+Maven download. It then reads the master commit with `git ls-remote` and builds
+with an installed `mvn`, and says so on stderr. Stable mode is unchanged.
+
 # NeqSim plugin 0.1.19
 
 Choose stable or development for local MCP calculations. Stable checks the
