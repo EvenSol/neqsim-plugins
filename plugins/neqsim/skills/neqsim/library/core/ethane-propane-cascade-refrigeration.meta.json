@@ -1,0 +1,25 @@
+{
+  "title": "Ethane and propane cascade refrigeration",
+  "description": "Two PR refrigerant loops coupled by one exchanger, using named fluid templates and a recycle per loop.",
+  "kind": "steady",
+  "status": "demonstration",
+  "tags": [
+    "refrigeration",
+    "cascade",
+    "ethane",
+    "propane",
+    "PR"
+  ],
+  "classification": "public",
+  "parameters": [],
+  "validationNotes": "Synthetic fixed-efficiency cycle. Direct NeqSim 3.32.0 replay converged both recycles and matched the two exchanger duties. Hosted MCP replay pending.",
+  "processSha256": "513c69b1e10bd45e84f63b7b0611043566a461ced777c27fb7492a9e807c23d1",
+  "drawioFor": "513c69b1e10bd45e84f63b7b0611043566a461ced777c27fb7492a9e807c23d1",
+  "drawingReview": {
+    "neqsim": "3.32.0",
+    "sheets": [
+      "Sheet 1 (ethane-propane-cascade-refrigeration): 1 CROSSING"
+    ],
+    "blocking": false
+  }
+}
