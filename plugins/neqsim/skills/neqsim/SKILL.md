@@ -237,6 +237,17 @@ run time and regenerate both views after a change.
 
 ## Lab reports and constrained studies
 
+For PVT experiments on a characterized oil, check the selected runner with
+`python scripts/mcp_stdio.py --mode development --describe runPVT`. If the
+`pvtJson` description advertises inline `e300`, pass the complete
+`characterizeFluid` result's `data.e300` string as `pvtJson.e300`. Omit
+`components`, `model` and `mixingRule`. Specify `experiment`, `temperature_C`
+and `pressure_bara` explicitly. Check saturation pressure against `after.pbBara`
+at the characterization temperature before running further experiments.
+Keep the deck in approved storage. Phase percentages cannot reconstruct
+the characterized feed. If the selected mode lacks this input, explain the
+limitation and ask before changing modes.
+
 `characterizeFluid` needs a bubble point. In 3.32.0 it fails for gases and gas condensates ("no bubble point exists"), and the fluid library's `-uncharacterized` gas files cannot go through it. Route the task first (Step 0), then use the local Pedersen route in `references/lab-to-e300.md`. Keep molar masses as measured and report which parameters were measured, assumed or tuned, with a hold-out check.
 
 The 3.32.0 runner lists characterizeFluid, checkProductSpecs and

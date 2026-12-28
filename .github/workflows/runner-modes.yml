@@ -5,12 +5,14 @@ on:
     branches: [main]
     paths:
       - .github/workflows/runner-modes.yml
+      - tests/characterized_pvt.py
       - plugins/neqsim/skills/neqsim/scripts/runner_modes.py
       - plugins/neqsim/skills/neqsim/scripts/local_first.py
       - plugins/neqsim/skills/neqsim/scripts/mcp_stdio.py
   pull_request:
     paths:
       - .github/workflows/runner-modes.yml
+      - tests/characterized_pvt.py
       - plugins/neqsim/skills/neqsim/scripts/runner_modes.py
       - plugins/neqsim/skills/neqsim/scripts/local_first.py
       - plugins/neqsim/skills/neqsim/scripts/mcp_stdio.py
@@ -55,3 +57,8 @@ jobs:
           assert answer["status"] == "success"
           assert set(answer["flash"]["phases"]) == {"gas", "aqueous"}
           PY
+      - name: Replay the plugin oil deck through development PVT
+        if: matrix.mode == 'development'
+        env:
+          MAVEN_OPTS: -Xmx4g
+        run: python -IS tests/characterized_pvt.py

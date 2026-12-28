@@ -1,3 +1,14 @@
+# NeqSim plugin 0.1.21
+
+Refresh the public packs to NeqSim 3eb7bc7. Community Agents 917fa83 and
+Community Skills 625e3fb remain current. The core instructions now cover
+vented tanks and unsupported equipment in DEXPI imports.
+
+Use development mode to carry the full characterized E300 feed into runPVT
+and to identify inherited xT values in IEC gas valve reports. The standard
+release and historical replay runners have not changed. Check the advertised
+inputs before using these features.
+
 # NeqSim plugin 0.1.20
 
 Development mode starts on hosts that refuse the GitHub API or rate limit the

@@ -6,7 +6,7 @@
 
 This manual is for people who use the plugin by talking to an assistant (Claude, ChatGPT, Copilot or Codex). You do not run commands yourself. The manual shows what to ask and distinguishes the original NeqSim 3.32.0 examples from the calculation gallery replayed on the pinned MCP server. Numbers and figures are labeled with their execution basis.
 
-Plugin 0.1.20 · NeqSim 4.0.0-alpha.1 replay server · direct Python wheel 3.32.0. The original examples and illustrations are from 3.32.0; the separate gallery replay below uses the pinned server. Your numbers can differ.
+Plugin 0.1.21 · NeqSim 4.0.0-alpha.1 replay server · direct Python wheel 3.32.0. The original examples and illustrations are from 3.32.0; the separate gallery replay below uses the pinned server. Your numbers can differ.
 
 Ask “Use stable mode” for the latest non-prerelease or “Use development mode and report the NeqSim commit” for recent master changes. Both modes check GitHub at launch. Development builds the official source locally with Git and JDK 21+, then reuses the runner until master changes. A build can take several minutes. Keep related cases in one session or batch. These choices affect MCP calculations only.
 
