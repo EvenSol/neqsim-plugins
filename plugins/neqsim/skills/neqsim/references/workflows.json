@@ -1812,6 +1812,10 @@
     "calculation_basis": "hybrid",
     "description": "Build 3D scenes from NeqSim equipment, process models, DEXPI, layouts or solved OpenFOAM fields. USE WHEN: illustrating vessels, routes, process areas, tie-in changes or simulation results with traceable data, scale notes, PyVista, CAD or Blender."
   },
+  "neqsim-community-skills/skills/visualization/neqsim-reservoir-to-topside-3d-illustration/SKILL.md": {
+    "calculation_basis": "hybrid",
+    "description": "Draw one joined 3D picture from reservoir layers and fluid contacts through the well, flowline and riser to the inlet separator, with solved NeqSim pressures and temperatures on it. USE WHEN: illustrating a reservoir, a deviated well or a complete production system from reservoir to topside with traceable results."
+  },
   "neqsim/.github/agents/capability-scout.agent.md": {
     "description": "Analyzes engineering tasks to identify required capabilities (physics, chemistry, process, economics), checks NeqSim's existing coverage, identifies gaps, plans implementations, and recommends skills to load. Use before starting any complex engineering task to ensure all needed tools and models are available.",
     "required_skills": [

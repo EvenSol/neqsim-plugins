@@ -164,6 +164,18 @@ def plan(request, refs=REFS):
         for name, (pattern, _, _) in ROLES.items()
         if re.search(pattern, request, re.I)
     }
+    # A joined production view uses solved well and separator results.
+    # A field layout or a simulation grid has a different renderer.
+    joined_view = (
+        re.search(r"\b3[ -]?d\b", request, re.I)
+        and re.search(r"\breservo(?:ir|ar)(?:et)?\b", request, re.I)
+        and re.search(r"\b(?:topsides?|inlet[ -]separator|innløpsseparator(?:en)?|"
+                      r"separator(?:en)?|plattform(?:en)?|platform)\b", request, re.I)
+        and not re.search(r"\b(?:grid|corner.point|simulation grid|rutenett)\b", request, re.I)
+    )
+    if joined_view:
+        wanted.add("reservoir-to-facility-screening-agent")
+        wanted.discard("engineering-3d-illustration-agent")
     envelope = re.search(
         r"\b(?:phase[- ]envelopes?|cricondenbar|cricondentherm)\b", request, re.I
     )
@@ -232,6 +244,22 @@ def plan(request, refs=REFS):
             "skills": [compact(row) for row in selected["required_skills"]],
         }
 
+        if name == "reservoir-to-facility-screening-agent" and joined_view:
+            for skill in (
+                "neqsim-subsea-3d-illustration",
+                "neqsim-engineering-3d-illustration",
+                "neqsim-well-trajectory-anticollision",
+                "neqsim-reservoir-to-topside-3d-illustration",
+            ):
+                resolved = registry.resolve(SKILLS, "skill", skill)
+                for row in [*resolved["required_skills"], resolved["workflow"]]:
+                    item = compact(row)
+                    if item not in result[name]["skills"]:
+                        result[name]["skills"].append(item)
+            result[name]["handoff"] = (
+                "Show the reservoir, well, flowline, riser and inlet separator together. "
+                "Use solved pressures and temperatures and report each view's quality checks."
+            )
         if name == "plant-layout-study":
             plot = registry.resolve(SKILLS, "skill", "neqsim-screening-plot-plan")
             for row in [*plot["required_skills"], plot["workflow"]]:

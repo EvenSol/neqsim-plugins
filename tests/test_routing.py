@@ -56,6 +56,28 @@ class Routing(unittest.TestCase):
                 chosen = next(w for w in rows if w["id"] == agent and w["role"] == "selected")
                 self.assertIn(skill, [s["id"] for s in chosen["required_skills"]])
 
+    def test_joined_reservoir_view_includes_renderer_and_dependencies(self):
+        renderer = "neqsim-reservoir-to-topside-3d-illustration"
+        for prompt, expected in [
+            ("3D illustration from reservoir to topside", True),
+            ("Vis reservoaret fram til innløpsseparatoren i 3D", True),
+            ("Simulate reservoir to separator", False),
+            ("Show reservoir simulation grid and platform in 3D", False),
+        ]:
+            with self.subTest(prompt=prompt):
+                result = self.run_script("route.py", prompt, "--json", "--no-receipt")
+                selected = {w["id"]: w for w in json.loads(result.stdout)["workflows"]
+                            if w["role"] == "selected"}
+                study = selected["reservoir-to-facility-screening-agent"]
+                skills = [s["id"] for s in study["required_skills"]]
+                self.assertEqual(renderer in skills, expected)
+                if expected:
+                    self.assertNotIn("plant-layout-study", selected)
+                    for name in ("neqsim-engineering-3d-illustration",
+                                 "neqsim-subsea-3d-illustration",
+                                 "neqsim-well-trajectory-anticollision"):
+                        self.assertLess(skills.index(name), skills.index(renderer))
+
     def test_design_files_feed_layout_then_illustration(self):
         result = self.run_script(
             "route.py", "lag en 3D modell av prosessen", "--json", "--no-receipt"

@@ -22,9 +22,27 @@ It uses the catalog in this package and needs no network. It prints the matching
 Skip routing for a single flash, a property table, a fluid-library lookup or a question about the plugin itself. When in doubt, route: it costs one command.
 
 
+## Reservoir to topside in 3D
+
+For one continuous view from the reservoir through the well, flowline and
+riser to the inlet separator, use `neqsim-reservoir-to-topside-3d-illustration`.
+Use Python 3.11+ and the matching community pack. Include the `src` directories
+of the selected renderer, subsea illustration, engineering illustration and
+well trajectory packages on PYTHONPATH. The session catalog alone contains
+links to these packages. Use solved results and label synthetic data and
+assumed geometry. Keep the pressure and temperature labels tied to the same run.
+
+On memory-limited hosts, save the solved results first, then render them in a
+separate process. Call `illustration_set` once per view with `views=(view,)`,
+a separate output folder and `RenderSettings(width=1280, height=800,
+supersample=1, shadow_resolution=640)` from `reservoir_to_topside_3d.views`.
+Review each verdict before presenting the pictures.
+
 ## Choose the MCP calculation engine
 
 Use `--mode stable` for the latest stable release. When the user asks for recent fixes, unreleased functionality, development or master, use `--mode development`. Pass the same flag to each discovery and calculation command. Development downloads and executes the official NeqSim master build using Git, Python 3.10+ and a JDK 21+ with the Maven wrapper. If the host refuses the GitHub API, the master commit is read with `git ls-remote`. If the wrapper cannot start, an installed `mvn` builds the same source. Report either message. The first build can take minutes. A new invocation rechecks master and reuses the checked runner for the same commit. For a study use one batch or keep one server running. Report the returned tag or commit and SHA-256. Never combine results across revisions without telling the user. Check tool availability and schema on that runner.
+
+**Direct Python follows the mode.** In development mode, never import `neqsim` from the wheel for the user's own calculation: that runs the older JAR inside the wheel. Start the script with `python scripts/python_engine.py --mode development my_study.py`. In a kernel, put this folder's `scripts` on `sys.path` and call `from python_engine import start; jneqsim, identity = start("development")` before anything imports `neqsim`. It uses the same built JAR as the MCP server, checks which JAR the classes came from and prints the commit and SHA-256. `from neqsim import jneqsim` works afterwards. Install `JPype1` (the wheel brings it). If it fails, report it and stop. Do not fall back to the wheel. `flash.py`, `library.py` and `pfd_preview.py` keep their own pinned engine, so do not start them this way.
 
 These modes require network access. If selection or startup fails, report the failure and stop. Do not substitute the Python wheel or another server. Historical replay, library validation and the existing unqualified commands use their original runtime contract. The modes select MCP only.
 
@@ -73,7 +91,7 @@ Use a tool when it covers the requested calculation **and** the required model, 
 
 **JSON or direct Java.** Keep the process definition as JSON; it is what you save and share. Each `--call` starts a new Java process, so never loop over it. For several cases use `--batch` or one `open_session` block. When you change an input and rerun one model many times (rate or setting sweeps, searching for a limit), load the JSON once in Python/JPype or Java and reuse the solved `ProcessSystem`, then confirm the final case with `runProcess`, because the library version can differ from the server's. The data and policy rules above still apply, and `NEQSIM_REQUIRE_MCP=1` rules out the direct route.
 
-For the direct route, install `neqsim==3.32.0` in the session environment. The Python wheel supplies the Java library. A fresh Python process starts the JVM on importing `from neqsim import jneqsim`. Use `scripts/flash.py` as an executable example. It uses the same feed and conditions as the MCP example and also checks component balances. For example, to obtain component fugacity coefficients beyond the fields returned by the pinned MCP flash tool, use the direct script’s per-phase `fugacity_coefficients`. Construct the user's actual fluid and model separately and reuse one JVM within a study or sweep. When no execution route is available, label any generated example as unexecuted.
+For the direct route without a mode, install `neqsim==3.32.0` in the session environment. The Python wheel supplies the Java library. A fresh Python process starts the JVM on importing `from neqsim import jneqsim`. Use `scripts/flash.py` as an executable example. It uses the same feed and conditions as the MCP example and also checks component balances. For example, to obtain component fugacity coefficients beyond the fields returned by the pinned MCP flash tool, use the direct script’s per-phase `fugacity_coefficients`. Construct the user's actual fluid and model separately and reuse one JVM within a study or sweep. When no execution route is available, label any generated example as unexecuted.
 
 ## Help, the manual and feedback
 
@@ -236,6 +254,17 @@ Never infer missing values or publish a case to an external viewer. Label a save
 run time and regenerate both views after a change.
 
 ## Lab reports and constrained studies
+
+For PVT experiments on a characterized oil, check the selected runner with
+`python scripts/mcp_stdio.py --mode development --describe runPVT`. If the
+`pvtJson` description advertises inline `e300`, pass the complete
+`characterizeFluid` result's `data.e300` string as `pvtJson.e300`. Omit
+`components`, `model` and `mixingRule`. Specify `experiment`, `temperature_C`
+and `pressure_bara` explicitly. Check saturation pressure against `after.pbBara`
+at the characterization temperature before running further experiments.
+Keep the deck in approved storage. Phase percentages cannot reconstruct
+the characterized feed. If the selected mode lacks this input, explain the
+limitation and ask before changing modes.
 
 `characterizeFluid` needs a bubble point. In 3.32.0 it fails for gases and gas condensates ("no bubble point exists"), and the fluid library's `-uncharacterized` gas files cannot go through it. Route the task first (Step 0), then use the local Pedersen route in `references/lab-to-e300.md`. Keep molar masses as measured and report which parameters were measured, assumed or tuned, with a hold-out check.
 

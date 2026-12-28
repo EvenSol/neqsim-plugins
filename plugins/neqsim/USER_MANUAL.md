@@ -6,7 +6,7 @@
 
 This manual is for people who use the plugin by talking to an assistant (Claude, ChatGPT, Copilot or Codex). You do not run commands yourself. The manual shows what to ask and distinguishes the original NeqSim 3.32.0 examples from the calculation gallery replayed on the pinned MCP server. Numbers and figures are labeled with their execution basis.
 
-Plugin 0.1.20 · NeqSim 4.0.0-alpha.1 replay server · direct Python wheel 3.32.0. The original examples and illustrations are from 3.32.0; the separate gallery replay below uses the pinned server. Your numbers can differ.
+Plugin 0.1.21 · NeqSim 4.0.0-alpha.1 replay server · direct Python wheel 3.32.0. The original examples and illustrations are from 3.32.0; the separate gallery replay below uses the pinned server. Your numbers can differ.
 
 Ask “Use stable mode” for the latest non-prerelease or “Use development mode and report the NeqSim commit” for recent master changes. Both modes check GitHub at launch. Development builds the official source locally with Git and JDK 21+, then reuses the runner until master changes. A build can take several minutes. Keep related cases in one session or batch. These choices affect MCP calculations only.
 
@@ -449,7 +449,13 @@ When a process uses an E300 fluid file, the plugin stores the process and the fl
 
 ## 10. Find a NeqSim workflow
 
-NeqSim and its community publish agents and skills for specific studies: PVT, flow assurance, process design, field development, safety and more. The plugin carries an index of 149 agents and 325 skills.
+NeqSim and its community publish agents and skills for specific studies: PVT, flow assurance, process design, field development, safety and more. The plugin carries an index of 149 agents and 326 skills.
+
+> Show a 3D illustration from reservoir to topside with the well, flowline, riser and inlet separator. Label solved pressures and temperatures and identify assumed geometry.
+
+The joined view needs Python 3.11 or newer. Use the full community pack for
+the rendering code and its dependencies. Use the subsea workflow for a
+multi-well layout and the reservoir grid viewer for a simulation grid.
 
 > Which NeqSim agent and skill should I use for a PVT laboratory report?
 
