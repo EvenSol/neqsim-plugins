@@ -192,6 +192,8 @@ def index_public_pack(session, full, rows, excluded):
         "sources.json", "neqsim/plugin.json", "neqsim-community/plugin.json",
         "neqsim/mcp.json", "neqsim/servers/NeqsimMcpLauncher.java",
         "neqsim/servers/neqsim-mcp-server.properties",
+        "neqsim/servers/mcp_stdio.py", "neqsim/servers/mcp_session.py",
+        "neqsim/servers/runner_modes.py",
     ]
     for row in rows:
         if row["repo"] == "neqsim-community-agents" and row["id"] in excluded:
@@ -386,6 +388,10 @@ def build(args, repos):
         ):
             path.write_text(json.dumps(catalog, indent=2) + "\n", encoding="utf-8")
         shutil.copy2(REFERENCES / "sources.json", full / "sources.json")
+        # Optional Python stdio entry point for hosts that select a moving runner.
+        for filename in ("mcp_stdio.py", "mcp_session.py", "runner_modes.py"):
+            shutil.copy2(session / "skills/neqsim/scripts" / filename,
+                         full / "neqsim/servers" / filename)
         index_public_pack(session, full, rows, excluded)
         zip_tree(session, stage / "neqsim.zip")
         zip_tree(full, stage / "neqsim-public-packs.zip")

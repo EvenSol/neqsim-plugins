@@ -22,16 +22,22 @@ It uses the catalog in this package and needs no network. It prints the matching
 Skip routing for a single flash, a property table, a fluid-library lookup or a question about the plugin itself. When in doubt, route: it costs one command.
 
 
+## Choose the MCP calculation engine
+
+Use `--mode stable` for the latest stable release. When the user asks for recent fixes, unreleased functionality, development or master, use `--mode development`. Pass the same flag to each discovery and calculation command. Development downloads and executes the official NeqSim master build using Git, Python 3.10+ and a JDK 21+ with the Maven wrapper. The first build can take minutes. A new invocation rechecks master and reuses the checked runner for the same commit. For a study use one batch or keep one server running. Report the returned tag or commit and SHA-256. Never combine results across revisions without telling the user. Check tool availability and schema on that runner.
+
+These modes require network access. If selection or startup fails, report the failure and stop. Do not substitute the Python wheel or another server. Historical replay, library validation and the existing unqualified commands use their original runtime contract. The modes select MCP only.
+
 Start the official Java MCP server **inside the current Claude, ChatGPT, Codex or Copilot execution environment first**, even when a hosted connector is visible. Reuse the session-local stdio server. If the requested operation needs the full API or startup is unavailable, prefer local Python/JPype or Java with the exact same case, respecting host policy. Never forward inputs automatically. Only use a hosted connector when explicitly authorized for the data and endpoint. If no route is available, return unexecuted instructions. Do not bypass policy denials, retry failed calculations as successes or disclose credentials. With Java 21 and Python 3.12 available, use the following commands from the skill directory. When the Python MCP SDK is absent, the local router uses the bundled standard-library client. Install `mcp==1.29.0` in a session virtual environment for the asynchronous SDK and multi-call studies.
 
 ```sh
-python scripts/mcp_stdio.py --list
-python scripts/mcp_stdio.py --describe runFlash
-python scripts/local_first.py runFlash < references/methane-water.json
-python scripts/mcp_stdio.py --batch runFlash < cases.json
+python scripts/mcp_stdio.py --mode stable --list
+python scripts/mcp_stdio.py --mode stable --describe runFlash
+python scripts/local_first.py --mode stable runFlash < references/methane-water.json
+python scripts/mcp_stdio.py --mode stable --batch runFlash < cases.json
 ```
 
-In PowerShell, or any shell without `<`, give the arguments file with `--input FILE` in place of `< FILE`, for example `python scripts/local_first.py runFlash --input references/methane-water.json`. Use `python3` or `py` where `python` is not the interpreter.
+In PowerShell, or any shell without `<`, give the arguments file with `--input FILE` in place of `< FILE`, for example `python scripts/local_first.py --mode stable runFlash --input references/methane-water.json`. Use `python3` or `py` where `python` is not the interpreter.
 
 For a sweep or several cases of one tool, put the argument objects in one JSON array and use `--batch`. It starts Java once, sends each case once and prints one response per line in input order. The scripts locate their own directory, so they also run where the host sets `PYTHONSAFEPATH=1`. The SDK route is used only with the tested `mcp` 1.x. With no SDK or another major version preinstalled, the router uses the bundled client. The MCP route needs no Python packages. When a command cannot start, run `python scripts/mcp_stdio.py --doctor`. It reports Java and its version, the cached runner, the installed wheel and `next_steps`, and exits 0 only when the MCP route is ready. Tell the user what is missing and what you did not run. Never present an example value as a result.
 

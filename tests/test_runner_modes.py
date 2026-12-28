@@ -1,0 +1,91 @@
+"""Offline checks for the two moving MCP channels."""
+import hashlib
+import io
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plugins/neqsim/skills/neqsim/scripts"))
+import runner_modes as modes
+sys.path.pop(0)
+
+
+class RunnerModes(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.cache = Path(temp.name)
+        env = patch.dict(os.environ, NEQSIM_MCP_VERSION="", NEQSIM_MCP_JAR="", NEQSIM_OFFLINE="")
+        env.start()
+        self.addCleanup(env.stop)
+        self.release = dict(
+            draft=False, prerelease=False, tag_name="v4.1.0",
+            assets=[dict(name="neqsim-mcp-server-4.1.0-runner.jar",
+                         digest="sha256:" + hashlib.sha256(b"test").hexdigest())],
+        )
+
+    def test_stable_checks_digest_before_install_and_rechecks_cache(self):
+        with patch.object(modes, "metadata", return_value=self.release), patch.object(
+            modes, "urlopen", side_effect=[io.BytesIO(b"test"), io.BytesIO(b"wrong")]
+        ) as download:
+            jar, info = modes.resolve("stable", self.cache)
+            self.assertEqual(info["tag"], "v4.1.0")
+            self.assertEqual(modes.resolve("stable", self.cache)[0], jar)
+            download.assert_called_once()
+            jar.write_bytes(b"damaged")
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                modes.resolve("stable", self.cache)
+            self.assertEqual(jar.read_bytes(), b"damaged")
+
+    def test_reject_unpublished_or_ambiguous_release(self):
+        for change in [dict(draft=True), dict(prerelease=True), dict(assets=[]),
+                       dict(assets=self.release["assets"] * 2), dict(tag_name="v4.0.0-beta")]:
+            with patch.object(modes, "metadata", return_value={**self.release, **change}):
+                with self.assertRaises(ValueError):
+                    modes.resolve("stable", self.cache)
+
+    def test_master_changes_and_corrupted_build(self):
+        def build(root, commit):
+            jar = root / "test.jar"
+            jar.write_text(commit)
+            return jar
+
+        with patch.object(modes, "metadata") as api, patch.object(
+            modes, "build_master", side_effect=build
+        ) as builder:
+            api.return_value = {"sha": "a" * 40}
+            original, info = modes.resolve("development", self.cache)
+            self.assertEqual(info["commit"], "a" * 40)
+            self.assertEqual(modes.resolve("development", self.cache)[0], original)
+            builder.assert_called_once()
+            api.return_value = {"sha": "b" * 40}
+            new, info = modes.resolve("development", self.cache)
+            self.assertNotEqual(new, original)
+            self.assertEqual(builder.call_count, 2)
+            new.write_bytes(b"damaged")
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                modes.resolve("development", self.cache)
+
+    def test_no_other_runner_on_failure(self):
+        with patch.object(modes, "metadata", return_value={"sha": "a" * 40}), patch.object(
+            modes, "build_master", side_effect=RuntimeError("failed")
+        ):
+            with self.assertRaisesRegex(RuntimeError, "failed"):
+                modes.resolve("development", self.cache)
+            self.assertEqual(list(self.cache.iterdir()), [])
+
+    def test_no_silent_override_or_stale_offline_selection(self):
+        with patch.object(modes, "metadata") as request:
+            for key in ("NEQSIM_MCP_JAR", "NEQSIM_OFFLINE", "NEQSIM_MCP_VERSION"):
+                with patch.dict(os.environ, {key: "1"}):
+                    for mode in modes.MODES:
+                        with self.assertRaises(ValueError):
+                            modes.resolve(mode, self.cache)
+            request.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,3 +1,12 @@
+# NeqSim plugin 0.1.19
+
+Choose stable or development for local MCP calculations. Stable checks the
+latest non-prerelease runner against GitHub's asset digest. Development builds
+the current NeqSim master and checks the packaged classes before caching the
+runner. Both report the runner identity and stop on selection failure.
+The session and public packs include the Python stdio entry point. Existing
+replay commands, Java launcher and direct Python calculations are unchanged.
+
 # NeqSim plugin 0.1.18
 
 The session and public packs now share 149 agents and 325 skills from NeqSim
