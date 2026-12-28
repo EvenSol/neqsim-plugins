@@ -1,0 +1,57 @@
+name: Exercise stable and development MCP runners
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/runner-modes.yml
+      - plugins/neqsim/skills/neqsim/scripts/runner_modes.py
+      - plugins/neqsim/skills/neqsim/scripts/local_first.py
+      - plugins/neqsim/skills/neqsim/scripts/mcp_stdio.py
+  pull_request:
+    paths:
+      - .github/workflows/runner-modes.yml
+      - plugins/neqsim/skills/neqsim/scripts/runner_modes.py
+      - plugins/neqsim/skills/neqsim/scripts/local_first.py
+      - plugins/neqsim/skills/neqsim/scripts/mcp_stdio.py
+permissions:
+  contents: read
+jobs:
+  flash:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [stable, development]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Run methane and water CPA flash through the selected runner
+        working-directory: plugins/neqsim/skills/neqsim
+        env:
+          MODE: ${{ matrix.mode }}
+          MAVEN_OPTS: -Xmx4g
+        run: |
+          python -IS scripts/local_first.py --mode "$MODE" runFlash --input references/methane-water.json > result.json
+          python - <<'PY'
+          import json, os
+          with open("result.json") as f:
+              result = json.load(f)
+          identity = result["runner"]
+          print(identity)
+          assert identity["mode"] == os.environ["MODE"]
+          assert identity["commit" if identity["mode"] == "development" else "tag"]
+          assert result["route"] == "local-stdio" and not result["failed"]
+          answer = json.loads(result["response"]["content"][0]["text"])
+          assert answer["status"] == "success"
+          assert set(answer["flash"]["phases"]) == {"gas", "aqueous"}
+          PY
