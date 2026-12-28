@@ -138,6 +138,34 @@ class UserFacingPages(unittest.TestCase):
             self.assertEqual(re.search(r"^name: (.+)$", header, re.M).group(1), folder)
             self.assertRegex(header, r"(?m)^description: .{40,}$")
 
+    def test_manual_version_matches_manifest(self):
+        import re
+
+        manifest = json.loads((PLUGIN / "plugin.json").read_text(encoding="utf-8"))
+        manual = (PLUGIN / "USER_MANUAL.md").read_text(encoding="utf-8")
+        version = re.search(r"(?m)^Plugin (\S+) · NeqSim ", manual)
+        self.assertIsNotNone(version, "manual must name the plugin release")
+        self.assertEqual(version.group(1), manifest["version"])
+
+    def test_gallery_replay_keeps_versioned_evidence(self):
+        import re
+
+        gallery = ROOT / "docs/calculation-gallery"
+        source = (PLUGIN / "skills/neqsim/scripts/mcp_session.py").read_text(encoding="utf-8")
+
+        release = re.search(r'(?m)^RELEASE = "([^"]+)"', source).group(1)
+        digest = re.search(r'(?m)^SHA256 = "([^"]+)"', source).group(1)
+        data = json.loads((gallery / f"replay-{release}.json").read_text(encoding="utf-8"))
+        self.assertEqual(data["provenance"]["runner_release"], release)
+        self.assertEqual(data["provenance"]["runner_sha256"], digest)
+        self.assertEqual(set(data["wall_seconds"]), {"flash", "envelope", "compression", "models",
+                                                     "pipeline", "relief", "dynamic"})
+        self.assertEqual(len(data["checks"]), 9)
+        self.assertTrue(all(entry["passed"] for entry in data["checks"]))
+        self.assertIn(f"replay-{release}.json", (PLUGIN / "USER_MANUAL.md").read_text(encoding="utf-8"))
+        self.assertIn("not a chat conversation", data["provenance"]["client"])
+        self.assertTrue((gallery / "results.json").is_file(), "historical results must remain")
+
     def test_manual_links_and_figures_resolve(self):
         import re
 

@@ -117,7 +117,10 @@ def load_process(case):
 
 
 def fluid_model(process):
-    return (process.get("fluid") or {}).get("model", "?")
+    if process.get("fluid"):
+        return process["fluid"].get("model", "?")
+    models = {fluid.get("model", "?") for fluid in (process.get("fluids") or {}).values()}
+    return " / ".join(sorted(models)) if models else "?"
 
 
 def unit_types(process):
@@ -485,7 +488,7 @@ def cmd_run(args):
         notes = trend_check(data) if data else []
         print_summary(summary)
         if notes:
-            print("\nTREND CHECK, read before using this result (temporary check, NeqSim 3.32.0):")
+            print("\nTREND CHECK, read before using this result:")
             for n in notes:
                 print(f"  - {n}")
         if data.get("highPressureTrip"):
