@@ -449,6 +449,12 @@ def read_replay(replay, case, expected_sha256=None, trial=None, *, request_diges
     return saved["results"], digest
 
 
+def runtime_identity(case, role):
+    """Identify the validated source or the engine used for this calculation."""
+    key = "loaded_runtime_sha256" if case["route"] == "local-jpype" else "runner_sha256"
+    return {f"{role}_engine": case["engine"], f"{role}_jar_sha256": case[key]}
+
+
 def attachment_receipt(source, digest, trial, request_digest):
     """Call only after read_replay, which requires the original SHA for a trial."""
     if trial is None:
@@ -457,6 +463,7 @@ def attachment_receipt(source, digest, trial, request_digest):
         "operation": "attachment_checked",
         "executed": False,
         "replayed": False,
+        **runtime_identity(source, "source"),
         "source_route": source["route"],
         "artifact_sha256": digest,
         "trial": trial,
@@ -552,6 +559,8 @@ def run(
         "operation": "verified" if replay else "captured",
         "route": case["route"] if replay else source["route"],
         "source_route": source["route"],
+        **runtime_identity(source, "source"),
+        **runtime_identity(case if replay else source, "execution"),
         "fallback_reason": source.get("fallback_reason"),
         "artifact_sha256": digest,
         "transfer_checked": expected_sha256 is not None,

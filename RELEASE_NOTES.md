@@ -1,3 +1,17 @@
+# NeqSim plugin 0.1.18
+
+The session and public packs now share 149 agents and 325 skills from NeqSim
+8cd5fd6, Community Agents 917fa83 and Community Skills 625e3fb. The catalog
+uses the new neqsim-java-rules skill in place of neqsim-java8-rules.
+
+Try “Design a 3D process plant”, “Check an onshore pipeline hydrotest” or
+“Edit my engineering report”. Each request selects a specialist and its
+required skills. A simple 3D illustration still uses the illustration workflow.
+
+The published MCP runner remains 4.0.0-alpha.1 and the Python wheel remains
+3.32.0. Check method availability before using a workflow that depends on
+newer NeqSim code. Replace both packs together to keep source revisions aligned.
+
 # NeqSim plugin 0.1.17
 
 This update moves the MCP server to NeqSim 4.0.0-alpha.1, a prerelease. The Python wheel stays at 3.32.0, because no 4.0.0 wheel is published. The workflow catalog and source revisions are the same as in 0.1.16.

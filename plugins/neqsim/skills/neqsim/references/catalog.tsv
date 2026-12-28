@@ -56,6 +56,7 @@ agent	gas-quality	neqsim	.github/agents/gas-quality.agent.md
 agent	gas-treatment-agent	neqsim-community-agents	agents/gas-treatment-agent/AGENT.md
 agent	gas-turbine-screening-agent	neqsim-community-agents	agents/gas-turbine-screening-agent/AGENT.md
 agent	heat-exchanger-condition-agent	neqsim-community-agents	agents/heat-exchanger-condition-agent/AGENT.md
+agent	human-writing-agent	neqsim-community-agents	agents/human-writing-agent/AGENT.md
 agent	hydrate-screening-agent	neqsim-community-agents	agents/hydrate-screening-agent/AGENT.md
 agent	installation-weather-agent	neqsim-community-agents	agents/installation-weather-agent/AGENT.md
 agent	jv-cost-control-agent	neqsim-community-agents	agents/jv-cost-control-agent/AGENT.md
@@ -73,6 +74,7 @@ agent	network-energy-systems	neqsim	.github/agents/network-energy-systems.agent.
 agent	noise-assessment-agent	neqsim-community-agents	agents/noise-assessment-agent/AGENT.md
 agent	notebook-example	neqsim	.github/agents/notebook-example.agent.md
 agent	olga-simulation-agent	neqsim-community-agents	agents/olga-simulation-agent/AGENT.md
+agent	onshore-pipeline-design-agent	neqsim-community-agents	agents/onshore-pipeline-design-agent/AGENT.md
 agent	optimize	neqsim	.github/agents/optimize.agent.md
 agent	optimize-processmodel	neqsim	.github/agents/optimize-processmodel.agent.md
 agent	paperlab	neqsim	.github/agents/paperlab.agent.md
@@ -87,6 +89,7 @@ agent	plant-layout-review	neqsim	.github/agents/plant-layout-review.agent.md
 agent	plant-layout-study	neqsim	.github/agents/plant-layout-study.agent.md
 agent	process-engineer-agent	neqsim-community-agents	agents/process-engineer-agent/AGENT.md
 agent	process-model	neqsim	.github/agents/process-model.agent.md
+agent	process-plant-3d-design-agent	neqsim-community-agents	agents/process-plant-3d-design-agent/AGENT.md
 agent	process-safety-agent	neqsim-community-agents	agents/process-safety-agent/AGENT.md
 agent	process-safety-study-agent	neqsim-community-agents	agents/process-safety-study-agent/AGENT.md
 agent	process-scale	neqsim	.github/agents/process-scale.agent.md
@@ -272,7 +275,7 @@ skill	neqsim-in-writing	neqsim	.github/skills/neqsim-in-writing/SKILL.md
 skill	neqsim-input-validation	neqsim	.github/skills/neqsim-input-validation/SKILL.md
 skill	neqsim-integrated-production-and-lifecycle	neqsim	.github/skills/neqsim-integrated-production-and-lifecycle/SKILL.md
 skill	neqsim-integrated-well-planning	neqsim-community-skills	skills/subsurface/neqsim-integrated-well-planning/SKILL.md
-skill	neqsim-java8-rules	neqsim	.github/skills/neqsim-java8-rules/SKILL.md
+skill	neqsim-java-rules	neqsim	.github/skills/neqsim-java-rules/SKILL.md
 skill	neqsim-jet-fire-radiation-screening	neqsim-community-skills	skills/safety/neqsim-jet-fire-radiation-screening/SKILL.md
 skill	neqsim-jurisdiction-regulatory-basis	neqsim	.github/skills/neqsim-jurisdiction-regulatory-basis/SKILL.md
 skill	neqsim-jurisdiction-regulatory-basis	neqsim-community-skills	skills/engineering-data/neqsim-jurisdiction-regulatory-basis/SKILL.md
@@ -299,6 +302,7 @@ skill	neqsim-noise-screening	neqsim-community-skills	skills/process/neqsim-noise
 skill	neqsim-norwegian-continental-shelf-data	neqsim-community-skills	skills/field-development/neqsim-norwegian-continental-shelf-data/SKILL.md
 skill	neqsim-notebook-patterns	neqsim	.github/skills/neqsim-notebook-patterns/SKILL.md
 skill	neqsim-olga-multiphase-simulator	neqsim-community-skills	skills/flow-assurance/neqsim-olga-multiphase-simulator/SKILL.md
+skill	neqsim-onshore-pipeline-design	neqsim-community-skills	skills/process/neqsim-onshore-pipeline-design/SKILL.md
 skill	neqsim-open-incident-data	neqsim-community-skills	skills/safety/neqsim-open-incident-data/SKILL.md
 skill	neqsim-open-marine-constraints	neqsim-community-skills	skills/subsea/neqsim-open-marine-constraints/SKILL.md
 skill	neqsim-operational-risk-and-safety-validation	neqsim	.github/skills/neqsim-operational-risk-and-safety-validation/SKILL.md
@@ -329,6 +333,7 @@ skill	neqsim-pressure-drop-screening	neqsim-community-skills	skills/process/neqs
 skill	neqsim-process-extraction	neqsim	.github/skills/neqsim-process-extraction/SKILL.md
 skill	neqsim-process-model-lifecycle	neqsim-community-skills	skills/process/neqsim-process-model-lifecycle/SKILL.md
 skill	neqsim-process-modeling	neqsim	.github/skills/neqsim-process-modeling/SKILL.md
+skill	neqsim-process-plant-3d-design	neqsim-community-skills	skills/process/neqsim-process-plant-3d-design/SKILL.md
 skill	neqsim-process-safety	neqsim	.github/skills/neqsim-process-safety/SKILL.md
 skill	neqsim-process-safety-study	neqsim-community-skills	skills/safety/neqsim-process-safety-study/SKILL.md
 skill	neqsim-process-scale	neqsim	.github/skills/neqsim-process-scale/SKILL.md

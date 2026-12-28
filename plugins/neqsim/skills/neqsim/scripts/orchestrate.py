@@ -19,6 +19,13 @@ CARBON = r"(?:CO[2₂]|carbon dioxide|CCS)"
 TRANSPORT = r"(?:transport(?:ation)?|pipelines?)"
 ROLES = {
     "pvt-agent": (r"\b(pvt|flash|fluid|composition|phase)\b", (), "checked fluid"),
+    # A core agent. Dry gas seal systems only: labyrinth seals have their own workflow.
+    "rotating-equipment": (
+        r"\b(?:dry[- ]gas[- ]seals?|seal[- ]gas|compressor (?:shaft )?seals?|"
+        r"(?:primary|secondary)[- ]seal vent)\b",
+        (),
+        "seal system evidence and limits for review",
+    ),
     "fluid-characterization-agent": (
         r"\b(?:plus[- ]fraction|heavy[- ]end|whitson (?:gamma|split)|"
         r"(?:pvt|fluid) (?:lab |laboratory )?reports?|contaminated (?:pvt |fluid )?samples?|"
@@ -85,6 +92,25 @@ ROLES = {
         ("mechanical-design",),
         "Use equipment.json to prepare layout.json with matching tags, positions and clearances.",
     ),
+    "process-plant-3d-design-agent": (
+        r"\b(?:3[ -]?d (?:process )?plant (?:concept )?design|"
+        r"(?:process )?plant 3[ -]?d (?:concept )?design|"
+        r"design (?:a |the )?(?:modular )?3[ -]?d (?:process )?plant|"
+        r"3[ -]?d[ -]?design av (?:et )?prosessanlegg)\b",
+        ("plant-layout-study",),
+        "Use the tagged model and layout to prepare a 3D concept, registers and gaps for review.",
+    ),
+    "onshore-pipeline-design-agent": (
+        r"\b(?:onshore (?:gas |oil )?pipelines?|landbasert(?:e)? rørledning(?:er)?)\b",
+        (),
+        "Record route sources and design scenarios. Check native method availability before computing.",
+    ),
+    "human-writing-agent": (
+        r"\b(?:edit|polish|proofread|rewrite) (?:the |my |this )?"
+        r"(?:english |engineering |technical )?(?:draft|report|manuscript|paper)\b",
+        (),
+        "Preserve technical findings, uncertainties and safety wording in the edited draft.",
+    ),
     "engineering-3d-illustration-agent": (
         (
             r"\b(?:3[ -]?d[ -]?(?:model(?:l|s)?|illustration|illustrasjon)|"
@@ -145,7 +171,8 @@ def plan(request, refs=REFS):
         wanted.add("pvt-agent")
     # Specialist screening is not a request to optimize production.
     screening = {"hydrate-screening-agent", "flow-assurance-engineer-agent",
-                 "artificial-lift-agent", "ccs-transport-agent", "teg-dehydration-agent"}
+                 "artificial-lift-agent", "ccs-transport-agent", "teg-dehydration-agent",
+                 "rotating-equipment"}
     if wanted & screening and not re.search(r"optim|constraint|capacity|bottleneck", request, re.I):
         wanted.discard("production-optimization-agent")
     if "hydrate-screening-agent" in wanted:
@@ -155,6 +182,11 @@ def plan(request, refs=REFS):
             "process-study-report",
         } and not re.search(r"pfd|process report", request, re.I):
             wanted.discard("process-study-report")
+    # "Compressor" and "export" name the machine here, not a process study.
+    if "rotating-equipment" in wanted and not re.search(
+        r"process|separator|separation|plant", request, re.I
+    ):
+        wanted.discard("process-engineer-agent")
     specialist = "fluid-characterization-agent"
     if specialist in wanted:
         # A fluid report belongs to the PVT specialist. Do not schedule a
@@ -189,7 +221,9 @@ def plan(request, refs=REFS):
             dependencies = list(result)
         for dep in dependencies:
             add(dep)
-        repo = CORE if name in {"mechanical-design", "plant-layout-study", "process-study-report"} else AGENTS
+        repo = CORE if name in {
+            "mechanical-design", "plant-layout-study", "process-study-report", "rotating-equipment"
+        } else AGENTS
         selected = registry.resolve(repo, "agent", name)
         result[name] = {
             **compact(selected["workflow"]),
