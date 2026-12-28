@@ -117,7 +117,10 @@ def load_process(case):
 
 
 def fluid_model(process):
-    return (process.get("fluid") or {}).get("model", "?")
+    if process.get("fluid"):
+        return process["fluid"].get("model", "?")
+    models = {fluid.get("model", "?") for fluid in (process.get("fluids") or {}).values()}
+    return " / ".join(sorted(models)) if models else "?"
 
 
 def unit_types(process):
