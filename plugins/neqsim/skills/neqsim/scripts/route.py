@@ -68,6 +68,7 @@ def search(registry, request, top):
     match has rare words, and not only words such as gas or pressure. `named` tells that
     a rare word is in the name, so that the workflow is about that subject.
     """
+    request = orchestrate.routing_text(request)
     # "Natural" says nothing here, but few descriptions have it. A trace component is not the subject.
     request = re.sub(r"\bnatural gas\b", "gas", request, flags=re.IGNORECASE)
     request = re.sub(r"\btraces? (?:of )?\w+", "", request, flags=re.IGNORECASE)
