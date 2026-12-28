@@ -77,6 +77,31 @@ class RunnerModes(unittest.TestCase):
                 modes.resolve("development", self.cache)
             self.assertEqual(list(self.cache.iterdir()), [])
 
+    def test_refused_api_reads_master_with_git(self):
+        refused = OSError("HTTP Error 403: Forbidden")
+        with patch.object(modes, "metadata", side_effect=refused), patch.object(
+            modes.subprocess, "check_output", return_value="c" * 40 + "\trefs/heads/master\n"
+        ) as git:
+            self.assertEqual(modes.master_commit(), "c" * 40)
+            self.assertEqual(git.call_args.args[0][:2], ["git", "ls-remote"])
+            with self.assertRaisesRegex(OSError, "403"):
+                modes.resolve("stable", self.cache)
+        with patch.object(modes, "metadata", side_effect=refused), patch.object(
+            modes.subprocess, "check_output", return_value=""
+        ), self.assertRaisesRegex(ValueError, "Invalid NeqSim master commit"):
+            modes.resolve("development", self.cache)
+
+    def test_installed_maven_only_when_the_wrapper_cannot_start(self):
+        wrapper = str(self.cache / ("mvnw.cmd" if os.name == "nt" else "mvnw"))
+        for code, installed, expected in [(0, "mvn", wrapper), (1, "mvn", "mvn"), (1, None, wrapper)]:
+            with patch.object(modes.subprocess, "run") as probe, patch.object(
+                modes.shutil, "which", return_value=installed
+            ):
+                probe.return_value.returncode = code
+                self.assertEqual(modes.maven_command(self.cache), expected)
+                probe.assert_called_once()
+                self.assertEqual(probe.call_args.args[0], [wrapper, "-v"])
+
     def test_no_silent_override_or_stale_offline_selection(self):
         with patch.object(modes, "metadata") as request:
             for key in ("NEQSIM_MCP_JAR", "NEQSIM_OFFLINE", "NEQSIM_MCP_VERSION"):
