@@ -11,6 +11,8 @@ streams, a legend and a title block, as PNG and SVG. `library.py` calls it after
 The engineering stays in NeqSim: this script fetches the pinned `devtools` once (about 12 MB,
 sparse), runs `process-report --no-word` on the process JSON and copies the PFD sheet out.
 The sheet is a DRAFT and carries the report's own "basis not confirmed" label.
+The report reuses a configured or cached MCP runner through JPype when available. If the
+runner is absent, the preview reports which Python wheel it falls back to.
 
 Set NEQSIM_OFFLINE=1 to stop it fetching, NEQSIM_DEVTOOLS to use a checkout you already have,
 and NEQSIM_PREVIEW=0 to turn the preview off in `library.py`.
@@ -23,12 +25,30 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+
+from mcp_session import OfflineRunnerMissing, RELEASE, WHEEL_RELEASE, resolve_jar
 
 SKILL = Path(__file__).resolve().parents[1]
 REPO = "https://github.com/equinor/neqsim"
-NEEDED = ("docx", "matplotlib", "fitz", "openpyxl", "yaml")
-PIP = "pip install python-docx matplotlib pymupdf openpyxl pyyaml"
+NEEDED = ("docx", "matplotlib", "fitz", "openpyxl", "yaml", "jpype")
+PIP = "pip install python-docx matplotlib pymupdf openpyxl pyyaml JPype1"
+# process-report accepts the jneqsim bridge. Bind it to the selected JAR in the
+# report subprocess before any toolkit import can load classes from the wheel.
+RUN_REPORT_ON_JAR = """\
+import runpy
+import sys
+from types import ModuleType
+import jpype
+
+jpype.startJVM(classpath=[sys.argv[1]], convertStrings=False)
+bridge = ModuleType("jneqsim")
+bridge.neqsim = jpype.JPackage("neqsim")
+sys.modules["jneqsim"] = bridge
+sys.argv = sys.argv[2:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
 
 
 def pinned_revision():
@@ -85,6 +105,25 @@ def missing_packages():
     return [m for m in NEEDED if importlib.util.find_spec(m) is None]
 
 
+def preview_runtime():
+    """Return the report command prefix and a concise runtime diagnostic."""
+    try:
+        jar = resolve_jar(allow_download=False)
+    except OfflineRunnerMissing:
+        try:
+            wheel = version("neqsim")
+        except PackageNotFoundError as error:
+            raise RuntimeError("No cached MCP runner and no NeqSim Python wheel is installed.") from error
+        relation = "the older " if wheel == WHEEL_RELEASE else "the "
+        return [sys.executable], [
+            f"Preview is using {relation}NeqSim Python wheel {wheel}. "
+            f"MCP runner {RELEASE} is unavailable in the cache."
+        ]
+    return [sys.executable, "-c", RUN_REPORT_ON_JAR, str(jar)], [
+        f"Preview runtime: {jar.name}."
+    ]
+
+
 def preview(process, out_dir, name, colour=True, timeout=900):
     """Make `<name>-pfd.png` and `<name>-pfd.svg` in out_dir. Returns (paths, [messages])."""
     if "process" not in process or "fluid" not in process:
@@ -95,6 +134,10 @@ def preview(process, out_dir, name, colour=True, timeout=900):
     root, message = find_devtools()
     if message:
         return [], [message]
+    try:
+        command, notes = preview_runtime()
+    except (OSError, RuntimeError, ValueError) as error:
+        return [], [f"No preview: {error}"]
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     clean = {k: v for k, v in process.items() if k != "includeStreamSummary"}
@@ -102,8 +145,8 @@ def preview(process, out_dir, name, colour=True, timeout=900):
         source = Path(scratch) / (name + ".json")
         source.write_text(json.dumps(clean), encoding="utf-8")
         report = Path(scratch) / "report"
-        command = [sys.executable, "devtools/neqsim_cli.py", "process-report", str(source),
-                   "--out", str(report), "--no-word"]
+        command.extend(["devtools/neqsim_cli.py", "process-report", str(source),
+                        "--out", str(report), "--no-word"])
         if colour:
             command.append("--colour")
         env = {**os.environ, "PYTHONPATH": "devtools"}
@@ -111,13 +154,13 @@ def preview(process, out_dir, name, colour=True, timeout=900):
             done = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True,
                                   timeout=timeout)
         except (OSError, subprocess.SubprocessError) as error:
-            return [], [f"No preview: process-report did not run ({error})."]
+            return [], [f"No preview: process-report did not run ({error}).", *notes]
         previews = sorted((report / "diagrams" / "pfd" / "previews").glob("*.png"))
         sheets = sorted((report / "diagrams" / "pfd" / "sheets").glob("*.svg"))
         if not previews:
             tail = (done.stdout + done.stderr).strip().splitlines()[-3:]
-            return [], ["No preview: process-report made no PFD sheet. " + " | ".join(tail)]
-        written, notes = [], []
+            return [], ["No preview: process-report made no PFD sheet. " + " | ".join(tail), *notes]
+        written = []
         many = len(previews) > 1
         for index, png in enumerate(previews, 1):
             suffix = f"-pfd-{index}" if many else "-pfd"
