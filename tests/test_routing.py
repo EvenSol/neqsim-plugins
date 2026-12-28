@@ -43,6 +43,20 @@ class Routing(unittest.TestCase):
             env=environment,
         )
 
+    def test_design_files_feed_layout_then_illustration(self):
+        result = self.run_script(
+            "route.py", "lag en 3D modell av prosessen", "--json", "--no-receipt"
+        )
+        selected = [w for w in json.loads(result.stdout)["workflows"] if w["role"] == "selected"]
+        self.assertEqual(
+            [w["id"] for w in selected[:3]],
+            ["mechanical-design", "plant-layout-study", "engineering-3d-illustration-agent"],
+        )
+        self.assertIn("equipment.json", selected[0]["handoff"])
+        self.assertIn("equipment.json", selected[1]["handoff"])
+        self.assertIn("layout.json", selected[1]["handoff"])
+        self.assertIn("layout.json", selected[2]["handoff"])
+
     def test_characterization_prompt_routes_to_the_specialist(self):
         result = self.run_script(
             "route.py",
