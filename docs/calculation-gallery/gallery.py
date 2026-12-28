@@ -2,15 +2,19 @@
 
 One invented wet gas is followed from a flash to a dynamic run. Every case is
 compared with a check that does not use the tool under test. The script stops
-with an error if a check fails, so the numbers in README.md can be trusted.
+with an error if a check fails. A replay checks consistency for the pinned runner, not agreement with measurements.
 
     pip install matplotlib CoolProp
-    python docs/calculation-gallery/gallery.py
+    python docs/calculation-gallery/gallery.py --output-dir gallery-replay
 """
+import argparse
 import json
 import math
+import platform
 import shutil
 import sys
+import time
+from importlib.metadata import version
 from pathlib import Path
 
 import CoolProp.CoolProp as CoolProp
@@ -333,21 +337,55 @@ def dynamic(neqsim):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Replay the gallery with the pinned MCP runner.")
+    parser.add_argument("--output-dir", type=Path, required=True,
+                        help="Separate directory for the new replay; never overwrite historical results.")
+    args = parser.parse_args()
+    output = args.output_dir.resolve()
+    if output == HERE.resolve():
+        parser.error("Choose a separate output directory; the gallery contains historical evidence.")
+    output.mkdir(parents=True, exist_ok=True)
+    global FIGURES
+    FIGURES = output / "figures"
+    checks.clear()
+
     java = shutil.which("java")
     if not java:
         raise SystemExit("Java 21 or newer was not found on PATH.")
-    with mcp_stdio.start(java) as session:
+    jar = mcp_stdio.resolve_jar()
+    digest = mcp_stdio.file_sha256(jar)
+    if digest != mcp_stdio.SHA256:
+        raise SystemExit("The selected runner does not match the pinned release checksum.")
+
+    results = {"provenance": {
+        "runner_release": mcp_stdio.RELEASE,
+        "runner_sha256": digest,
+        "plugin_version": mcp_stdio.client_version(),
+        "java_major": mcp_stdio.java_major(java),
+        "python_version": platform.python_version(),
+        "coolprop_version": version("CoolProp"),
+        "client": "local MCP stdio (command-line replay, not a chat conversation)",
+        "timing_basis": "warm single server, wall time per case including checks and plots; excludes startup/download",
+    }}
+    timings = {}
+    with mcp_stdio.start(java, jar=jar) as session:
         neqsim = NeqSim(session)
-        results = {}
-        results["flash"] = flash(neqsim)
-        results["envelope"] = envelope(neqsim)
-        results["compression"] = compression(neqsim, results["flash"]["gas"])
-        results["models"] = model_comparison(neqsim)
-        results["pipeline"] = pipeline_and_hydrate(neqsim)
-        results["relief"] = relief(neqsim)
-        results["dynamic"] = dynamic(neqsim)
+        cases = [
+            ("flash", lambda: flash(neqsim)),
+            ("envelope", lambda: envelope(neqsim)),
+            ("compression", lambda: compression(neqsim, results["flash"]["gas"])),
+            ("models", lambda: model_comparison(neqsim)),
+            ("pipeline", lambda: pipeline_and_hydrate(neqsim)),
+            ("relief", lambda: relief(neqsim)),
+            ("dynamic", lambda: dynamic(neqsim)),
+        ]
+        for name, run in cases:
+            started = time.perf_counter()
+            results[name] = run()
+            timings[name] = time.perf_counter() - started
     results["checks"] = checks
-    (HERE / "results.json").write_text(json.dumps(results, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    results["wall_seconds"] = timings
+    (output / "results.json").write_text(json.dumps(results, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     if not all(row["passed"] for row in checks):
         raise SystemExit("At least one check failed. Do not publish these numbers.")
 
