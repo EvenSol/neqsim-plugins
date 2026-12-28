@@ -148,7 +148,39 @@ class NoStudyIntent(ValueError):
     """Only an unmatched request may fall back to general catalog search."""
 
 
+# The public catalog uses English terms. Expand Norwegian engineering compounds
+# for matching only. Keep the original request for receipts and execution.
+ROUTING_ALIASES = (
+    (r"fase(?:diagram(?:met|mer)?|konvolutt(?:en)?)", "phase envelope"),
+    (r"hydratmargin(?:en|er)?", "hydrate margin"),
+    (r"separasjonsanlegg(?:et)?", "separation"),
+    (r"(?:gass)?kompressor(?:en|er|ene)?", "compressor"),
+    (r"(?:re)?kompresjon(?:en)?", "compression"),
+    (r"kompressoreffekt(?:en)?", "compressor power"),
+    (r"effekt(?:en)?", "power"),
+    (r"utløpstemperatur(?:en)?", "discharge temperature"),
+    (r"gassrørledning(?:en|er|ene)?", "gas pipeline"),
+    (r"trykkfall(?:et)?", "pressure drop"),
+    (r"(?:gass)?tørking(?:en)?", "dehydration"),
+    (r"trietylenglykol", "triethylene glycol"),
+    (r"pvt[- ]rapport(?:en|er)?", "PVT report"),
+    (r"prosessrapport(?:en|er)?", "process report"),
+    (r"varmeveksler(?:en|e)?", "heat exchanger"),
+    (r"varmeoverføring(?:en)?", "heat transfer"),
+    (r"3[ -]?d[ -]?modell(?:en|er|ene)?", "3D model"),
+)
+
+
+def routing_text(request):
+    """Return the same search vocabulary for the planner and catalog."""
+    for pattern, term in ROUTING_ALIASES:
+        request = re.sub(r"\b" + pattern + r"\b", term, request, flags=re.IGNORECASE)
+    return request
+
+
 def plan(request, refs=REFS):
+    original = request
+    request = routing_text(request)
     registry = Registry(refs)
 
     def compact(row):
@@ -164,6 +196,16 @@ def plan(request, refs=REFS):
         for name, (pattern, _, _) in ROLES.items()
         if re.search(pattern, request, re.I)
     }
+    # Changing a tagged item requires the plant design workflow in addition
+    # to the picture. Moving a label or moving a tag in a report does not.
+    moving = "engineering-3d-illustration-agent" in wanted and re.search(
+        r"\b(?:move|relocate|flytt)\s+(?:the\s+)?"
+        r"(?:[a-z]+-\d+[a-z]?|compressor|separator(?:en)?|pump(?:en)?)\b"
+        r"(?![- ](?:labels?|annotations?|etikett(?:en)?|tekst(?:en)?)\b)",
+        request, re.IGNORECASE,
+    )
+    if moving:
+        wanted.add("process-plant-3d-design-agent")
     # A joined production view uses solved well and separator results.
     # A field layout or a simulation grid has a different renderer.
     joined_view = (
@@ -224,6 +266,10 @@ def plan(request, refs=REFS):
             return
         _, deps, output = ROLES[name]
         dependencies = list(deps)
+        if moving and name == "engineering-3d-illustration-agent":
+            dependencies.append("process-plant-3d-design-agent")
+        if moving and name == "process-plant-3d-design-agent":
+            output = "Compare baseline and revised layout by tag and connection ID before rendering."
         if (
             name == "process-engineer-agent"
             and "reservoir-to-facility-screening-agent" in wanted
@@ -280,7 +326,7 @@ def plan(request, refs=REFS):
             result["pvt-agent"][
                 "handoff"
             ] = "sample evidence and contamination disposition"
-            result[name]["intake"] = characterization_handoff(request)
+            result[name]["intake"] = characterization_handoff(original)
 
     for name in ROLES:
         if name in wanted:

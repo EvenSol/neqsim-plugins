@@ -92,6 +92,82 @@ class Routing(unittest.TestCase):
         self.assertIn("layout.json", selected[1]["handoff"])
         self.assertIn("layout.json", selected[2]["handoff"])
 
+    def test_bilingual_workflow_selection(self):
+        # Match capabilities, not the router's own assessment or unselected hints.
+        cases = [
+            ("Lag et fasediagram for naturgass med SRK. Vis duggpunkt og boblepunkt.",
+             "Create a phase envelope for natural gas with SRK. Show the dew point and bubble point.",
+             {"pvt-agent", "neqsim-phase-envelope", "neqsim-fluid-quality-check"}),
+            ("Beregn hydratmarginen for våt naturgass ved 100 bara og 5 °C.",
+             "Calculate the hydrate margin for wet natural gas at 100 bara and 5 °C.",
+             {"hydrate-screening-agent", "neqsim-hydrate-screening"}),
+            ("Bygg et tretrinns separasjonsanlegg med rekompresjon av gassen.",
+             "Build a three-stage separation plant with gas recompression.",
+             {"process-engineer-agent"}),
+            ("Beregn effekten og utløpstemperaturen til en gasskompressor.",
+             "Calculate the power and discharge temperature of a gas compressor.",
+             {"process-engineer-agent", "neqsim-compressor-power-screening"}),
+            ("Beregn trykkfall og temperatur langs en 20 km lang gassrørledning.",
+             "Calculate pressure drop and temperature along a 20 km gas pipeline.",
+             {"gas-export-pipeline-agent", "neqsim-pressure-drop-screening"}),
+            ("Simuler tørking av naturgass med trietylenglykol.",
+             "Simulate natural gas dehydration with triethylene glycol.",
+             {"teg-dehydration-agent", "neqsim-teg-dehydration-modeling"}),
+            ("Kontroller sammensetningen i en PVT-rapport før karakterisering av oljen.",
+             "Check the composition in a PVT report before oil characterization.",
+             {"fluid-characterization-agent", "neqsim-fluid-quality-check"}),
+            ("Lag en prosessrapport med flytskjema, strømtabell og massebalanse.",
+             "Create a process report with a flowsheet, stream table and mass balance.",
+             {"process-study-report", "process-engineer-agent"}),
+            ("Sammenlign totrinns CO₂-kompresjon med mellomkjøling til 30 og 40 °C.",
+             "Compare two-stage CO₂ compression with intercooling to 30 and 40 °C.",
+             {"process-engineer-agent"}),
+            ("Undersøk årsakene til redusert varmeoverføring i en varmeveksler.",
+             "Investigate causes of reduced heat transfer in a heat exchanger.",
+             {"heat-exchanger-condition-agent", "neqsim-heat-exchanger-fouling-assessment"}),
+            ("Lag en 3D-modell fra en DEXPI P&ID. Vis manglende utstyrsmål og linjer.",
+             "Build a 3D model from a DEXPI P&ID. List missing equipment dimensions and lines.",
+             {"plant-layout-study", "neqsim-dexpi-conformance-validation"}),
+            ("Gjør denne P&ID-en i PDF om til DEXPI og en 3D-modell av anlegget.",
+             "Turn this P&ID PDF into DEXPI and a 3D model of the plant.",
+             {"plant-layout-study", "neqsim-pid-pdf-to-dexpi"}),
+            ("Flytt K-101 tre meter i 3D-modellen. Hvilke rørstrekk endres?",
+             "Move K-101 three metres in the 3D model. Which pipe runs change?",
+             {"plant-layout-study", "process-plant-3d-design-agent",
+              "neqsim-process-plant-3d-design", "engineering-3d-illustration-agent"}),
+        ]
+        for norwegian, english, required in cases:
+            for request in (norwegian, english):
+                with self.subTest(request=request):
+                    response = self.run_script("route.py", request, "--json", "--no-receipt")
+                    data = json.loads(response.stdout)
+                    selected = {w["id"]: w for w in data["workflows"] if w["role"] == "selected"}
+                    ids = set(selected) | {s["id"] for w in selected.values()
+                                           for s in w["required_skills"]}
+                    self.assertTrue(data["good_match"], selected.keys())
+                    self.assertFalse(required - ids, (required - ids, selected.keys()))
+                    self.assertFalse({"well-sand-erosion", "gas-treatment-agent",
+                                      "neqsim-prose-english"} & selected.keys())
+                    design = "process-plant-3d-design-agent"
+                    if design in required:
+                        render = "engineering-3d-illustration-agent"
+                        self.assertLess(list(selected).index(design), list(selected).index(render))
+                        self.assertIn("connection ID", selected[design]["handoff"])
+                    if "neqsim-phase-envelope" in required:
+                        self.assertNotIn("process-study-report", selected)
+
+    def test_move_needs_equipment_and_layout_context(self):
+        for request in ("Move the label in the 3D model", "Flytt tittelen i 3D-modellen",
+                        "Move the K-101 label in the 3D model",
+                        "Flytt K-101-etiketten i 3D-modellen",
+                        "Move K-101 to the next page of the report",
+                        "Remove K-101 from the 3D model"):
+            with self.subTest(request=request):
+                response = self.run_script("route.py", request, "--json", "--no-receipt")
+                selected = [w["id"] for w in json.loads(response.stdout)["workflows"]
+                            if w["role"] == "selected"]
+                self.assertNotIn("process-plant-3d-design-agent", selected)
+
     def test_characterization_prompt_routes_to_the_specialist(self):
         result = self.run_script(
             "route.py",
