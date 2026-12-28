@@ -101,6 +101,20 @@ A fluid is a list of components with amounts, plus an equation of state. Every c
 
 NeqSim also offers PC-SAFT and UMR-PRU. If you have no preference, say so and ask the assistant which model it chose and why.
 
+### Check parallel branches with UMR-PRU
+
+On NeqSim 3.32.0 and the 4.0.0-alpha.1 server, parallel branches can share
+mutable UNIFAC data. With UMR-PRU or UMR-PRU-MC, identical inputs can give
+different power, temperature or duty even when the quality gate passes.
+This includes a pump and compressor on different separator outlets.
+
+Ask for a second run from a fresh model and compare each branch. Agreement
+between two runs cannot rule out an intermittent error. For a reference,
+run the same process sequentially in Java with
+`process.runSequential(java.util.UUID.randomUUID())`, or use a build containing
+[the independent fluid copies fix](https://github.com/equinor/neqsim/pull/6492).
+Check which NeqSim build actually ran before relying on the result.
+
 ### Wet gas
 
 > Create a fluid with 90 mol% methane and 10 mol% water. Use CPA.
