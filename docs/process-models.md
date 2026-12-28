@@ -61,6 +61,26 @@ The report is labelled **SCREENING - basis not confirmed** until a person fills 
 - Units are what you meant (bara, kg/hr, °C).
 - The result is a model result. It is not validated against measurements.
 
+### Check pump suction margin
+
+For the NeqSim 3.32.0 runner, set `includeOperatingReport: true` and read
+`operatingReport.equipment.<pump>.suctionCheck`. A negative `margin_m` means the
+calculated available suction head falls short of the screening requirement.
+A missing or unavailable margin needs review even when `qualityGate.verdict`
+is `passed`.
+
+With a core build containing [the pump suction warning change](https://github.com/equinor/neqsim/pull/6602),
+`runProcess` reports a shortfall or an unavailable margin in the top-level
+`warnings` and the quality gate. Look for `PUMP_NPSH_MARGIN`, or
+`PUMP_CAVITATION` when `checkNPSH` is enabled. Request the operating report
+when you also need the individual head and margin values. The core merge does
+not change the runner bundled with this plugin release.
+
+When these inputs are known, provide `suctionLiquidHeight` in metres and
+`suctionLinePressureDrop` in bar. Use the actual elevation difference and
+suction-line losses from the modelled installation. Without a vendor NPSH curve,
+the required head is estimated for screening.
+
 ### What works where
 
 | Host | Status |
