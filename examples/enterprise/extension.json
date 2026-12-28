@@ -7,6 +7,6 @@
   "engine": "3.32.0",
   "public": [
     ["neqsim-community-agents", "agent", "pvt-agent", "917fa837154d2fd900c12cf5e2283cb58773b951"],
-    ["neqsim-community-skills", "skill", "neqsim-fluid-quality-check", "625e3fba3ee50212f822e8aa7f9571512d9bb6e6"]
+    ["neqsim-community-skills", "skill", "neqsim-fluid-quality-check", "4942ca47e52da896f9482501a40d28df0172ab27"]
   ]
 }

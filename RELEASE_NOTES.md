@@ -1,7 +1,8 @@
 # NeqSim plugin 0.1.21
 
-Refresh the public packs to NeqSim 3eb7bc7. Community Agents 917fa83 and
-Community Skills 625e3fb remain current. The core instructions now cover
+Refresh to NeqSim 3eb7bc7, Community Agents 917fa83 and Community Skills
+4942ca4. The 149 agents and 326 skills include a new reservoir-to-topside
+3D illustration workflow and updated subsea views. The core instructions now cover
 vented tanks and unsupported equipment in DEXPI imports.
 
 Use development mode to carry the full characterized E300 feed into runPVT

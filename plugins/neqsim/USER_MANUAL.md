@@ -449,7 +449,13 @@ When a process uses an E300 fluid file, the plugin stores the process and the fl
 
 ## 10. Find a NeqSim workflow
 
-NeqSim and its community publish agents and skills for specific studies: PVT, flow assurance, process design, field development, safety and more. The plugin carries an index of 149 agents and 325 skills.
+NeqSim and its community publish agents and skills for specific studies: PVT, flow assurance, process design, field development, safety and more. The plugin carries an index of 149 agents and 326 skills.
+
+> Show a 3D illustration from reservoir to topside with the well, flowline, riser and inlet separator. Label solved pressures and temperatures and identify assumed geometry.
+
+The joined view needs Python 3.11 or newer. Use the full community pack for
+the rendering code and its dependencies. Use the subsea workflow for a
+multi-well layout and the reservoir grid viewer for a simulation grid.
 
 > Which NeqSim agent and skill should I use for a PVT laboratory report?
 

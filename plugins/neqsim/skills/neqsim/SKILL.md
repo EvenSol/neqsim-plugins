@@ -22,6 +22,22 @@ It uses the catalog in this package and needs no network. It prints the matching
 Skip routing for a single flash, a property table, a fluid-library lookup or a question about the plugin itself. When in doubt, route: it costs one command.
 
 
+## Reservoir to topside in 3D
+
+For one continuous view from the reservoir through the well, flowline and
+riser to the inlet separator, use `neqsim-reservoir-to-topside-3d-illustration`.
+Use Python 3.11+ and the matching community pack. Include the `src` directories
+of the selected renderer, subsea illustration, engineering illustration and
+well trajectory packages on PYTHONPATH. The session catalog alone contains
+links to these packages. Use solved results and label synthetic data and
+assumed geometry. Keep the pressure and temperature labels tied to the same run.
+
+On memory-limited hosts, save the solved results first, then render them in a
+separate process. Call `illustration_set` once per view with `views=(view,)`,
+a separate output folder and `RenderSettings(width=1280, height=800,
+supersample=1, shadow_resolution=640)` from `reservoir_to_topside_3d.views`.
+Review each verdict before presenting the pictures.
+
 ## Choose the MCP calculation engine
 
 Use `--mode stable` for the latest stable release. When the user asks for recent fixes, unreleased functionality, development or master, use `--mode development`. Pass the same flag to each discovery and calculation command. Development downloads and executes the official NeqSim master build using Git, Python 3.10+ and a JDK 21+ with the Maven wrapper. If the host refuses the GitHub API, the master commit is read with `git ls-remote`. If the wrapper cannot start, an installed `mvn` builds the same source. Report either message. The first build can take minutes. A new invocation rechecks master and reuses the checked runner for the same commit. For a study use one batch or keep one server running. Report the returned tag or commit and SHA-256. Never combine results across revisions without telling the user. Check tool availability and schema on that runner.

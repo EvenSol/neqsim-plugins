@@ -379,6 +379,7 @@ skill	neqsim-reservoir-mercury-estimation	neqsim-community-skills	skills/subsurf
 skill	neqsim-reservoir-model-builder	neqsim-community-skills	skills/field-development/neqsim-reservoir-model-builder/SKILL.md
 skill	neqsim-reservoir-souring-correlation	neqsim-community-skills	skills/subsurface/neqsim-reservoir-souring-correlation/SKILL.md
 skill	neqsim-reservoir-surface-coupling	neqsim-community-skills	skills/field-development/neqsim-reservoir-surface-coupling/SKILL.md
+skill	neqsim-reservoir-to-topside-3d-illustration	neqsim-community-skills	skills/visualization/neqsim-reservoir-to-topside-3d-illustration/SKILL.md
 skill	neqsim-resource-classification-screening	neqsim-community-skills	skills/field-development/neqsim-resource-classification-screening/SKILL.md
 skill	neqsim-riser-well-assignment	neqsim-community-skills	skills/subsea/neqsim-riser-well-assignment/SKILL.md
 skill	neqsim-root-cause-analysis	neqsim	.github/skills/neqsim-root-cause-analysis/SKILL.md
