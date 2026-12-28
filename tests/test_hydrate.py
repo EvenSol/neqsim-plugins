@@ -29,8 +29,19 @@ class HydrateStudy(unittest.TestCase):
         with ZipFile(ROOT / "dist/neqsim.zip") as bundle:
             bundle.extractall(tmp.name)
         cls.scripts = Path(tmp.name) / "skills/neqsim/scripts"
+        # Extracted scripts can add their own directory to sys.path and
+        # cache paths to fixtures. Drop those imports before deleting the ZIP tree.
+        original_path = sys.path[:]
+
+        def unload_scripts():
+            sys.path[:] = original_path
+            for name, module in list(sys.modules.items()):
+                source = getattr(module, "__file__", None)
+                if source and Path(source).is_relative_to(cls.scripts):
+                    sys.modules.pop(name, None)
+
+        cls.addClassCleanup(unload_scripts)
         sys.path.insert(0, str(cls.scripts))
-        cls.addClassCleanup(sys.path.remove, str(cls.scripts))
 
     def setUp(self):
         self.spec = dict(
