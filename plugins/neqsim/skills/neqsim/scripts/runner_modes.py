@@ -38,6 +38,36 @@ def stable_release():
     return tag, name, assets[0]["digest"][7:]
 
 
+def master_commit():
+    """Ask GitHub's API for master, or git when the host refuses the API."""
+    try:
+        return metadata("/commits/master")["sha"]
+    except OSError as exc:
+        print(f"GitHub API lookup failed ({exc}). Reading master with git ls-remote.",
+              file=sys.stderr)
+    reply = subprocess.check_output(
+        ["git", "ls-remote", REPO + ".git", "refs/heads/master"], text=True,
+        stdin=subprocess.DEVNULL, timeout=60,
+        env=dict(os.environ, GIT_TERMINAL_PROMPT="0"),
+    )
+    return reply.split("\t")[0]
+
+
+def maven_command(root):
+    """Use the Maven wrapper, or an installed Maven when the wrapper cannot start.
+
+    Only the start-up is probed, so a failed build is never repeated with another Maven.
+    """
+    wrapper = str(root / ("mvnw.cmd" if os.name == "nt" else "mvnw"))
+    probe = subprocess.run([wrapper, "-v"], cwd=root, stdin=subprocess.DEVNULL, stdout=sys.stderr)
+    installed = shutil.which("mvn")
+    if probe.returncode == 0 or not installed:
+        return wrapper
+    print(f"The Maven wrapper did not start. Building with the installed Maven: {installed}",
+          file=sys.stderr)
+    return installed
+
+
 def build_master(root, commit):
     """Use the upstream MCP release reactor and check it against compiled classes."""
     def run(*args):
@@ -60,8 +90,7 @@ def build_master(root, commit):
     version = ET.parse(root / "pom.xml").findtext("{*}properties/{*}revision")
     if not version:
         raise ValueError("Missing reactor revision")
-    wrapper = "mvnw.cmd" if os.name == "nt" else "mvnw"
-    run(str(root / wrapper), "-B", "-ntp", "-Pserver", "clean", "package",
+    run(maven_command(root), "-B", "-ntp", "-Pserver", "clean", "package",
         "-Dneqsim.version=" + version, "-Dmaven.test.skip=true", "-Dmaven.javadoc.skip=true",
         "-Djacoco.skip=true")
     run(sys.executable, "neqsim-mcp-server/tests/protocol/test_artifact_version_contract.py")
@@ -93,7 +122,7 @@ def resolve(mode, cache):
                 staged.replace(jar)
         return jar, {"mode": mode, "tag": tag, "sha256": digest}
 
-    commit = metadata("/commits/master")["sha"]
+    commit = master_commit()
     if not re.fullmatch("[0-9a-f]{40}", commit):
         raise ValueError("Invalid NeqSim master commit")
     folder = cache / ("master-" + commit)
