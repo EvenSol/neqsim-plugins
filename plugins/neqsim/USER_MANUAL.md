@@ -6,7 +6,7 @@
 
 This manual is for people who use the plugin by talking to an assistant (Claude, ChatGPT, Copilot or Codex). You do not run commands yourself. The manual shows what to ask and distinguishes the original NeqSim 3.32.0 examples from the calculation gallery replayed on the pinned MCP server. Numbers and figures are labeled with their execution basis.
 
-Plugin 0.1.17 · NeqSim 4.0.0-alpha.1 server · direct Python wheel 3.32.0. The original examples and illustrations are from 3.32.0; the separate gallery replay below uses the pinned server. Your numbers can differ.
+Plugin 0.1.18 · NeqSim 4.0.0-alpha.1 server · direct Python wheel 3.32.0. The original examples and illustrations are from 3.32.0; the separate gallery replay below uses the pinned server. Your numbers can differ.
 
 | | Chapter | You learn to |
 | --- | --- | --- |
@@ -447,7 +447,7 @@ When a process uses an E300 fluid file, the plugin stores the process and the fl
 
 ## 10. Find a NeqSim workflow
 
-NeqSim and its community publish agents and skills for specific studies: PVT, flow assurance, process design, field development, safety and more. The plugin carries an index of 146 agents and 323 skills.
+NeqSim and its community publish agents and skills for specific studies: PVT, flow assurance, process design, field development, safety and more. The plugin carries an index of 149 agents and 325 skills.
 
 > Which NeqSim agent and skill should I use for a PVT laboratory report?
 

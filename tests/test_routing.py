@@ -43,6 +43,19 @@ class Routing(unittest.TestCase):
             env=environment,
         )
 
+    def test_new_specialists_resolve_their_pinned_skills(self):
+        for prompt, agent, skill in [
+            ("Design a 3D process plant", "process-plant-3d-design-agent", "neqsim-process-plant-3d-design"),
+            ("Onshore pipeline hydrotest", "onshore-pipeline-design-agent", "neqsim-onshore-pipeline-design"),
+            ("Edit my engineering report", "human-writing-agent", "neqsim-prose-english"),
+        ]:
+            with self.subTest(prompt=prompt):
+                result = self.run_script("route.py", prompt, "--json", "--no-receipt")
+                rows = json.loads(result.stdout)["workflows"]
+                self.assertIn(agent, [w["id"] for w in rows if w["role"] == "selected"])
+                chosen = next(w for w in rows if w["id"] == agent and w["role"] == "selected")
+                self.assertIn(skill, [s["id"] for s in chosen["required_skills"]])
+
     def test_design_files_feed_layout_then_illustration(self):
         result = self.run_script(
             "route.py", "lag en 3D modell av prosessen", "--json", "--no-receipt"
@@ -361,7 +374,7 @@ class Routing(unittest.TestCase):
             check=False,
         )
         self.assertEqual(result.returncode, 2)
-        self.assertIn("22c0735c569d16b18e1fd0c05c67c78a626eeb49", result.stderr)
+        self.assertIn(json.loads((self.skill / "references/sources.json").read_text())["neqsim-community-agents"], result.stderr)
         self.assertEqual(result.stdout, "")
 
     def test_checkout_on_another_revision_is_not_used(self):

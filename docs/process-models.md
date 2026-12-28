@@ -108,7 +108,7 @@ A cloud session is temporary. The container is wiped when it ends. So the user k
 }
 ```
 
-Give component amounts as mole fractions that sum to 1. NeqSim normalizes other totals but warns. The full example is [`two-stage-separation.json`](../examples/process-persistence/two-stage-separation.json). If your process uses an E300 reservoir fluid file, the plugin can bundle the fluid decks with the process definition into one portable case file (`scripts/e300_case.py save`, `unpack`, `export` and `revise` in the session skill folder). Keep that case file instead of the bare JSON, because it carries the full fluid data and so needs the same approved storage. NeqSim supports many more equipment types, recycles, columns and several equations of state. Use `getExample` in the MCP server for templates, and the [`process-model`](https://github.com/equinor/neqsim/blob/1c7032b2a4e9c9494b2bd131f116dc0f424300c7/.github/agents/process-model.agent.md) agent and [`neqsim-process-modeling`](https://github.com/equinor/neqsim/blob/1c7032b2a4e9c9494b2bd131f116dc0f424300c7/.github/skills/neqsim-process-modeling/SKILL.md) skill for building a model from plant or PVT data.
+Give component amounts as mole fractions that sum to 1. NeqSim normalizes other totals but warns. The full example is [`two-stage-separation.json`](../examples/process-persistence/two-stage-separation.json). If your process uses an E300 reservoir fluid file, the plugin can bundle the fluid decks with the process definition into one portable case file (`scripts/e300_case.py save`, `unpack`, `export` and `revise` in the session skill folder). Keep that case file instead of the bare JSON, because it carries the full fluid data and so needs the same approved storage. NeqSim supports many more equipment types, recycles, columns and several equations of state. Use `getExample` in the MCP server for templates, and the [`process-model`](https://github.com/equinor/neqsim/blob/8cd5fd6ac9246df12fa15f96951f4fa9fa0846b4/.github/agents/process-model.agent.md) agent and [`neqsim-process-modeling`](https://github.com/equinor/neqsim/blob/8cd5fd6ac9246df12fa15f96951f4fa9fa0846b4/.github/skills/neqsim-process-modeling/SKILL.md) skill for building a model from plant or PVT data.
 
 ## Which NeqSim tool does what
 
@@ -126,7 +126,7 @@ All of these are tools of the NeqSim MCP server the plugin starts in the session
 | Save and load a solved state to files | `manageState` | Not tested. It writes to a folder inside the session, which is lost with the session |
 | Quick flowsheet sketch and table | `generateVisualization` | Partly. With `type` `flowsheet`, an `equipment` list and `connections` it returns Mermaid text for the topology. It does not read a process definition, and passing one gives an empty diagram. With `type` `propertyTable`, `headers` and `rows` it returns an HTML table. How a host displays them was not tested |
 | Equipment list with size, weight and cost (screening) | `EquipmentList` (`neqsim.process.costestimation.equipmentlist`), from the Java API or JPype | Yes, on a 20-unit process on 3.31.0. Lists vessels, exchangers and compressors; valves as bulk items; `TwoFluidPipe`, mixers and splitters are not listed. See the mechanical-design agent |
-| **Professional process report** | [`process-study-report`](https://github.com/equinor/neqsim/blob/1c7032b2a4e9c9494b2bd131f116dc0f424300c7/.github/skills/process-study-report/SKILL.md) agent and skill (`neqsim_cli.py process-report`) | Yes, on the two-stage example. 13 of 13 balances passed, 38 of 40 checks passed, 2 warnings (draft basis, unverified standards list), 0 failures |
+| **Professional process report** | [`process-study-report`](https://github.com/equinor/neqsim/blob/8cd5fd6ac9246df12fa15f96951f4fa9fa0846b4/.github/skills/process-study-report/SKILL.md) agent and skill (`neqsim_cli.py process-report`) | Yes, on the two-stage example. 13 of 13 balances passed, 38 of 40 checks passed, 2 warnings (draft basis, unverified standards list), 0 failures |
 
 ### Changing a model
 
@@ -143,7 +143,7 @@ For a report a person will review, use NeqSim's `process-study-report` workflow.
 git init report-tool && cd report-tool
 git remote add origin https://github.com/equinor/neqsim
 git sparse-checkout init --cone && git sparse-checkout set devtools
-GIT_LFS_SKIP_SMUDGE=1 git fetch --depth 1 --filter=blob:none origin 1c7032b2a4e9c9494b2bd131f116dc0f424300c7
+GIT_LFS_SKIP_SMUDGE=1 git fetch --depth 1 --filter=blob:none origin 8cd5fd6ac9246df12fa15f96951f4fa9fa0846b4
 GIT_LFS_SKIP_SMUDGE=1 git checkout FETCH_HEAD
 pip install python-docx matplotlib pymupdf openpyxl pyyaml neqsim==3.32.0
 

@@ -92,6 +92,25 @@ ROLES = {
         ("mechanical-design",),
         "Use equipment.json to prepare layout.json with matching tags, positions and clearances.",
     ),
+    "process-plant-3d-design-agent": (
+        r"\b(?:3[ -]?d (?:process )?plant (?:concept )?design|"
+        r"(?:process )?plant 3[ -]?d (?:concept )?design|"
+        r"design (?:a |the )?(?:modular )?3[ -]?d (?:process )?plant|"
+        r"3[ -]?d[ -]?design av (?:et )?prosessanlegg)\b",
+        ("plant-layout-study",),
+        "Use the tagged model and layout to prepare a 3D concept, registers and gaps for review.",
+    ),
+    "onshore-pipeline-design-agent": (
+        r"\b(?:onshore (?:gas |oil )?pipelines?|landbasert(?:e)? rørledning(?:er)?)\b",
+        (),
+        "Record route sources and design scenarios. Check native method availability before computing.",
+    ),
+    "human-writing-agent": (
+        r"\b(?:edit|polish|proofread|rewrite) (?:the |my |this )?"
+        r"(?:english |engineering |technical )?(?:draft|report|manuscript|paper)\b",
+        (),
+        "Preserve technical findings, uncertainties and safety wording in the edited draft.",
+    ),
     "engineering-3d-illustration-agent": (
         (
             r"\b(?:3[ -]?d[ -]?(?:model(?:l|s)?|illustration|illustrasjon)|"

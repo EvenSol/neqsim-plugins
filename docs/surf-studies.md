@@ -7,7 +7,7 @@ A subsea production system (wells, jumpers, flowlines, loops, risers, injection 
 | Layer | Where | Use it for |
 | --- | --- | --- |
 | Library | `FieldNetworkTopology` over `LoopedPipeNetwork`, live `WellFlow` wells bound with `FieldWellNetworkCoupler`, `SubseaProductionSystem` | Solving the pressure and flow of a looped multiphase network with wells as boundaries |
-| Toolkit | `neqsim surf-study` in `devtools` (pinned revision `1c7032b`) | One specification file (`surf_study.v1`) to a generated model, solved cases, checks, drawings and a report |
+| Toolkit | `neqsim surf-study` in `devtools` (pinned revision `8cd5fd6`) | One specification file (`surf_study.v1`) to a generated model, solved cases, checks, drawings and a report |
 | Workflow | Core agent `surf-design-study` with `neqsim-surf-design-study`, `neqsim-surf-model-generation` and `neqsim-surf-report-drawings` | The steps, gates and wording for a reviewable study |
 
 Find the pinned links with `python scripts/catalog.py surf` and `python scripts/catalog.py subsea`.
