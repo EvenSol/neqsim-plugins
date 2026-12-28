@@ -136,6 +136,10 @@ Edit the process definition (for example `outletPressure` of `LP valve` from 10 
 
 ### Reports
 
+The plugin's PFD preview uses the same JAR as the local MCP session when the runner is
+already in the cache or set with `NEQSIM_MCP_JAR`. It requires JPype and the report packages
+listed below. If the runner is missing, the preview reports the installed wheel version it uses.
+
 For a report a person will review, use NeqSim's `process-study-report` workflow. It is NeqSim's own, so the plugin does not duplicate it. What we ran, tested on NeqSim 3.32.0 and the pinned NeqSim revision `1c7032b`:
 
 ```sh

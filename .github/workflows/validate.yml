@@ -40,6 +40,14 @@ jobs:
         run: |
           python -m pip install mcp==1.29.0 neqsim==3.32.0 "$RUNNER_TEMP/neqsim-sources/neqsim-community-skills/skills/pvt/neqsim-fluid-quality-check"
           python tests/check_session.py
+      - name: Draw a three-phase separator with the cached MCP runner
+        env:
+          NEQSIM_OFFLINE: '1'
+          NEQSIM_TEST_PFD_PREVIEW: '1'
+        run: |
+          python -m pip install python-docx matplotlib pymupdf openpyxl
+          export NEQSIM_DEVTOOLS="$RUNNER_TEMP/neqsim-sources/neqsim"
+          python tests/test_library.py PreviewRunnerTest
       - name: Persist and reopen a portable E300 project across MCP restarts
         run: python tests/test_e300_project_integration.py
       - name: Run the shipped process cases through NeqSim
