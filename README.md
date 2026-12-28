@@ -22,6 +22,12 @@ For a full-pack stdio client use Python with arguments
 `/absolute/path/to/neqsim/servers/mcp_stdio.py --mode development --serve`.
 Replace `development` with `stable` for release builds. Prepare the first build
 with `--list` before connecting a client with a short startup timeout.
+Direct Python can use the same runner instead of the JAR in the wheel:
+
+```sh
+python scripts/python_engine.py --mode development my_study.py
+```
+
 The existing Java launcher and the Python wheel remain unchanged.
 
 Both modes check GitHub at startup and need Java 21+ and Python 3.10+.
