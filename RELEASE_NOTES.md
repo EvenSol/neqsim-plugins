@@ -1,3 +1,44 @@
+# NeqSim plugin 0.1.21
+
+Refresh to NeqSim 3eb7bc7, Community Agents 917fa83 and Community Skills
+4942ca4. The 149 agents and 326 skills include a new reservoir-to-topside
+3D illustration workflow and updated subsea views. The core instructions now cover
+vented tanks and unsupported equipment in DEXPI imports.
+
+Use development mode to carry the full characterized E300 feed into runPVT
+and to identify inherited xT values in IEC gas valve reports. The standard
+release and historical replay runners have not changed. Check the advertised
+inputs before using these features.
+
+# NeqSim plugin 0.1.20
+
+Development mode starts on hosts that refuse the GitHub API or rate limit the
+Maven download. It then reads the master commit with `git ls-remote` and builds
+with an installed `mvn`, and says so on stderr. Stable mode is unchanged.
+
+# NeqSim plugin 0.1.19
+
+Choose stable or development for local MCP calculations. Stable checks the
+latest non-prerelease runner against GitHub's asset digest. Development builds
+the current NeqSim master and checks the packaged classes before caching the
+runner. Both report the runner identity and stop on selection failure.
+The session and public packs include the Python stdio entry point. Existing
+replay commands, Java launcher and direct Python calculations are unchanged.
+
+# NeqSim plugin 0.1.18
+
+The session and public packs now share 149 agents and 325 skills from NeqSim
+8cd5fd6, Community Agents 917fa83 and Community Skills 625e3fb. The catalog
+uses the new neqsim-java-rules skill in place of neqsim-java8-rules.
+
+Try “Design a 3D process plant”, “Check an onshore pipeline hydrotest” or
+“Edit my engineering report”. Each request selects a specialist and its
+required skills. A simple 3D illustration still uses the illustration workflow.
+
+The published MCP runner remains 4.0.0-alpha.1 and the Python wheel remains
+3.32.0. Check method availability before using a workflow that depends on
+newer NeqSim code. Replace both packs together to keep source revisions aligned.
+
 # NeqSim plugin 0.1.17
 
 This update moves the MCP server to NeqSim 4.0.0-alpha.1, a prerelease. The Python wheel stays at 3.32.0, because no 4.0.0 wheel is published. The workflow catalog and source revisions are the same as in 0.1.16.

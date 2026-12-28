@@ -56,6 +56,23 @@ class ShippedLibraryTest(unittest.TestCase):
         models = {lib.fluid_model(lib.load_process(c)) for c in lib.discover(("core",))}
         self.assertTrue({"SRK", "PR", "CPA"} <= models, models)
 
+    def test_cascade_keeps_two_fluid_references_and_two_return_streams(self):
+        case = lib.find("ethane-propane-cascade-refrigeration")
+        process = lib.load_process(case)
+        units = {unit["name"]: unit for unit in process["process"]}
+        self.assertEqual(lib.fluid_model(process), "PR")
+        self.assertEqual(set(process["fluids"]), {"ethane", "propane"})
+        self.assertEqual(units["Ethane suction"]["fluidRef"], "ethane")
+        self.assertEqual(units["Propane suction"]["fluidRef"], "propane")
+        self.assertEqual(
+            units["Cascade exchanger"]["inlets"],
+            ["Ethane compressor", "Propane expansion"],
+        )
+        self.assertEqual(
+            {unit["outlet"] for unit in units.values() if unit["type"] == "Recycle"},
+            {"Ethane suction", "Propane suction"},
+        )
+
     def test_shared_layers_hold_only_public_cases(self):
         for case in lib.discover(lib.SHIPPED):
             self.assertEqual(case["meta"].get("classification", "public"), "public")
@@ -248,6 +265,42 @@ class PreviewTest(unittest.TestCase):
         self.assertIsNone(root)
         self.assertIn("NEQSIM_OFFLINE", message)
 
+    def test_missing_runner_reports_older_wheel_even_if_report_fails(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(
+            os.environ, {"NEQSIM_MCP_CACHE": tmp, "NEQSIM_MCP_JAR": ""}
+        ), mock.patch.object(
+            self.pfd, "find_devtools", return_value=(Path(tmp), None)
+        ), mock.patch.object(
+            self.pfd, "missing_packages", return_value=[]
+        ), mock.patch.object(
+            self.pfd, "version", return_value=self.pfd.WHEEL_RELEASE
+        ), mock.patch.object(
+            self.pfd.subprocess, "run",
+            return_value=self.pfd.subprocess.CompletedProcess([], 1, "", "example failure"),
+        ) as run:
+            files, notes = self.pfd.preview({"fluid": {}, "process": []}, tmp, "case")
+        self.assertEqual(files, [])
+        self.assertIn("example failure", notes[0])
+        self.assertIn(f"older NeqSim Python wheel {self.pfd.WHEEL_RELEASE}", notes[1])
+        self.assertIn(f"MCP runner {self.pfd.RELEASE}", notes[1])
+        self.assertEqual(run.call_args.args[0][:2], [sys.executable, "devtools/neqsim_cli.py"])
+
+    def test_corrupt_cached_runner_is_reported_without_wheel_fallback(self):
+        from mcp_session import JAR_NAME
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(
+            os.environ, {"NEQSIM_MCP_CACHE": tmp, "NEQSIM_MCP_JAR": "", "NEQSIM_OFFLINE": "0"}
+        ), mock.patch.object(
+            self.pfd, "find_devtools", return_value=(Path(tmp), None)
+        ), mock.patch.object(
+            self.pfd, "missing_packages", return_value=[]
+        ), mock.patch.object(self.pfd.subprocess, "run") as run:
+            (Path(tmp) / JAR_NAME).write_bytes(b"truncated")
+            files, notes = self.pfd.preview({"fluid": {}, "process": []}, tmp, "case")
+        self.assertEqual(files, [])
+        self.assertIn("checksum mismatch", notes[0])
+        run.assert_not_called()
+
     def test_preview_can_be_turned_off(self):
         calls = []
         original = lib.show_preview
@@ -259,6 +312,48 @@ class PreviewTest(unittest.TestCase):
             del os.environ["NEQSIM_PREVIEW"]
             lib.show_preview = original
         self.assertEqual(calls, [])
+
+
+@unittest.skipUnless(
+    os.environ.get("NEQSIM_TEST_PFD_PREVIEW") == "1", "requires Java, MCP runner and devtools"
+)
+class PreviewRunnerTest(unittest.TestCase):
+    def test_three_phase_separator_water_valve(self):
+        import pfd_preview
+
+        process = {
+            "fluid": {
+                "model": "SRK",
+                "temperature": 338.15,
+                "pressure": 75.0,
+                "mixingRule": "classic",
+                "multiPhaseCheck": True,
+                "components": {
+                    "methane": 0.40, "ethane": 0.07, "propane": 0.05,
+                    "n-butane": 0.04, "n-pentane": 0.04, "n-hexane": 0.08,
+                    "n-octane": 0.11, "water": 0.21,
+                },
+            },
+            "process": [
+                {"type": "Stream", "name": "Feed", "properties": {"flowRate": [180000, "kg/hr"]}},
+                {"type": "ThrottlingValve", "name": "Feed valve", "inlet": "Feed",
+                 "properties": {"outletPressure": 50.0}},
+                {"type": "ThreePhaseSeparator", "name": "V-100", "inlet": "Feed valve.outlet"},
+                {"type": "ThrottlingValve", "name": "Gas valve", "inlet": "V-100.gasOut",
+                 "properties": {"outletPressure": 42.0}},
+                {"type": "ThrottlingValve", "name": "Oil valve", "inlet": "V-100.oilOut",
+                 "properties": {"outletPressure": 20.0}},
+                {"type": "ThrottlingValve", "name": "LV-102", "inlet": "V-100.waterOut",
+                 "properties": {"outletPressure": 10.0}},
+            ],
+            "autoRun": True,
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            files, notes = pfd_preview.preview(process, tmp, "three-phase")
+            self.assertEqual([path.suffix for path in files], [".png", ".svg"], notes)
+            self.assertTrue(files[0].read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+            self.assertIn("LV-102", files[1].read_text(encoding="utf-8"))
+        self.assertTrue(any(note.startswith("Preview runtime: ") for note in notes), notes)
 
 
 if __name__ == "__main__":

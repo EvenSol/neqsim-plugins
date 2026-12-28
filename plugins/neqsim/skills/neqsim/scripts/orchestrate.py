@@ -12,13 +12,20 @@ import sys
 # Hosts that set PYTHONSAFEPATH=1 (or run python -P) omit the script directory.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from workflow_registry import AGENTS, CORE, Registry
+from workflow_registry import AGENTS, CORE, SKILLS, Registry
 
 REFS = Path(__file__).resolve().parents[1] / "references"
 CARBON = r"(?:CO[2₂]|carbon dioxide|CCS)"
 TRANSPORT = r"(?:transport(?:ation)?|pipelines?)"
 ROLES = {
     "pvt-agent": (r"\b(pvt|flash|fluid|composition|phase)\b", (), "checked fluid"),
+    # A core agent. Dry gas seal systems only: labyrinth seals have their own workflow.
+    "rotating-equipment": (
+        r"\b(?:dry[- ]gas[- ]seals?|seal[- ]gas|compressor (?:shaft )?seals?|"
+        r"(?:primary|secondary)[- ]seal vent)\b",
+        (),
+        "seal system evidence and limits for review",
+    ),
     "fluid-characterization-agent": (
         r"\b(?:plus[- ]fraction|heavy[- ]end|whitson (?:gamma|split)|"
         r"(?:pvt|fluid) (?:lab |laboratory )?reports?|contaminated (?:pvt |fluid )?samples?|"
@@ -68,6 +75,50 @@ ROLES = {
         ("process-engineer-agent",),
         "feasible operating points",
     ),
+    "mechanical-design": (
+        (
+            r"\b(?:equipment (?:design|sizing|dimensions|weight)|mechanical design|"
+            r"size (?:the )?equipment|dimensions and weight|utstyrsdesign|"
+            r"dimensjonering av utstyr|dimensjoner og vekt)\b"
+        ),
+        (),
+        "Save tagged dimensions, weights, units and assumptions in equipment.json.",
+    ),
+    "plant-layout-study": (
+        (
+            r"\b(?:plot[ -]?plan|(?:plant|process|equipment|site) layout|"
+            r"situasjonsplan|anleggsplan|utstyrsplassering|anleggslayout)\b"
+        ),
+        ("mechanical-design",),
+        "Use equipment.json to prepare layout.json with matching tags, positions and clearances.",
+    ),
+    "process-plant-3d-design-agent": (
+        r"\b(?:3[ -]?d (?:process )?plant (?:concept )?design|"
+        r"(?:process )?plant 3[ -]?d (?:concept )?design|"
+        r"design (?:a |the )?(?:modular )?3[ -]?d (?:process )?plant|"
+        r"3[ -]?d[ -]?design av (?:et )?prosessanlegg)\b",
+        ("plant-layout-study",),
+        "Use the tagged model and layout to prepare a 3D concept, registers and gaps for review.",
+    ),
+    "onshore-pipeline-design-agent": (
+        r"\b(?:onshore (?:gas |oil )?pipelines?|landbasert(?:e)? rørledning(?:er)?)\b",
+        (),
+        "Record route sources and design scenarios. Check native method availability before computing.",
+    ),
+    "human-writing-agent": (
+        r"\b(?:edit|polish|proofread|rewrite) (?:the |my |this )?"
+        r"(?:english |engineering |technical )?(?:draft|report|manuscript|paper)\b",
+        (),
+        "Preserve technical findings, uncertainties and safety wording in the edited draft.",
+    ),
+    "engineering-3d-illustration-agent": (
+        (
+            r"\b(?:3[ -]?d[ -]?(?:model(?:l|s)?|illustration|illustrasjon)|"
+            r"(?:plant|process) in 3d|(?:anlegget|prosessen) i 3d)\b"
+        ),
+        ("plant-layout-study",),
+        "Read equipment.json and layout.json. Flag missing inputs before rendering the illustration.",
+    ),
     "process-study-report": (r"report|diagram|pfd|deliverable", (), "study report"),
 }
 
@@ -97,7 +148,39 @@ class NoStudyIntent(ValueError):
     """Only an unmatched request may fall back to general catalog search."""
 
 
+# The public catalog uses English terms. Expand Norwegian engineering compounds
+# for matching only. Keep the original request for receipts and execution.
+ROUTING_ALIASES = (
+    (r"fase(?:diagram(?:met|mer)?|konvolutt(?:en)?)", "phase envelope"),
+    (r"hydratmargin(?:en|er)?", "hydrate margin"),
+    (r"separasjonsanlegg(?:et)?", "separation"),
+    (r"(?:gass)?kompressor(?:en|er|ene)?", "compressor"),
+    (r"(?:re)?kompresjon(?:en)?", "compression"),
+    (r"kompressoreffekt(?:en)?", "compressor power"),
+    (r"effekt(?:en)?", "power"),
+    (r"utløpstemperatur(?:en)?", "discharge temperature"),
+    (r"gassrørledning(?:en|er|ene)?", "gas pipeline"),
+    (r"trykkfall(?:et)?", "pressure drop"),
+    (r"(?:gass)?tørking(?:en)?", "dehydration"),
+    (r"trietylenglykol", "triethylene glycol"),
+    (r"pvt[- ]rapport(?:en|er)?", "PVT report"),
+    (r"prosessrapport(?:en|er)?", "process report"),
+    (r"varmeveksler(?:en|e)?", "heat exchanger"),
+    (r"varmeoverføring(?:en)?", "heat transfer"),
+    (r"3[ -]?d[ -]?modell(?:en|er|ene)?", "3D model"),
+)
+
+
+def routing_text(request):
+    """Return the same search vocabulary for the planner and catalog."""
+    for pattern, term in ROUTING_ALIASES:
+        request = re.sub(r"\b" + pattern + r"\b", term, request, flags=re.IGNORECASE)
+    return request
+
+
 def plan(request, refs=REFS):
+    original = request
+    request = routing_text(request)
     registry = Registry(refs)
 
     def compact(row):
@@ -113,6 +196,28 @@ def plan(request, refs=REFS):
         for name, (pattern, _, _) in ROLES.items()
         if re.search(pattern, request, re.I)
     }
+    # Changing a tagged item requires the plant design workflow in addition
+    # to the picture. Moving a label or moving a tag in a report does not.
+    moving = "engineering-3d-illustration-agent" in wanted and re.search(
+        r"\b(?:move|relocate|flytt)\s+(?:the\s+)?"
+        r"(?:[a-z]+-\d+[a-z]?|compressor|separator(?:en)?|pump(?:en)?)\b"
+        r"(?![- ](?:labels?|annotations?|etikett(?:en)?|tekst(?:en)?)\b)",
+        request, re.IGNORECASE,
+    )
+    if moving:
+        wanted.add("process-plant-3d-design-agent")
+    # A joined production view uses solved well and separator results.
+    # A field layout or a simulation grid has a different renderer.
+    joined_view = (
+        re.search(r"\b3[ -]?d\b", request, re.I)
+        and re.search(r"\breservo(?:ir|ar)(?:et)?\b", request, re.I)
+        and re.search(r"\b(?:topsides?|inlet[ -]separator|innløpsseparator(?:en)?|"
+                      r"separator(?:en)?|plattform(?:en)?|platform)\b", request, re.I)
+        and not re.search(r"\b(?:grid|corner.point|simulation grid|rutenett)\b", request, re.I)
+    )
+    if joined_view:
+        wanted.add("reservoir-to-facility-screening-agent")
+        wanted.discard("engineering-3d-illustration-agent")
     envelope = re.search(
         r"\b(?:phase[- ]envelopes?|cricondenbar|cricondentherm)\b", request, re.I
     )
@@ -120,7 +225,8 @@ def plan(request, refs=REFS):
         wanted.add("pvt-agent")
     # Specialist screening is not a request to optimize production.
     screening = {"hydrate-screening-agent", "flow-assurance-engineer-agent",
-                 "artificial-lift-agent", "ccs-transport-agent", "teg-dehydration-agent"}
+                 "artificial-lift-agent", "ccs-transport-agent", "teg-dehydration-agent",
+                 "rotating-equipment"}
     if wanted & screening and not re.search(r"optim|constraint|capacity|bottleneck", request, re.I):
         wanted.discard("production-optimization-agent")
     if "hydrate-screening-agent" in wanted:
@@ -130,6 +236,11 @@ def plan(request, refs=REFS):
             "process-study-report",
         } and not re.search(r"pfd|process report", request, re.I):
             wanted.discard("process-study-report")
+    # "Compressor" and "export" name the machine here, not a process study.
+    if "rotating-equipment" in wanted and not re.search(
+        r"process|separator|separation|plant", request, re.I
+    ):
+        wanted.discard("process-engineer-agent")
     specialist = "fluid-characterization-agent"
     if specialist in wanted:
         # A fluid report belongs to the PVT specialist. Do not schedule a
@@ -155,6 +266,10 @@ def plan(request, refs=REFS):
             return
         _, deps, output = ROLES[name]
         dependencies = list(deps)
+        if moving and name == "engineering-3d-illustration-agent":
+            dependencies.append("process-plant-3d-design-agent")
+        if moving and name == "process-plant-3d-design-agent":
+            output = "Compare baseline and revised layout by tag and connection ID before rendering."
         if (
             name == "process-engineer-agent"
             and "reservoir-to-facility-screening-agent" in wanted
@@ -164,7 +279,9 @@ def plan(request, refs=REFS):
             dependencies = list(result)
         for dep in dependencies:
             add(dep)
-        repo = CORE if name == "process-study-report" else AGENTS
+        repo = CORE if name in {
+            "mechanical-design", "plant-layout-study", "process-study-report", "rotating-equipment"
+        } else AGENTS
         selected = registry.resolve(repo, "agent", name)
         result[name] = {
             **compact(selected["workflow"]),
@@ -173,6 +290,28 @@ def plan(request, refs=REFS):
             "skills": [compact(row) for row in selected["required_skills"]],
         }
 
+        if name == "reservoir-to-facility-screening-agent" and joined_view:
+            for skill in (
+                "neqsim-subsea-3d-illustration",
+                "neqsim-engineering-3d-illustration",
+                "neqsim-well-trajectory-anticollision",
+                "neqsim-reservoir-to-topside-3d-illustration",
+            ):
+                resolved = registry.resolve(SKILLS, "skill", skill)
+                for row in [*resolved["required_skills"], resolved["workflow"]]:
+                    item = compact(row)
+                    if item not in result[name]["skills"]:
+                        result[name]["skills"].append(item)
+            result[name]["handoff"] = (
+                "Show the reservoir, well, flowline, riser and inlet separator together. "
+                "Use solved pressures and temperatures and report each view's quality checks."
+            )
+        if name == "plant-layout-study":
+            plot = registry.resolve(SKILLS, "skill", "neqsim-screening-plot-plan")
+            for row in [*plot["required_skills"], plot["workflow"]]:
+                item = compact(row)
+                if item not in result[name]["skills"]:
+                    result[name]["skills"].append(item)
         if name == "pvt-agent" and envelope and specialist not in wanted:
             # Resolve only when requested and preserve the community feed check.
             target = registry.resolve(CORE, "skill", "neqsim-phase-envelope")
@@ -187,7 +326,7 @@ def plan(request, refs=REFS):
             result["pvt-agent"][
                 "handoff"
             ] = "sample evidence and contamination disposition"
-            result[name]["intake"] = characterization_handoff(request)
+            result[name]["intake"] = characterization_handoff(original)
 
     for name in ROLES:
         if name in wanted:

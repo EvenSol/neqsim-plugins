@@ -285,6 +285,160 @@
    "forbid": [],
    "status": "pass",
    "class": "exempt"
+  },
+  {
+   "id": "equipment-no",
+   "prompt": "lag utstyrsdesign",
+   "expect": [
+    "mechanical-design"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "equipment-en",
+   "prompt": "equipment design and sizing",
+   "expect": [
+    "mechanical-design"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "weight-no",
+   "prompt": "angi dimensjoner og vekt",
+   "expect": [
+    "mechanical-design"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "weight-en",
+   "prompt": "give me dimensions and weight",
+   "expect": [
+    "mechanical-design"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "plot-no",
+   "prompt": "lag en situasjonsplan for anlegget",
+   "expect": [
+    "mechanical-design",
+    "plant-layout-study",
+    "neqsim-plant-layout-geometry",
+    "neqsim-screening-plot-plan"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "plot-en",
+   "prompt": "show a plot plan and plant layout",
+   "expect": [
+    "mechanical-design",
+    "plant-layout-study",
+    "neqsim-plant-layout-geometry",
+    "neqsim-screening-plot-plan"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "model-no",
+   "prompt": "lag en 3D modell av prosessen",
+   "expect": [
+    "mechanical-design",
+    "plant-layout-study",
+    "neqsim-plant-layout-geometry",
+    "neqsim-screening-plot-plan",
+    "engineering-3d-illustration-agent",
+    "neqsim-engineering-3d-illustration"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "seal-troubleshoot",
+   "prompt": "troubleshoot dry gas seal failures on our export compressor",
+   "expect": [
+    "rotating-equipment"
+   ],
+   "forbid": [
+    "process-engineer-agent"
+   ],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "seal-heater",
+   "prompt": "size the seal gas heater for a compressor",
+   "expect": [
+    "rotating-equipment"
+   ],
+   "forbid": [
+    "process-engineer-agent"
+   ],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "seal-vent",
+   "prompt": "primary vent flow is high on compressor seal",
+   "expect": [
+    "rotating-equipment"
+   ],
+   "forbid": [
+    "process-engineer-agent"
+   ],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "seal-filter",
+   "prompt": "liquid in the seal gas filter",
+   "expect": [
+    "rotating-equipment"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "seal-labyrinth",
+   "prompt": "labyrinth seal leakage across the balance piston",
+   "expect": [
+    "neqsim-labyrinth-seal-study"
+   ],
+   "forbid": [
+    "rotating-equipment"
+   ],
+   "status": "pass",
+   "class": "study"
+  },
+  {
+   "id": "model-en",
+   "prompt": "build a 3D model of the process",
+   "expect": [
+    "mechanical-design",
+    "plant-layout-study",
+    "neqsim-plant-layout-geometry",
+    "neqsim-screening-plot-plan",
+    "engineering-3d-illustration-agent",
+    "neqsim-engineering-3d-illustration"
+   ],
+   "forbid": [],
+   "status": "pass",
+   "class": "study"
   }
  ]
 }

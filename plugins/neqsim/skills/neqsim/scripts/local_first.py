@@ -152,6 +152,7 @@ async def execute(name, arguments, *, allow_lab=True):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tool")
+    parser.add_argument("--mode", choices=("stable", "development"))
     parser.add_argument("--require-mcp", action="store_true")
     parser.add_argument(
         "--input",
@@ -162,9 +163,14 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         arguments = read_arguments(args.tool, source=args.input)
+        if args.mode:
+            from runner_modes import activate
+            identity = activate(args.mode)
         result = asyncio.run(
-            execute(args.tool, arguments, allow_lab=not args.require_mcp)
+            execute(args.tool, arguments, allow_lab=not (args.require_mcp or args.mode))
         )
+        if args.mode:
+            result["runner"] = identity
     except ValueError as exc:
         parser.error(str(exc))
     except (RuntimeError, ImportError, OSError) as exc:

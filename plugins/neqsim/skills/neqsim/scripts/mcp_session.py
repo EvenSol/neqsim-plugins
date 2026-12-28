@@ -100,7 +100,8 @@ def launch_profile():
     return profile
 
 
-def resolve_jar():
+def resolve_jar(*, allow_download=True):
+    """Resolve the configured override or verified release, optionally from cache only."""
     launch_profile()
     override = os.environ.get("NEQSIM_MCP_JAR")
     if override:
@@ -111,7 +112,6 @@ def resolve_jar():
     cache = Path(
         os.environ.get("NEQSIM_MCP_CACHE", Path.home() / ".cache/neqsim-session")
     )
-    cache.mkdir(parents=True, exist_ok=True)
     target = cache / JAR_NAME
     if target.exists() and verified(target):
         return target.resolve()
@@ -121,6 +121,11 @@ def resolve_jar():
         raise OfflineRunnerMissing(
             "Offline mode requires a cached verified runner or NEQSIM_MCP_JAR"
         )
+    if not allow_download:
+        if target.exists() or target.is_symlink():
+            raise ValueError("Cached runner checksum mismatch")
+        raise OfflineRunnerMissing("No verified MCP runner in the cache")
+    cache.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(dir=cache, delete=False) as temp:
         partial = Path(temp.name)
     try:

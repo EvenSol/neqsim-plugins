@@ -43,6 +43,131 @@ class Routing(unittest.TestCase):
             env=environment,
         )
 
+    def test_new_specialists_resolve_their_pinned_skills(self):
+        for prompt, agent, skill in [
+            ("Design a 3D process plant", "process-plant-3d-design-agent", "neqsim-process-plant-3d-design"),
+            ("Onshore pipeline hydrotest", "onshore-pipeline-design-agent", "neqsim-onshore-pipeline-design"),
+            ("Edit my engineering report", "human-writing-agent", "neqsim-prose-english"),
+        ]:
+            with self.subTest(prompt=prompt):
+                result = self.run_script("route.py", prompt, "--json", "--no-receipt")
+                rows = json.loads(result.stdout)["workflows"]
+                self.assertIn(agent, [w["id"] for w in rows if w["role"] == "selected"])
+                chosen = next(w for w in rows if w["id"] == agent and w["role"] == "selected")
+                self.assertIn(skill, [s["id"] for s in chosen["required_skills"]])
+
+    def test_joined_reservoir_view_includes_renderer_and_dependencies(self):
+        renderer = "neqsim-reservoir-to-topside-3d-illustration"
+        for prompt, expected in [
+            ("3D illustration from reservoir to topside", True),
+            ("Vis reservoaret fram til innløpsseparatoren i 3D", True),
+            ("Simulate reservoir to separator", False),
+            ("Show reservoir simulation grid and platform in 3D", False),
+        ]:
+            with self.subTest(prompt=prompt):
+                result = self.run_script("route.py", prompt, "--json", "--no-receipt")
+                selected = {w["id"]: w for w in json.loads(result.stdout)["workflows"]
+                            if w["role"] == "selected"}
+                study = selected["reservoir-to-facility-screening-agent"]
+                skills = [s["id"] for s in study["required_skills"]]
+                self.assertEqual(renderer in skills, expected)
+                if expected:
+                    self.assertNotIn("plant-layout-study", selected)
+                    for name in ("neqsim-engineering-3d-illustration",
+                                 "neqsim-subsea-3d-illustration",
+                                 "neqsim-well-trajectory-anticollision"):
+                        self.assertLess(skills.index(name), skills.index(renderer))
+
+    def test_design_files_feed_layout_then_illustration(self):
+        result = self.run_script(
+            "route.py", "lag en 3D modell av prosessen", "--json", "--no-receipt"
+        )
+        selected = [w for w in json.loads(result.stdout)["workflows"] if w["role"] == "selected"]
+        self.assertEqual(
+            [w["id"] for w in selected[:3]],
+            ["mechanical-design", "plant-layout-study", "engineering-3d-illustration-agent"],
+        )
+        self.assertIn("equipment.json", selected[0]["handoff"])
+        self.assertIn("equipment.json", selected[1]["handoff"])
+        self.assertIn("layout.json", selected[1]["handoff"])
+        self.assertIn("layout.json", selected[2]["handoff"])
+
+    def test_bilingual_workflow_selection(self):
+        # Match capabilities, not the router's own assessment or unselected hints.
+        cases = [
+            ("Lag et fasediagram for naturgass med SRK. Vis duggpunkt og boblepunkt.",
+             "Create a phase envelope for natural gas with SRK. Show the dew point and bubble point.",
+             {"pvt-agent", "neqsim-phase-envelope", "neqsim-fluid-quality-check"}),
+            ("Beregn hydratmarginen for våt naturgass ved 100 bara og 5 °C.",
+             "Calculate the hydrate margin for wet natural gas at 100 bara and 5 °C.",
+             {"hydrate-screening-agent", "neqsim-hydrate-screening"}),
+            ("Bygg et tretrinns separasjonsanlegg med rekompresjon av gassen.",
+             "Build a three-stage separation plant with gas recompression.",
+             {"process-engineer-agent"}),
+            ("Beregn effekten og utløpstemperaturen til en gasskompressor.",
+             "Calculate the power and discharge temperature of a gas compressor.",
+             {"process-engineer-agent", "neqsim-compressor-power-screening"}),
+            ("Beregn trykkfall og temperatur langs en 20 km lang gassrørledning.",
+             "Calculate pressure drop and temperature along a 20 km gas pipeline.",
+             {"gas-export-pipeline-agent", "neqsim-pressure-drop-screening"}),
+            ("Simuler tørking av naturgass med trietylenglykol.",
+             "Simulate natural gas dehydration with triethylene glycol.",
+             {"teg-dehydration-agent", "neqsim-teg-dehydration-modeling"}),
+            ("Kontroller sammensetningen i en PVT-rapport før karakterisering av oljen.",
+             "Check the composition in a PVT report before oil characterization.",
+             {"fluid-characterization-agent", "neqsim-fluid-quality-check"}),
+            ("Lag en prosessrapport med flytskjema, strømtabell og massebalanse.",
+             "Create a process report with a flowsheet, stream table and mass balance.",
+             {"process-study-report", "process-engineer-agent"}),
+            ("Sammenlign totrinns CO₂-kompresjon med mellomkjøling til 30 og 40 °C.",
+             "Compare two-stage CO₂ compression with intercooling to 30 and 40 °C.",
+             {"process-engineer-agent"}),
+            ("Undersøk årsakene til redusert varmeoverføring i en varmeveksler.",
+             "Investigate causes of reduced heat transfer in a heat exchanger.",
+             {"heat-exchanger-condition-agent", "neqsim-heat-exchanger-fouling-assessment"}),
+            ("Lag en 3D-modell fra en DEXPI P&ID. Vis manglende utstyrsmål og linjer.",
+             "Build a 3D model from a DEXPI P&ID. List missing equipment dimensions and lines.",
+             {"plant-layout-study", "neqsim-dexpi-conformance-validation"}),
+            ("Gjør denne P&ID-en i PDF om til DEXPI og en 3D-modell av anlegget.",
+             "Turn this P&ID PDF into DEXPI and a 3D model of the plant.",
+             {"plant-layout-study", "neqsim-pid-pdf-to-dexpi"}),
+            ("Flytt K-101 tre meter i 3D-modellen. Hvilke rørstrekk endres?",
+             "Move K-101 three metres in the 3D model. Which pipe runs change?",
+             {"plant-layout-study", "process-plant-3d-design-agent",
+              "neqsim-process-plant-3d-design", "engineering-3d-illustration-agent"}),
+        ]
+        for norwegian, english, required in cases:
+            for request in (norwegian, english):
+                with self.subTest(request=request):
+                    response = self.run_script("route.py", request, "--json", "--no-receipt")
+                    data = json.loads(response.stdout)
+                    selected = {w["id"]: w for w in data["workflows"] if w["role"] == "selected"}
+                    ids = set(selected) | {s["id"] for w in selected.values()
+                                           for s in w["required_skills"]}
+                    self.assertTrue(data["good_match"], selected.keys())
+                    self.assertFalse(required - ids, (required - ids, selected.keys()))
+                    self.assertFalse({"well-sand-erosion", "gas-treatment-agent",
+                                      "neqsim-prose-english"} & selected.keys())
+                    design = "process-plant-3d-design-agent"
+                    if design in required:
+                        render = "engineering-3d-illustration-agent"
+                        self.assertLess(list(selected).index(design), list(selected).index(render))
+                        self.assertIn("connection ID", selected[design]["handoff"])
+                    if "neqsim-phase-envelope" in required:
+                        self.assertNotIn("process-study-report", selected)
+
+    def test_move_needs_equipment_and_layout_context(self):
+        for request in ("Move the label in the 3D model", "Flytt tittelen i 3D-modellen",
+                        "Move the K-101 label in the 3D model",
+                        "Flytt K-101-etiketten i 3D-modellen",
+                        "Move K-101 to the next page of the report",
+                        "Remove K-101 from the 3D model"):
+            with self.subTest(request=request):
+                response = self.run_script("route.py", request, "--json", "--no-receipt")
+                selected = [w["id"] for w in json.loads(response.stdout)["workflows"]
+                            if w["role"] == "selected"]
+                self.assertNotIn("process-plant-3d-design-agent", selected)
+
     def test_characterization_prompt_routes_to_the_specialist(self):
         result = self.run_script(
             "route.py",
@@ -347,7 +472,7 @@ class Routing(unittest.TestCase):
             check=False,
         )
         self.assertEqual(result.returncode, 2)
-        self.assertIn("22c0735c569d16b18e1fd0c05c67c78a626eeb49", result.stderr)
+        self.assertIn(json.loads((self.skill / "references/sources.json").read_text())["neqsim-community-agents"], result.stderr)
         self.assertEqual(result.stdout, "")
 
     def test_checkout_on_another_revision_is_not_used(self):

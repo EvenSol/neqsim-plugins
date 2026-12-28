@@ -2,9 +2,48 @@
 
 Run open-source NeqSim thermodynamics and process simulations in the conversation. The plugin first starts the official Java MCP server inside the current session for supported calculations and the full NeqSim API through Python or Java for other calculations. The session plugin also locates workflows from NeqSim core, NeqSim Community Agents and NeqSim Community Skills. Each source link identifies the exact revision used in the build.
 
-Plugin **0.1.17** runs the [NeqSim 4.0.0-alpha.1](https://github.com/equinor/neqsim/releases/tag/v4.0.0-alpha.1) MCP server, a prerelease. The direct Python route still uses the NeqSim 3.32.0 wheel. The plugin supports saving portable E300 projects and reopening them after a local MCP restart. The session and full-pack plugin versions are advanced together so clients can detect upgrades.
+Plugin **0.1.21** retains the [NeqSim 4.0.0-alpha.1](https://github.com/equinor/neqsim/releases/tag/v4.0.0-alpha.1) MCP server for legacy commands and replay. The direct Python route still uses the NeqSim 3.32.0 wheel. The plugin supports saving portable E300 projects and reopening them after a local MCP restart. The session and full-pack plugin versions are advanced together so clients can detect upgrades.
 
 See the [process library](plugins/neqsim/skills/neqsim/library/README.md) for ready-made steady and dynamic process cases with draw.io drawings, and for adding your own. See [working with process models](docs/process-models.md) for saving a process, resuming it in a later session and the process report. See [subsea network (SURF) studies](docs/surf-studies.md) for what the NeqSim SURF toolkit solves in a session and its limits in 3.32.0. See the [plugin page](plugins/neqsim/README.md) for what a new user sees, the [user manual](plugins/neqsim/USER_MANUAL.md) for using the plugin step by step and the [command-line reference](docs/command-line.md) for running the scripts directly. See the [local execution guide](docs/local-session.md) for Claude and ChatGPT, workflow planning, the two-well field simulation, report generation and the separate opt-in HTTP test.
+
+## Stable and development modes
+
+Use `stable` for GitHub's latest published non-prerelease with a SHA-256 digest.
+Use `development` for the current NeqSim master, including changes to core
+calculations between MCP releases. From the session skill directory run
+
+```sh
+python scripts/local_first.py --mode stable runFlash --input references/methane-water.json
+python scripts/local_first.py --mode development runFlash --input references/methane-water.json
+python scripts/mcp_stdio.py --mode development --list
+```
+
+For a full-pack stdio client use Python with arguments
+`/absolute/path/to/neqsim/servers/mcp_stdio.py --mode development --serve`.
+Replace `development` with `stable` for release builds. Prepare the first build
+with `--list` before connecting a client with a short startup timeout.
+Direct Python can use the same runner instead of the JAR in the wheel:
+
+```sh
+python scripts/python_engine.py --mode development my_study.py
+```
+
+The existing Java launcher and the Python wheel remain unchanged.
+
+Both modes check GitHub at startup and need Java 21+ and Python 3.10+.
+Where a host refuses the GitHub API, development reads the master commit with
+`git ls-remote`. Where the Maven wrapper cannot start, for example on a rate
+limited download, development builds with an installed `mvn`. Both are reported
+on stderr. Stable needs the API for the release digest and has no fallback.
+Development also needs Git and a JDK. It executes upstream build code in a
+temporary checkout, downloads Maven dependencies and checks the packaged
+classes against the reactor. Use it on a host approved for source builds.
+Only the exact master commit's runner is reused. Its locally recorded hash
+checks cache integrity. It is not a publisher signature. Clear the affected
+master directory under `NEQSIM_MCP_CACHE` (default `~/.cache/neqsim-session`)
+to rebuild. Unset `NEQSIM_MCP_JAR` and `NEQSIM_MCP_VERSION` when selecting a mode.
+The local client includes the runner identity in its JSON. The stdio client
+writes it to stderr. Keep a study on one server or in a single batch.
 
 ## Use the session plugin
 

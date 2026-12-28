@@ -1,0 +1,138 @@
+{
+  "name": "Ethane and propane cascade refrigeration",
+  "fluids": {
+    "ethane": {
+      "model": "PR",
+      "temperature": 213.15,
+      "pressure": 2.5,
+      "mixingRule": "classic",
+      "components": {
+        "ethane": 1
+      }
+    },
+    "propane": {
+      "model": "PR",
+      "temperature": 257.15,
+      "pressure": 1.5,
+      "mixingRule": "classic",
+      "components": {
+        "propane": 1
+      }
+    }
+  },
+  "process": [
+    {
+      "type": "Stream",
+      "name": "Ethane suction",
+      "fluidRef": "ethane",
+      "properties": {
+        "flowRate": [
+          10800,
+          "kg/hr"
+        ]
+      }
+    },
+    {
+      "type": "Stream",
+      "name": "Propane suction",
+      "fluidRef": "propane",
+      "properties": {
+        "flowRate": [
+          12500,
+          "kg/hr"
+        ]
+      }
+    },
+    {
+      "type": "Compressor",
+      "name": "Ethane compressor",
+      "inlet": "Ethane suction",
+      "properties": {
+        "outletPressure": [
+          15,
+          "bara"
+        ],
+        "polytropicEfficiency": 0.78
+      }
+    },
+    {
+      "type": "Compressor",
+      "name": "Propane compressor",
+      "inlet": "Propane suction",
+      "properties": {
+        "outletPressure": [
+          15,
+          "bara"
+        ],
+        "polytropicEfficiency": 0.78
+      }
+    },
+    {
+      "type": "Cooler",
+      "name": "Propane condenser",
+      "inlet": "Propane compressor",
+      "properties": {
+        "outTemperature": [
+          36,
+          "C"
+        ]
+      }
+    },
+    {
+      "type": "ThrottlingValve",
+      "name": "Propane expansion",
+      "inlet": "Propane condenser",
+      "properties": {
+        "outletPressure": [
+          1.5,
+          "bara"
+        ]
+      }
+    },
+    {
+      "type": "HeatExchanger",
+      "name": "Cascade exchanger",
+      "inlets": [
+        "Ethane compressor",
+        "Propane expansion"
+      ],
+      "properties": {
+        "UAvalue": 190000
+      }
+    },
+    {
+      "type": "ThrottlingValve",
+      "name": "Ethane expansion",
+      "inlet": "Cascade exchanger.hx0",
+      "properties": {
+        "outletPressure": [
+          2.5,
+          "bara"
+        ]
+      }
+    },
+    {
+      "type": "Heater",
+      "name": "Ethane evaporator",
+      "inlet": "Ethane expansion",
+      "properties": {
+        "outTemperature": [
+          -60,
+          "C"
+        ]
+      }
+    },
+    {
+      "type": "Recycle",
+      "name": "Ethane return",
+      "inlet": "Ethane evaporator",
+      "outlet": "Ethane suction"
+    },
+    {
+      "type": "Recycle",
+      "name": "Propane return",
+      "inlet": "Cascade exchanger.hx1",
+      "outlet": "Propane suction"
+    }
+  ]
+}

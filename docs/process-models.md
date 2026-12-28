@@ -57,9 +57,30 @@ The report is labelled **SCREENING - basis not confirmed** until a person fills 
 
 - The solver finished and there are no warnings.
 - Mass balance and energy balance errors are tiny.
+- For IEC 60534 gas valves, check `VALVE_XT_DEFAULT` and `xTFromDefault` on development runners. Identify inherited values as assumptions and obtain a trim-specific xT before relying on the sizing.
 - Pressures make sense. NeqSim 3.32.0 fails the quality gate when a valve is set to raise pressure, but the status still reads `success`, so read the quality gate and look at the pressures yourself.
 - Units are what you meant (bara, kg/hr, °C).
 - The result is a model result. It is not validated against measurements.
+
+### Check pump suction margin
+
+For the NeqSim 3.32.0 runner, set `includeOperatingReport: true` and read
+`operatingReport.equipment.<pump>.suctionCheck`. A negative `margin_m` means the
+calculated available suction head falls short of the screening requirement.
+A missing or unavailable margin needs review even when `qualityGate.verdict`
+is `passed`.
+
+With a core build containing [the pump suction warning change](https://github.com/equinor/neqsim/pull/6602),
+`runProcess` reports a shortfall or an unavailable margin in the top-level
+`warnings` and the quality gate. Look for `PUMP_NPSH_MARGIN`, or
+`PUMP_CAVITATION` when `checkNPSH` is enabled. Request the operating report
+when you also need the individual head and margin values. The core merge does
+not change the runner bundled with this plugin release.
+
+When these inputs are known, provide `suctionLiquidHeight` in metres and
+`suctionLinePressureDrop` in bar. Use the actual elevation difference and
+suction-line losses from the modelled installation. Without a vendor NPSH curve,
+the required head is estimated for screening.
 
 ### What works where
 
@@ -88,7 +109,7 @@ A cloud session is temporary. The container is wiped when it ends. So the user k
 }
 ```
 
-Give component amounts as mole fractions that sum to 1. NeqSim normalizes other totals but warns. The full example is [`two-stage-separation.json`](../examples/process-persistence/two-stage-separation.json). If your process uses an E300 reservoir fluid file, the plugin can bundle the fluid decks with the process definition into one portable case file (`scripts/e300_case.py save`, `unpack`, `export` and `revise` in the session skill folder). Keep that case file instead of the bare JSON, because it carries the full fluid data and so needs the same approved storage. NeqSim supports many more equipment types, recycles, columns and several equations of state. Use `getExample` in the MCP server for templates, and the [`process-model`](https://github.com/equinor/neqsim/blob/1c7032b2a4e9c9494b2bd131f116dc0f424300c7/.github/agents/process-model.agent.md) agent and [`neqsim-process-modeling`](https://github.com/equinor/neqsim/blob/1c7032b2a4e9c9494b2bd131f116dc0f424300c7/.github/skills/neqsim-process-modeling/SKILL.md) skill for building a model from plant or PVT data.
+Give component amounts as mole fractions that sum to 1. NeqSim normalizes other totals but warns. The full example is [`two-stage-separation.json`](../examples/process-persistence/two-stage-separation.json). If your process uses an E300 reservoir fluid file, the plugin can bundle the fluid decks with the process definition into one portable case file (`scripts/e300_case.py save`, `unpack`, `export` and `revise` in the session skill folder). Keep that case file instead of the bare JSON, because it carries the full fluid data and so needs the same approved storage. NeqSim supports many more equipment types, recycles, columns and several equations of state. Use `getExample` in the MCP server for templates, and the [`process-model`](https://github.com/equinor/neqsim/blob/3eb7bc7b872ec86e9bfd05b3aa272f3ee6790cc4/.github/agents/process-model.agent.md) agent and [`neqsim-process-modeling`](https://github.com/equinor/neqsim/blob/3eb7bc7b872ec86e9bfd05b3aa272f3ee6790cc4/.github/skills/neqsim-process-modeling/SKILL.md) skill for building a model from plant or PVT data.
 
 ## Which NeqSim tool does what
 
@@ -106,7 +127,7 @@ All of these are tools of the NeqSim MCP server the plugin starts in the session
 | Save and load a solved state to files | `manageState` | Not tested. It writes to a folder inside the session, which is lost with the session |
 | Quick flowsheet sketch and table | `generateVisualization` | Partly. With `type` `flowsheet`, an `equipment` list and `connections` it returns Mermaid text for the topology. It does not read a process definition, and passing one gives an empty diagram. With `type` `propertyTable`, `headers` and `rows` it returns an HTML table. How a host displays them was not tested |
 | Equipment list with size, weight and cost (screening) | `EquipmentList` (`neqsim.process.costestimation.equipmentlist`), from the Java API or JPype | Yes, on a 20-unit process on 3.31.0. Lists vessels, exchangers and compressors; valves as bulk items; `TwoFluidPipe`, mixers and splitters are not listed. See the mechanical-design agent |
-| **Professional process report** | [`process-study-report`](https://github.com/equinor/neqsim/blob/1c7032b2a4e9c9494b2bd131f116dc0f424300c7/.github/skills/process-study-report/SKILL.md) agent and skill (`neqsim_cli.py process-report`) | Yes, on the two-stage example. 13 of 13 balances passed, 38 of 40 checks passed, 2 warnings (draft basis, unverified standards list), 0 failures |
+| **Professional process report** | [`process-study-report`](https://github.com/equinor/neqsim/blob/3eb7bc7b872ec86e9bfd05b3aa272f3ee6790cc4/.github/skills/process-study-report/SKILL.md) agent and skill (`neqsim_cli.py process-report`) | Yes, on the two-stage example. 13 of 13 balances passed, 38 of 40 checks passed, 2 warnings (draft basis, unverified standards list), 0 failures |
 
 ### Changing a model
 
@@ -116,6 +137,10 @@ Edit the process definition (for example `outletPressure` of `LP valve` from 10 
 
 ### Reports
 
+The plugin's PFD preview uses the same JAR as the local MCP session when the runner is
+already in the cache or set with `NEQSIM_MCP_JAR`. It requires JPype and the report packages
+listed below. If the runner is missing, the preview reports the installed wheel version it uses.
+
 For a report a person will review, use NeqSim's `process-study-report` workflow. It is NeqSim's own, so the plugin does not duplicate it. What we ran, tested on NeqSim 3.32.0 and the pinned NeqSim revision `1c7032b`:
 
 ```sh
@@ -123,7 +148,7 @@ For a report a person will review, use NeqSim's `process-study-report` workflow.
 git init report-tool && cd report-tool
 git remote add origin https://github.com/equinor/neqsim
 git sparse-checkout init --cone && git sparse-checkout set devtools
-GIT_LFS_SKIP_SMUDGE=1 git fetch --depth 1 --filter=blob:none origin 1c7032b2a4e9c9494b2bd131f116dc0f424300c7
+GIT_LFS_SKIP_SMUDGE=1 git fetch --depth 1 --filter=blob:none origin 3eb7bc7b872ec86e9bfd05b3aa272f3ee6790cc4
 GIT_LFS_SKIP_SMUDGE=1 git checkout FETCH_HEAD
 pip install python-docx matplotlib pymupdf openpyxl pyyaml neqsim==3.32.0
 

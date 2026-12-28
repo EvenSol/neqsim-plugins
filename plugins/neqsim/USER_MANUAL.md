@@ -4,12 +4,15 @@
 
 # NeqSim plugin user manual
 
-This manual is for people who use the plugin by talking to an assistant (Claude, ChatGPT, Copilot or Codex). You do not run commands yourself. The manual shows what to ask, with examples that were run with NeqSim 3.32.0, and the numbers and figures come from those runs.
+This manual is for people who use the plugin by talking to an assistant (Claude, ChatGPT, Copilot or Codex). You do not run commands yourself. The manual shows what to ask and distinguishes the original NeqSim 3.32.0 examples from the calculation gallery replayed on the pinned MCP server. Numbers and figures are labeled with their execution basis.
 
-Plugin 0.1.17 · NeqSim 4.0.0-alpha.1 server. The examples below were run with 3.32.0, so your numbers can differ.
+Plugin 0.1.21 · NeqSim 4.0.0-alpha.1 replay server · direct Python wheel 3.32.0. The original examples and illustrations are from 3.32.0; the separate gallery replay below uses the pinned server. Your numbers can differ.
+
+Ask “Use stable mode” for the latest non-prerelease or “Use development mode and report the NeqSim commit” for recent master changes. Both modes check GitHub at launch. Development builds the official source locally with Git and JDK 21+, then reuses the runner until master changes. A build can take several minutes. Keep related cases in one session or batch. These choices affect MCP calculations only.
 
 | | Chapter | You learn to |
 | --- | --- | --- |
+| Overview | [What you can calculate](#what-you-can-calculate) | choose a calculation, see checked examples and know which still need qualification |
 | 1 | [How it works](#1-how-it-works) | understand where the calculation runs and which route is used |
 | 2 | [Get started](#2-get-started) | install, open the help and check that NeqSim can run |
 | 3 | [Create a fluid](#3-create-a-fluid) | define a gas, a wet gas, an oil with heavy fractions or a reservoir fluid |
@@ -24,6 +27,41 @@ Plugin 0.1.17 · NeqSim 4.0.0-alpha.1 server. The examples below were run with 3
 | 12 | [When something goes wrong](#12-when-something-goes-wrong) | recognise and fix common problems |
 | 13 | [Report a bug or suggest an improvement](#13-report-a-bug-or-suggest-an-improvement) | send feedback without leaving the chat |
 | 14 | [Limits and what has been tried](#14-limits-and-what-has-been-tried) | know what this release does not do |
+
+---
+
+## What you can calculate
+
+Start with a fluid or process, ask for the calculation and its checks, and keep the result's version, units and assumptions. The assistant discovers the tool schema and routes more involved engineering work to the pinned core or community workflow. A listed tool is not proof that every use of it is validated.
+
+The [checked calculation gallery](https://github.com/equinor/neqsim-plugins/blob/main/docs/calculation-gallery/README.md) ran seven public synthetic cases with 3.32.0. They were replayed on the SHA-256-verified 4.0.0-alpha.1 MCP server through the plugin's local command-line client (Java 21), and all nine gallery checks passed. Times below are rounded wall times for this one warm-server replay, including the checks and plots, not service promises or 3.32.0 timing measurements. Startup/download is excluded. The [complete replay results and provenance](https://github.com/equinor/neqsim-plugins/blob/main/docs/calculation-gallery/replay-4.0.0-alpha.1.json) are saved separately from the original figures. No full chat-client conversation was tested.
+
+| Calculation | Example prompt | What comes back | Evidence and replay time |
+| --- | --- | --- | --- |
+| Flash (`runFlash`) | “Flash this gas at my pressure and temperature; check component balances.” | Phase amounts, compositions and fluid properties | Gallery checked in 3.32.0 and replayed on alpha.1, about 1.2 s |
+| Phase envelope (`getPhaseEnvelope`) | “Draw the bubble and dew lines and mark the operating point.” | Phase boundary points and extrema | Gallery checked in 3.32.0 and replayed on alpha.1, about 0.4 s |
+| Properties, dew/bubble points, PVT and gas quality | “Give a pressure table, saturation point, differential liberation or gas quality.” | Tables and method-specific warnings | Original manual examples in chapter 4; not replayed here |
+| Steady flowsheet (`runProcess`) | “Build the separator and compressor train and show balances.” | Solved streams, equipment duties and validation | Original manual chapter 5; the gallery uses a scrubber/compressor |
+| Sensitivity and sweeps (`runParametricStudy`) | “Sweep compressor discharge pressure and compare duty.” | Parameter values and result series | Gallery checked in 3.32.0 and replayed on alpha.1, about 1.8 s |
+| Model comparison (`crossValidateModels`) | “Compare SRK, PR and GERG-2008 for the same process.” | Same-case model spread | Gallery checked in 3.32.0 and replayed on alpha.1, about 0.8 s |
+| Pipeline and hydrate margin (`runPipeline`, `runFlowAssurance`) | “Predict arrival pressure and temperature and show the hydrate margin along the line.” | Distance, pressure, temperature and equilibrium margin | Gallery checked in 3.32.0 and replayed on alpha.1, about 6.1 s |
+| Relief screening (`runRelief`) | “Screen a blocked-outlet gas relief case with a stated basis.” | Required area, orifice and capacity | Gallery checked in 3.32.0 and replayed on alpha.1, about 0.01 s |
+| Flare, surge and safety studies (`runFlareNetwork`, `runWaterHammer`, `runHAZOP`) | “Screen a flare network or water hammer case; show the assumptions.” | Hydraulic and safety-study results and findings | Alpha.1 discovery only; neither release qualified in this gallery |
+| Sizing, utilities and materials (`sizeEquipment`, `designUtilities`, `runMaterialsReview`) | “Size the equipment and utilities and list screening assumptions.” | Sizing, utility and materials review | Alpha.1 discovery only; neither release qualified in this gallery |
+| Reservoir and economics (`runReservoir`, `runFieldEconomics`) | “Run field production and compare economic cases.” | Production and economic results | Alpha.1 discovery only; neither release qualified in this gallery |
+| Optimization (`runOptimization`) | “Optimize the operating point subject to these engineering limits.” | Candidate settings, constraints and objective | Alpha.1 discovery only; neither release qualified in this gallery |
+| Dynamic run (`runDynamic`) | “Ramp the feed and show pressure, level and controller response.” | Time series and quality findings | Gallery checked in 3.32.0 and replayed on alpha.1, about 2.2 s |
+
+### Worked examples from the gallery
+
+The synthetic gas composition and complete input definitions are in the gallery. The values here are from the pinned alpha.1 replay, rounded as indicated; the linked figures are the original 3.32.0 illustrations, not regenerated images of the replay.
+
+- **Compression sweep:** “Remove the liquid at 30 bara and compress 50 t/h of feed. Show power and discharge temperature from 50 to 120 bara, with 75% isentropic efficiency.” At 90 bara SRK gives about 2,435 kW against CoolProp's 2,416 kW; the largest sweep difference was below the declared 3% tolerance. [Power figure](https://github.com/equinor/neqsim-plugins/blob/main/docs/calculation-gallery/figures/compressor-power.png).
+- **Model comparison:** “Run the same scrubber, compressor and aftercooler at 90 bara with SRK, PR and GERG-2008.” The calculated powers are approximately 2,435, 2,375 and 2,416 kW; the spread is 2.47%, below the declared 5% cross-model comparison limit. Agreement between models is not measurement validation. [Model comparison table](https://github.com/equinor/neqsim-plugins/blob/main/docs/calculation-gallery/README.md#4-how-much-does-the-model-matter).
+- **Pipeline and hydrates:** “Send 50 t/h through a 20 km, 250 mm line, inlet 90 bara and 40 °C, U = 5 W/m²K and seawater 4 °C. Show the hydrate margin if free water is present.” The replay gives 85.8 bara and 10.8 °C at arrival, versus the approximate heat balance of 10.1 °C (without Joule–Thomson cooling). The calculated equilibrium crossing is about 9.7 km. This is a thermodynamic screening, not a hydrate-formation or plugging prediction. [Profile figure](https://github.com/equinor/neqsim-plugins/blob/main/docs/calculation-gallery/figures/pipeline-hydrate.png).
+- **Gas relief:** “Screen a blocked compressor outlet: 13.2 kg/s, 100 bara set pressure, 10% overpressure, 400 K, molar mass 20.8 g/mol, Z = 0.95 and k = 1.25.” The replay gives 729 mm² (orifice J); the independent critical-flow calculation gives 730 mm². This is a synthetic screening example, not a certified design. [Relief example and basis](https://github.com/equinor/neqsim-plugins/blob/main/docs/calculation-gallery/README.md#6-relief-valve).
+
+For plots, drawings and data files, see [chapter 8](#8-reports-and-flow-diagrams). Always examine the engineering result rather than just the tool's success flag; see the version-specific [known problems](#known-problems-in-3320).
 
 ---
 
@@ -100,6 +138,20 @@ A fluid is a list of components with amounts, plus an equation of state. Every c
 | Natural gas where high accuracy of density matters | GERG-2008 |
 
 NeqSim also offers PC-SAFT and UMR-PRU. If you have no preference, say so and ask the assistant which model it chose and why.
+
+### Check parallel branches with UMR-PRU
+
+On NeqSim 3.32.0 and the 4.0.0-alpha.1 server, parallel branches can share
+mutable UNIFAC data. With UMR-PRU or UMR-PRU-MC, identical inputs can give
+different power, temperature or duty even when the quality gate passes.
+This includes a pump and compressor on different separator outlets.
+
+Ask for a second run from a fresh model and compare each branch. Agreement
+between two runs cannot rule out an intermittent error. For a reference,
+run the same process sequentially in Java with
+`process.runSequential(java.util.UUID.randomUUID())`, or use a build containing
+[the independent fluid copies fix](https://github.com/equinor/neqsim/pull/6492).
+Check which NeqSim build actually ran before relying on the result.
 
 ### Wet gas
 
@@ -298,6 +350,17 @@ Drawings are A3 and black and white unless you ask. You can ask for colour (gas,
 
 For a quick sketch in the chat, without the report tool, ask for "a simple flowsheet diagram". It shows the equipment and connections only.
 
+### Figures and reports by request
+
+| Ask for | Route and output |
+| --- | --- |
+| “Plot arrival temperature and pressure against distance, with the hydrate margin.” | Chart the named arrays returned by the actual calculation, with units, model and basis. |
+| “Draw a process flow diagram with numbered streams.” | NeqSim process-report drawing; use PNG/SVG for chat and PDF or draw.io where available. |
+| “Make a Word process study report with validation findings.” | Use the pinned `process-study-report` workflow and check the resulting document against the solved case. |
+| “Give me stream, equipment and sweep data in Excel.” | Use the process-report workbook or export the checked tool result table with units and provenance. |
+
+Do not use the MCP `generateReport` or `generateVisualization` tools for 3.32.0: reports could be empty or misleading and plotted phase-envelope axes and operating points could be wrong ([#636](https://github.com/EvenSol/NeqSim-Colab/issues/636), [#637](https://github.com/EvenSol/NeqSim-Colab/issues/637)). These general tools were not requalified by the alpha.1 gallery replay. Use the native report workflow or plot the named numerical results directly; do not add invented data to a chart.
+
 ---
 
 ## 9. Save and open a process
@@ -331,6 +394,53 @@ Attach the file, or say where it is, and ask:
 
 With the same NeqSim version the numbers match. If they do not, ask which NeqSim version ran and compare it with the version at the top of this manual.
 
+### Check the initial gas in place
+
+Ask for a reservoir depletion study with 38 GSm³ initially in place and
+production of 10 MSm³/day. Check that the installed `runReservoir` schema
+includes `gasInPlace_GSm3` before running this example. It requires a server
+containing [the reservoir volume fix](https://github.com/equinor/neqsim/pull/6483).
+The 4.0.0-alpha.1 server predates that change.
+
+```json
+{
+  "reservoirJson": {
+    "gasInPlace_GSm3": 38,
+    "model": "SRK",
+    "reservoirTemperature_C": 92,
+    "reservoirPressure_bara": 265,
+    "components": {
+      "nitrogen": 0.012,
+      "CO2": 0.018,
+      "methane": 0.915,
+      "ethane": 0.035,
+      "propane": 0.013,
+      "n-butane": 0.007
+    },
+    "producers": [
+      {
+        "name": "Wells",
+        "flowRate": {
+          "value": 10,
+          "unit": "MSm3/day"
+        }
+      }
+    ],
+    "simulationYears": 8,
+    "timeStepDays": 30
+  }
+}
+```
+
+The input is **38 billion standard cubic metres** at 15 °C and 1.01325 bara.
+Check that the first value of `data.gasInPlace_GSm3` is 38 before interpreting
+the forecast. This synthetic case starts at 265 bara and falls to about
+61.1 bara after eight years. It assumes the specified production schedule.
+
+Use `gasVolume_m3` only for the gas volume at reservoir conditions. The
+legacy `gasVolume_Sm3` also means reservoir volume despite the suffix.
+Never enter 38 billion in that field for this case or combine both bases.
+
 ### Processes with a reservoir fluid file
 
 When a process uses an E300 fluid file, the plugin stores the process and the fluid file together in one case file. Keep that case file and open it the same way. It holds the full fluid data.
@@ -339,7 +449,13 @@ When a process uses an E300 fluid file, the plugin stores the process and the fl
 
 ## 10. Find a NeqSim workflow
 
-NeqSim and its community publish agents and skills for specific studies: PVT, flow assurance, process design, field development, safety and more. The plugin carries an index of 146 agents and 323 skills.
+NeqSim and its community publish agents and skills for specific studies: PVT, flow assurance, process design, field development, safety and more. The plugin carries an index of 149 agents and 326 skills.
+
+> Show a 3D illustration from reservoir to topside with the well, flowline, riser and inlet separator. Label solved pressures and temperatures and identify assumed geometry.
+
+The joined view needs Python 3.11 or newer. Use the full community pack for
+the rendering code and its dependencies. Use the subsea workflow for a
+multi-well layout and the reservoir grid viewer for a simulation grid.
 
 > Which NeqSim agent and skill should I use for a PVT laboratory report?
 
@@ -412,6 +528,23 @@ You can also write directly at [NeqSim discussions](https://github.com/equinor/n
 
 The [process guide](https://github.com/equinor/neqsim-plugins/blob/main/docs/process-models.md) and the [SURF guide](https://github.com/equinor/neqsim-plugins/blob/main/docs/surf-studies.md) have the details.
 
+### Known problems in 3.32.0
+
+These are historical reports for the direct-wheel/legacy runner release. Upstream source fixes or a closed issue do not prove the correction is present in an installed runtime. The alpha.1 gallery checks are not a retest of all these defects. Keep the workaround for affected releases until the installed version is verified with the relevant regression.
+
+| Issue | Historical problem and what to do |
+| --- | --- |
+| [#634](https://github.com/EvenSol/NeqSim-Colab/issues/634), [#635](https://github.com/EvenSol/NeqSim-Colab/issues/635), [#645](https://github.com/EvenSol/NeqSim-Colab/issues/645) | CO₂ corrosion can use wrong composition, pH or mass-transfer rates. Do not rely on the affected tools. Check the gas partial pressures and aqueous pH basis and use a qualified direct correlation; check every assumed input for cooldown and erosion. |
+| [#636](https://github.com/EvenSol/NeqSim-Colab/issues/636), [#637](https://github.com/EvenSol/NeqSim-Colab/issues/637) | Empty/misleading reports or incorrect chart axes. Use process-report or plot named numerical outputs. |
+| [#638](https://github.com/EvenSol/NeqSim-Colab/issues/638) | Historic Norwegian petroleum-tax regime was used for current-year calculations. Confirm the actual regime and check against an independent cash-flow model. |
+| [#639](https://github.com/EvenSol/NeqSim-Colab/issues/639) | Economics hid tariff assumptions and had volume/decline errors. Specify tariffs and check annual volumes, rates and cash-flow totals independently. |
+| [#641](https://github.com/EvenSol/NeqSim-Colab/issues/641) | Water-hammer wave speed could be too high. Do not use the affected automatic speed for water; give an independently justified pipe wave speed and check the result. |
+| [#644](https://github.com/EvenSol/NeqSim-Colab/issues/644) | Workflow steps did not reliably receive the preceding result. Run one tool at a time, check it, and explicitly transfer its solved stream conditions. |
+| [#646](https://github.com/EvenSol/NeqSim-Colab/issues/646) | TVP/RVP of a two-phase gas stream could be reported as zero. Calculate for a separately solved liquid-product stream and check saturation convergence. |
+| [#647](https://github.com/EvenSol/NeqSim-Colab/issues/647) | Off-spec could appear as calculation failure; optimization methods and variable addresses were unclear. Read the per-specification values, distinguish off-spec from solver failure and discover accepted methods and addresses before optimizing. |
+| [#648](https://github.com/EvenSol/NeqSim-Colab/issues/648) | Default pipeline solver could ignore heat transfer. Use checked two-fluid thermal routing in the affected release, and compare with an isothermal/zero-heat-transfer control. |
+| [#649](https://github.com/EvenSol/NeqSim-Colab/issues/649) | Control valves could start fully open. Specify a design-consistent starting opening (the gallery uses 50%) and check the steady initialization, controller output and saturation. |
+
 **What has been tried**
 
-The calculations behind the examples were run with NeqSim 3.32.0 from the command line in a Claude cloud session. The numbers and figures in this manual come from those runs. Saving to Google Drive and opening the file again was tried with an earlier release. A full conversation in Claude, ChatGPT, VS Code or Copilot has not been checked for this release, so the wording of the assistant's answers will differ from the examples.
+The original chapter examples were run with NeqSim 3.32.0 from the command line in a Claude cloud session. The gallery was also replayed in a ChatGPT execution session using the plugin’s command-line MCP client on the pinned 4.0.0-alpha.1 server: seven cases and nine passed checks. This was a tool replay, not a natural-language chat-client prompt test. Saving to Google Drive and opening the file again was tried with an earlier release. A full conversation in Claude, ChatGPT, VS Code or Copilot has not been checked for this release, so the wording of the assistant's answers will differ from the examples.

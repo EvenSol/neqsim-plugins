@@ -1,6 +1,7 @@
 """Verify the installed session record through the separate public pack launcher."""
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -73,6 +74,33 @@ def aqueous_screen(session, community, request):
     return score.to_dict()
 
 
+def check_runtime(core, refs, members):
+    """Verify the paired launcher even when no local Java is available."""
+    from mcp_session import JAR_NAME, JAR_URL, RELEASE, load_record
+
+    index = load_record((refs / "public-pack.json").read_text(encoding="utf-8"))
+    properties = "servers/neqsim-mcp-server.properties"
+    launcher = "servers/NeqsimMcpLauncher.java"
+    for name in ("mcp.json", properties, launcher):
+        key = "neqsim/" + name
+        if members.count(key) != 1 or key not in index:
+            raise ValueError(f"Missing or ambiguous full pack runtime file: {name}")
+        data = (core / name).read_bytes()
+        if [len(data), hashlib.sha256(data).hexdigest()] != index[key]:
+            raise ValueError(f"Mismatched full pack runtime file: {name}")
+
+    config = load_record((core / "mcp.json").read_text(encoding="utf-8"))
+    expected = {"type": "stdio", "command": "java", "args": ["${PLUGIN_ROOT}/" + launcher]}
+    if config["mcpServers"]["neqsim"] != expected:
+        raise ValueError("Unexpected full pack runtime command")
+    lines = (core / properties).read_text(encoding="utf-8").splitlines()
+    settings = [line for line in lines if line and not line.startswith("#")]
+    if sorted(settings) != sorted([
+        f"version={RELEASE}", f"jar={JAR_NAME}", "download=" + JAR_URL.removesuffix(JAR_NAME)
+    ]):
+        raise ValueError("Unexpected full pack runtime properties")
+
+
 def verify(
     session_root,
     attachment,
@@ -95,6 +123,7 @@ def verify(
         direct_contract,
         extract,
         read_replay,
+        runtime_identity,
     )
 
     case = contract()
@@ -108,6 +137,7 @@ def verify(
     with TemporaryDirectory() as tmp:
         full = Path(tmp)
         with ZipFile(ROOT / "dist/neqsim-public-packs.zip") as archive:
+            members = archive.namelist()
             archive.extractall(full)
         from mcp_session import load_record
 
@@ -125,6 +155,8 @@ def verify(
                 or manifest["version"] != case["plugin_version"]
             ):
                 raise ValueError(f"Incompatible full pack release for {name}")
+        core = full / "neqsim"
+        check_runtime(core, session_root / "skills/neqsim/references", members)
         if check_only:
             from replay_water import attachment_receipt
 
@@ -147,10 +179,6 @@ def verify(
         ).is_usable
         assert not checker.check({"methane": 0.9, "water": -0.1}).is_usable
 
-        core = full / "neqsim"
-        config = json.loads((core / "mcp.json").read_text())["mcpServers"]["neqsim"]
-        assert config["command"] == "java" and config["type"] == "stdio"
-        assert config["args"] == ["${PLUGIN_ROOT}/servers/NeqsimMcpLauncher.java"]
         jar = resolve_jar()
         if not verified(jar):
             raise ValueError("Qualification requires the pinned release runner")
@@ -172,6 +200,8 @@ def verify(
             "operation": "verified",
             "route": "full-pack-stdio",
             "source_route": source["route"],
+            **runtime_identity(source, "source"),
+            **runtime_identity(case, "execution"),
             "artifact_sha256": digest,
             "transfer_checked": sha256 is not None,
             "trial": trial,

@@ -1,4 +1,4 @@
-"""Dependency-free CLI for the pinned NeqSim MCP stdio server (Python 3.10+)."""
+"""Dependency-free CLI for the NeqSim MCP stdio server (Python 3.10+)."""
 
 import argparse
 import hashlib
@@ -547,6 +547,8 @@ def check_chunks(arguments, size, path, expected, *, replay=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     group = parser.add_mutually_exclusive_group(required=True)
+    parser.add_argument("--mode", choices=("stable", "development"))
+    group.add_argument("--serve", action="store_true", help="run the selected MCP stdio server")
     group.add_argument("--doctor", action="store_true")
     group.add_argument("--list", action="store_true")
     group.add_argument("--describe", metavar="TOOL")
@@ -586,6 +588,10 @@ def main():
         "(for shells without input redirection, such as PowerShell)",
     )
     args = parser.parse_args()
+    if args.mode and (args.verify_chunks or args.replay_chunks or args.doctor):
+        parser.error("Use --list to check a mode. Doctor and replay refer to the bundled release.")
+    if args.serve and not args.mode:
+        parser.error("--serve requires --mode stable or development")
     if args.replay_chunks:
         if not args.runner_sha256 or args.runner_sha256.lower() != SHA256:
             parser.error("--replay-chunks requires the pinned sender --runner-sha256")
@@ -625,6 +631,14 @@ def main():
         return 0 if report["ready"] else 2
     if not java:
         raise RuntimeError("Java 21+ not found on PATH")
+    if args.mode:
+        from runner_modes import activate
+        activate(args.mode)
+    if args.serve:
+        launch, env = stdio_launch(resolve_jar())
+        if os.name != "nt":
+            os.execve(java, [java, *launch], env)
+        return subprocess.call([java, *launch], env=env)
     if args.chunk_size is not None:
         receipt = capture_chunks(java, arguments, args.chunk_size, args.output)
         print(json.dumps(receipt))

@@ -12,7 +12,7 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = "neqsim-pseudocomponent-split-characterization"
 # Canonical identity of the reviewed public oil.yaml using pvt_data.identity.
-INPUT_ID = "a9a589b25d15f79eccde79e8fc6946740d809fc74b52098c9a4123a399c2af10"
+INPUT_ID = "70b87d1f880bd39f8fd5a595b6c0e672a30ff640674c441df46a6a6c05234512"
 STUDY = "PVT-SYNTHETIC-OIL-001"
 STAGES = "import characterize simulate calibrate validate export report".split()
 LEVEL = "NUMERICALLY VERIFIED - synthetic workflow/replay only"
@@ -284,7 +284,7 @@ def run(output):
         from pseudocomponent_split import prepare_lab_study
         from pvt_study import load_study, run_pipeline
 
-        study = load_study(toolkit / "pvt_examples/oil.yaml")
+        study = load_study(toolkit / "examples/pvt_examples/oil.yaml")
         reviewed = review_fixture(study, prepare_lab_study)
         output.mkdir(parents=True, exist_ok=False)
         summary = run_pipeline(reviewed, output, strict=True)

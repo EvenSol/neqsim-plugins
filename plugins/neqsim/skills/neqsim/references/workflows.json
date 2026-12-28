@@ -416,6 +416,14 @@
       "neqsim-plant-data"
     ]
   },
+  "neqsim-community-agents/agents/human-writing-agent/AGENT.md": {
+    "description": "Edits or reviews English drafts. Defaults to objective, evidence-led prose in engineering reports and adapts to papers, presentations and correspondence. Checks consistency across sections while preserving uncertainty, responsibility and safety wording.",
+    "required_skills": [
+      "neqsim-final-report-writing-style",
+      "neqsim-prose-english",
+      "neqsim-standard-engineering-english"
+    ]
+  },
   "neqsim-community-agents/agents/hydrate-screening-agent/AGENT.md": {
     "description": "Performs preliminary hydrate risk assessment and, where MEG is the inhibitor, sizes the MEG loop with NeqSim (lean MEG rate to a hydrate margin, regeneration duty, salt build-up and reclaimer slipstream).",
     "required_skills": [
@@ -540,6 +548,14 @@
       "neqsim-olga-multiphase-simulator"
     ]
   },
+  "neqsim-community-agents/agents/onshore-pipeline-design-agent/AGENT.md": {
+    "description": "Coordinates source-labelled onshore route data, native pipeline design scenarios, calculation evidence and specialist handoffs across location class, hydrotest, restraint, B31 design, fracture and route-feature screening.",
+    "required_skills": [
+      "neqsim-onshore-pipeline-design",
+      "neqsim-pipeline-survey-processing",
+      "neqsim-final-report-writing-style"
+    ]
+  },
   "neqsim-community-agents/agents/pipe-route-screening-agent/AGENT.md": {
     "context_skills": [
       "neqsim-crs-geodetic-checks",
@@ -611,6 +627,25 @@
       "neqsim-fired-heater-duty-screening"
     ]
   },
+  "neqsim-community-agents/agents/process-plant-3d-design-agent/AGENT.md": {
+    "context_skills": [
+      "neqsim-plant-layout-study",
+      "neqsim-plant-layout-geometry",
+      "neqsim-pid-process-operations",
+      "neqsim-engineering-3d-illustration",
+      "neqsim-separator-modelling",
+      "neqsim-compressor-antisurge-recycle",
+      "neqsim-dry-gas-seal-screening",
+      "neqsim-relief-load-screening",
+      "neqsim-flow-induced-vibration-screening",
+      "neqsim-acoustic-induced-vibration-screening",
+      "neqsim-hazop-node-pack"
+    ],
+    "description": "Turns a NeqSim process model into a detailed, modular 3D concept design with equipment internals, piping, utilities, instruments, safety systems, supports, registers and a review of what is missing or guessed.",
+    "required_skills": [
+      "neqsim-process-plant-3d-design"
+    ]
+  },
   "neqsim-community-agents/agents/process-safety-agent/AGENT.md": {
     "context_skills": [
       "neqsim-gas-dispersion-distance-screening",
@@ -680,7 +715,8 @@
   },
   "neqsim-community-agents/agents/produced-water-scale-agent/AGENT.md": {
     "context_skills": [
-      "neqsim-water-mixing-scale-study"
+      "neqsim-water-mixing-scale-study",
+      "neqsim-produced-water-and-solids-separation"
     ],
     "description": "Provides early-stage produced-water brine building and screening-level scale evaluation, turning ion analyses, presets, or TDS values into NeqSim-ready electrolyte ion mappings and public scale-risk indicators.",
     "required_skills": [
@@ -1113,7 +1149,7 @@
   },
   "neqsim-community-skills/skills/environment/neqsim-energy-emissions-screening/SKILL.md": {
     "calculation_basis": "screening",
-    "description": "Educational field-life energy and CO2-equivalent emissions roll-up that turns a year-by-year energy use into annual and total CO2e, a carbon intensity (kg CO2e/boe), and an optional CO2-tax cost. USE WHEN: a task needs a public, screening-level field-life emissions and carbon-intensity picture before detailed NeqSim combustion modelling or certified emission reporting."
+    "description": "Educational field-life energy and CO2-equivalent emissions roll-up that turns a year-by-year energy use into annual and total CO2e, annual and field-life carbon intensity (kg CO2e/boe), and an optional CO2-tax cost. USE WHEN: a task needs a public, screening-level field-life emissions and carbon-intensity picture before detailed NeqSim combustion modelling or certified emission reporting."
   },
   "neqsim-community-skills/skills/environment/neqsim-weather-data/SKILL.md": {
     "calculation_basis": "data-retrieval",
@@ -1241,7 +1277,7 @@
   },
   "neqsim-community-skills/skills/flow-assurance/neqsim-hydrate-screening/SKILL.md": {
     "calculation_basis": "screening",
-    "description": "Educational hydrate risk screening placeholder with public assumptions. USE WHEN: a task needs a quick hydrate risk triage and should be directed to validated NeqSim methods for real calculations."
+    "description": "Educational hydrate risk screening for natural gas: a public boundary for 20 to 200 bara, or the NeqSim SRK-CPA hydrate temperature when a composition is given. USE WHEN: a task needs a quick hydrate risk triage and should be directed to validated NeqSim methods for real calculations."
   },
   "neqsim-community-skills/skills/flow-assurance/neqsim-meg-loop/SKILL.md": {
     "calculation_basis": "hybrid",
@@ -1257,7 +1293,7 @@
   },
   "neqsim-community-skills/skills/flow-assurance/neqsim-produced-water-scale-screening/SKILL.md": {
     "calculation_basis": "screening",
-    "description": "Public produced-water brine builder and screening-level scale evaluation. USE WHEN: a task needs to turn an ion analysis, preset, or TDS value into a NeqSim-ready electrolyte ion mapping and a quick scale/mixing-incompatibility screening (BaSO4, SrSO4, CaSO4, CaCO3), and should be directed to validated NeqSim checkScalePotential methods for design-grade work."
+    "description": "Public produced-water brine builder and screening-level scale evaluation. USE WHEN: a task needs to turn an ion analysis, preset, or TDS value into a NeqSim-ready electrolyte ion mapping and a quick scale/mixing-incompatibility screening (BaSO4, SrSO4, CaSO4, CaCO3), with a temperature-dependent MCP screening handoff."
   },
   "neqsim-community-skills/skills/flow-assurance/neqsim-surf-cooldown-screening/SKILL.md": {
     "calculation_basis": "screening",
@@ -1399,6 +1435,10 @@
     "calculation_basis": "screening",
     "description": "Standards-based gas-valve and restriction noise screening at a stated receiver distance using either a current measured A-weighted level or a conservative pressure-drop energy model. USE WHEN: a task needs noise triage, receiver/workplace assessment, or routing to detailed IEC 60534-8-3 prediction while keeping acoustic-induced-vibration assessment separate."
   },
+  "neqsim-community-skills/skills/process/neqsim-onshore-pipeline-design/SKILL.md": {
+    "calculation_basis": "advisory",
+    "description": "Organize source-labelled onshore route inputs, design scenarios, native NeqSim calculation evidence and specialist handoffs. USE WHEN: an onshore gas or liquid pipeline study needs location classes, B31.4/B31.8 design, hydrotest sections, buried restraint, fracture screening or crossing, buoyancy and upheaval checks."
+  },
   "neqsim-community-skills/skills/process/neqsim-pipe-wall-thickness-screening/SKILL.md": {
     "calculation_basis": "screening",
     "description": "Educational process-pipe wall-thickness screening using the public ASME B31.3 hoop-stress (Barlow style) equation. USE WHEN: a task needs a public, screening-level minimum wall-thickness estimate and a check against a nominal schedule wall before detailed piping or pipeline mechanical design."
@@ -1414,6 +1454,10 @@
   "neqsim-community-skills/skills/process/neqsim-process-model-lifecycle/SKILL.md": {
     "calculation_basis": "advisory",
     "description": "Build, save, reload and verify a process model. USE WHEN: asked to extend a flowsheet step by step and prove replay before a utilization sweep."
+  },
+  "neqsim-community-skills/skills/process/neqsim-process-plant-3d-design/SKILL.md": {
+    "calculation_basis": "hybrid",
+    "description": "Turn a NeqSim process model into a detailed, modular 3D concept design with sized equipment, internals, piping, utilities, instruments, safety systems, supports and registers. USE WHEN: asked to make, design or model a process plant, skid or module in 3D from a NeqSim model, or to add detail to one."
   },
   "neqsim-community-skills/skills/process/neqsim-production-loss-accounting/SKILL.md": {
     "calculation_basis": "screening",
@@ -1441,7 +1485,7 @@
   },
   "neqsim-community-skills/skills/process/neqsim-separator-modelling/SKILL.md": {
     "calculation_basis": "screening",
-    "description": "Educational separator screening indicators for gas load, residence time, and capacity warnings. USE WHEN: a task needs public separator capacity screening without proprietary design methods."
+    "description": "Educational separator screening with the Souders-Brown gas limit and liquid residence time for a given vessel size, or the needed diameter when the size is unknown. USE WHEN: a task needs public separator capacity screening without proprietary design methods."
   },
   "neqsim-community-skills/skills/process/neqsim-teg-dehydration-modeling/SKILL.md": {
     "calculation_basis": "neqsim-java",
@@ -1461,7 +1505,7 @@
   },
   "neqsim-community-skills/skills/process/neqsim-utility-balance-screening/SKILL.md": {
     "calculation_basis": "screening",
-    "description": "Educational utility-balance screening for instrument air demand, fuel gas Wobbe index, and cooling water duty/flow with a simple capacity margin roll-up (NORSOK U-001 / ISA-7.0.01 style). USE WHEN: a task needs a public, screening-level estimate of instrument air demand, cooling water flow, fuel gas Wobbe index compliance, and utility capacity utilisation before detailed utility-system design."
+    "description": "Educational utility-balance screening for instrument air demand, fuel gas Wobbe index, and cooling water duty/flow with a simple capacity margin roll-up (NORSOK U-001 / ISA-7.0.01 style). USE WHEN: a task needs a public, screening-level estimate of instrument air demand, cooling water flow, fuel gas Wobbe index band screening, and utility capacity utilisation before detailed utility-system design."
   },
   "neqsim-community-skills/skills/process/neqsim-water-dewpoint-dehydration-screening/SKILL.md": {
     "calculation_basis": "screening",
@@ -1768,6 +1812,10 @@
     "calculation_basis": "hybrid",
     "description": "Build 3D scenes from NeqSim equipment, process models, DEXPI, layouts or solved OpenFOAM fields. USE WHEN: illustrating vessels, routes, process areas, tie-in changes or simulation results with traceable data, scale notes, PyVista, CAD or Blender."
   },
+  "neqsim-community-skills/skills/visualization/neqsim-reservoir-to-topside-3d-illustration/SKILL.md": {
+    "calculation_basis": "hybrid",
+    "description": "Draw one joined 3D picture from reservoir layers and fluid contacts through the well, flowline and riser to the inlet separator, with solved NeqSim pressures and temperatures on it. USE WHEN: illustrating a reservoir, a deviated well or a complete production system from reservoir to topside with traceable results."
+  },
   "neqsim/.github/agents/capability-scout.agent.md": {
     "description": "Analyzes engineering tasks to identify required capabilities (physics, chemistry, process, economics), checks NeqSim's existing coverage, identifies gaps, plans implementations, and recommends skills to load. Use before starting any complex engineering task to ensure all needed tools and models are available.",
     "required_skills": [
@@ -1877,7 +1925,7 @@
     "description": "Creates and updates NeqSim documentation — markdown guides, API references, cookbook recipes, tutorials, and reference manual entries. Follows Jekyll front matter requirements, correct link formatting, LaTeX math with KaTeX, and proper indexing in REFERENCE_MANUAL_INDEX.md.",
     "required_skills": [
       "neqsim-api-patterns",
-      "neqsim-java8-rules",
+      "neqsim-java-rules",
       "neqsim-notebook-patterns",
       "neqsim-professional-reporting"
     ]
@@ -1898,7 +1946,7 @@
       "neqsim-dynamic-simulation",
       "neqsim-api-patterns",
       "neqsim-process-modeling",
-      "neqsim-java8-rules",
+      "neqsim-java-rules",
       "neqsim-regression-baselines",
       "neqsim-troubleshooting"
     ]
@@ -2045,7 +2093,7 @@
       "neqsim-subsea-and-wells",
       "neqsim-equipment-cost-estimation",
       "neqsim-process-modeling",
-      "neqsim-java8-rules",
+      "neqsim-java-rules",
       "neqsim-rotating-equipment-design",
       "neqsim-column-internals-and-rate-based"
     ]
@@ -2060,9 +2108,9 @@
     ]
   },
   "neqsim/.github/agents/neqsim-test.agent.md": {
-    "description": "Creates JUnit 5 unit tests for NeqSim code — thermo systems, process equipment, PVT simulations, standards, and mechanical design. Follows NeqSim test conventions, asserts on physical outputs and solver convergence, and ensures Java 8 compatibility.",
+    "description": "Creates JUnit 5 unit tests for NeqSim code — thermo systems, process equipment, PVT simulations, standards, and mechanical design. Follows NeqSim test conventions, asserts on physical outputs and solver convergence, and targets Java 17 core code.",
     "required_skills": [
-      "neqsim-java8-rules",
+      "neqsim-java-rules",
       "neqsim-api-patterns",
       "neqsim-process-modeling",
       "neqsim-regression-baselines",
@@ -2115,7 +2163,7 @@
       "neqsim-agentic-process-optimization",
       "neqsim-api-patterns",
       "neqsim-heat-integration",
-      "neqsim-java8-rules",
+      "neqsim-java-rules",
       "neqsim-notebook-patterns",
       "neqsim-professional-reporting",
       "neqsim-process-synthesis-research",
@@ -2210,7 +2258,7 @@
       "neqsim-process-safety",
       "neqsim-relief-flare-network",
       "neqsim-depressurization-mdmt",
-      "neqsim-java8-rules"
+      "neqsim-java-rules"
     ]
   },
   "neqsim/.github/agents/process-scale.agent.md": {
@@ -2290,7 +2338,7 @@
       "neqsim-reaction-engineering",
       "neqsim-self-heating-ignition",
       "neqsim-api-patterns",
-      "neqsim-java8-rules",
+      "neqsim-java-rules",
       "neqsim-standards-lookup",
       "neqsim-troubleshooting",
       "neqsim-sulfur-recovery"
@@ -2489,7 +2537,7 @@
       "neqsim-utilities-specification",
       "neqsim-heat-integration",
       "neqsim-api-patterns",
-      "neqsim-java8-rules",
+      "neqsim-java-rules",
       "neqsim-professional-reporting",
       "neqsim-energy-systems-and-electrification"
     ]
@@ -2679,8 +2727,8 @@
   "neqsim/.github/skills/neqsim-integrated-production-and-lifecycle/SKILL.md": {
     "description": "Guides integrated production and lifecycle studies using IntegratedProductionModel, WellDeliverabilityCurve, TieInCapacityPlanner, FieldLifecycleEvaluator, CashFlowEngine, and ReservoirCouplingExporter. USE WHEN: a user asks to couple well deliverability with a gathering network, match well tests, allocate limited gas lift, compare host tie-in capacity, screen lifecycle modifications or product specifications, connect reservoir production to fiscal cash flow, or export well VFP tables."
   },
-  "neqsim/.github/skills/neqsim-java8-rules/SKILL.md": {
-    "description": "Java 8 compatibility rules for NeqSim. USE WHEN: writing or reviewing any Java code for NeqSim, including tests. Covers forbidden Java 9+ features, replacement patterns, API verification, and JavaDoc requirements. All NeqSim Java code MUST compile with Java 8."
+  "neqsim/.github/skills/neqsim-java-rules/SKILL.md": {
+    "description": "USE WHEN: writing or reviewing NeqSim Java code, tests and examples. Covers core and server release targets, API verification, JavaDoc and serialization."
   },
   "neqsim/.github/skills/neqsim-jurisdiction-regulatory-basis/SKILL.md": {
     "calculation_basis": "advisory",
@@ -2693,7 +2741,7 @@
     "description": "LNG liquefaction modelling in NeqSim. USE WHEN: building or sizing a liquefaction plant (SMR, DMR, C3MR, nitrogen expander), calibrating a mixed refrigerant, computing liquefaction specific energy or power, scaling to trains, choosing gas-turbine against electric drive and the resulting carbon intensity, or sizing LNG storage and cargo loading. Covers LNGProcessBuilder, LNGProcessModel, specific-energy validation and phase-state checks."
   },
   "neqsim/.github/skills/neqsim-maven-version-maintenance/SKILL.md": {
-    "description": "USE WHEN: updating or reviewing dependency or Maven plugin versions in NeqSim. Keeps pom.xml and pomJava8.xml coordinated, preserves Java 8-compatible pins, and verifies both Maven configurations."
+    "description": "USE WHEN: updating or reviewing dependency or Maven plugin versions in NeqSim. Keeps the active root and module Maven configurations coordinated and verifies the supported Java targets."
   },
   "neqsim/.github/skills/neqsim-mercury-distribution-study/SKILL.md": {
     "description": "Run a mercury distribution study on a NeqSim process: convert the E300 study fluid to UMR-PRU-MC with MercuryFluidConverter, rebuild the process, hold back free mercury in separators and report every stream with MercuryProcessAnalyzer. USE WHEN: asked where mercury ends up in gas, oil and water, the mercury content of products, or where free liquid or solid mercury forms in separation, recompression, chilling or dew point control."
