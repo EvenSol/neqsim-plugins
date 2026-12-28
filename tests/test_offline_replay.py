@@ -336,6 +336,7 @@ class OfflineReplay(unittest.TestCase):
 
     def check_attachment(self, path, route, issued, proof=()):
         """Retrieval alone must never count as a solver replay."""
+        case = json.loads(path.read_bytes())["case"]
         digest = issued["artifact_sha256"]
         cli = [sys.executable, "-I", "-S"]
         direct = ["--from-jpype"] if route == "local-jpype" else []
@@ -347,6 +348,8 @@ class OfflineReplay(unittest.TestCase):
             "executed": False,
             "replayed": False,
             "source_route": route,
+            "source_engine": case["engine"],
+            "source_jar_sha256": case["loaded_runtime_sha256" if direct else "runner_sha256"],
             "artifact_sha256": digest,
             "trial": self.trial,
             "trial_checked": True,
@@ -619,6 +622,8 @@ class OfflineReplay(unittest.TestCase):
         path = self.root / "stdio.json"
         receipt = json.loads(subprocess.check_output([*self.capture, path]))
         self.assertEqual(receipt["source_route"], "local-stdio")
+        self.assertEqual(receipt["execution_engine"], receipt["source_engine"])
+        self.assertEqual(receipt["execution_jar_sha256"], receipt["source_jar_sha256"])
         self.assertGreater(receipt["tools"], 0)
         self.assertNotIn("loaded_runtime_sha256", json.loads(path.read_bytes())["case"])
         self.reject(
@@ -639,7 +644,73 @@ class OfflineReplay(unittest.TestCase):
         )
         self.check_without_runner(json.loads(path.read_bytes()))
 
+    def test_offline_check_rejects_mixed_full_pack_runtime(self):
+        # A real wheel capture must never qualify an unrelated receiver.
+        path = self.root / "runtime.json"
+        ticket = json.loads(subprocess.check_output([*self.capture, path], env=self.offline))
+        kit = self.root / "other-kit"
+        (kit / "tests").mkdir(parents=True)
+        (kit / "dist").mkdir()
+        script = kit / "tests/full_pack_replay.py"
+        shutil.copyfile(self.root / "tests/full_pack_replay.py", script)
+        args = [sys.executable, "-I", "-S", script, self.root / "session", path,
+                "--from-jpype", "--trial", self.trial, "--sha256", ticket["artifact_sha256"]]
+        files = ("sources.json", "neqsim/plugin.json", "neqsim-community/plugin.json",
+                 "neqsim/mcp.json", "neqsim/servers/NeqsimMcpLauncher.java",
+                 "neqsim/servers/neqsim-mcp-server.properties")
+        with ZipFile(self.root / "dist/neqsim-public-packs.zip") as archive:
+            entries = {name: archive.read(name) for name in files}
+        for name in files[3:]:
+            with self.subTest(member=name):
+                with ZipFile(kit / "dist/neqsim-public-packs.zip", "w") as bundle:
+                    for key, data in entries.items():
+                        if key == name:
+                            data = b"version=3.32.0\n" if key.endswith(".properties") else data + b"\n"
+                        bundle.writestr(key, data)
+                for flags in (["--check"], []):
+                    self.reject([*args, *flags], "full pack runtime", PATH="",
+                                NEQSIM_MCP_JAR="must-not-resolve.jar")
+
+    def test_matching_index_cannot_authorize_a_different_runner(self):
+        with patch.object(sys, "path", [str(self.root / "tests"), *sys.path]):
+            from full_pack_replay import check_runtime
+
+        full = self.root / "wrong-release"
+        core = full / "neqsim"
+        refs = full / "refs"
+        refs.mkdir(parents=True)
+        members = ["neqsim/mcp.json", "neqsim/servers/NeqsimMcpLauncher.java",
+                   "neqsim/servers/neqsim-mcp-server.properties"]
+        with ZipFile(self.root / "dist/neqsim-public-packs.zip") as archive:
+            archive.extractall(full, members)
+        index = json.loads((self.scripts.parent / "references/public-pack.json").read_bytes())
+        for key, data, message in (
+            (members[0], b'{"mcpServers":{"neqsim":{"type":"http"}}}', "command"),
+            (members[2], b"version=3.32.0\n", "properties"),
+        ):
+            path = full / key
+            original = path.read_bytes()
+            path.write_bytes(data)
+            paired = {**index, key: [len(data), hashlib.sha256(data).hexdigest()]}
+            (refs / "public-pack.json").write_text(json.dumps(paired))
+            with self.assertRaisesRegex(ValueError, "full pack runtime " + message):
+                check_runtime(core, refs, members)
+            path.write_bytes(original)
+
+    def test_offline_runtime_receipt(self):
+        import replay_water as replay
+
+        path = self.root / "offline-runtime.json"
+        ticket = json.loads(subprocess.check_output([*self.capture, path], env=self.offline))
+        self.assertEqual(ticket["source_engine"], replay.WHEEL_RELEASE)
+        self.assertEqual(ticket["execution_engine"], replay.WHEEL_RELEASE)
+        self.assertEqual(ticket["source_jar_sha256"], replay.WHEEL_JAR_SHA256)
+        self.assertEqual(ticket["execution_jar_sha256"], replay.WHEEL_JAR_SHA256)
+        self.check_attachment(path, "local-jpype", ticket)
+
     def test_transfer(self):
+        import replay_water as replay
+
         path = self.root / "direct.json"
         receipt = json.loads(
             subprocess.check_output([*self.capture, path], env=self.offline)
@@ -669,6 +740,10 @@ class OfflineReplay(unittest.TestCase):
             verified = json.loads(subprocess.check_output([*check, *args]))
             self.assertEqual(verified["route"], route)
             self.assertEqual(verified["source_route"], "local-jpype")
+            self.assertEqual(verified["source_engine"], replay.WHEEL_RELEASE)
+            self.assertEqual(verified["source_jar_sha256"], replay.WHEEL_JAR_SHA256)
+            self.assertEqual(verified["execution_engine"], replay.RELEASE)
+            self.assertEqual(verified["execution_jar_sha256"], replay.SHA256)
             self.assertTrue(verified["trial_checked"] and verified["transfer_checked"])
             self.assertEqual(verified["artifact_sha256"], receipt["artifact_sha256"])
             for actual, expected in zip(

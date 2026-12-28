@@ -188,7 +188,11 @@ def index_public_pack(session, full, rows, excluded):
     """Bind each rendered workflow to the session without bundling a second copy."""
     from workflow_read import pack_member
 
-    names = ["sources.json", "neqsim/plugin.json", "neqsim-community/plugin.json"]
+    names = [
+        "sources.json", "neqsim/plugin.json", "neqsim-community/plugin.json",
+        "neqsim/mcp.json", "neqsim/servers/NeqsimMcpLauncher.java",
+        "neqsim/servers/neqsim-mcp-server.properties",
+    ]
     for row in rows:
         if row["repo"] == "neqsim-community-agents" and row["id"] in excluded:
             continue
