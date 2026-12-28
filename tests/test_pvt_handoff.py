@@ -115,7 +115,7 @@ class PVTIntake(unittest.TestCase):
 
     def test_unreviewed_sample_produces_only_a_hold_report(self):
         study = yaml.safe_load(
-            (self.toolkit / "pvt_examples/oil.yaml").read_text(encoding="utf-8")
+            (self.toolkit / "examples/pvt_examples/oil.yaml").read_text(encoding="utf-8")
         )
         study["bulk_assay"] = {"reference_basis": "15 C", "targets": {}}
         with TemporaryDirectory() as tmp:
@@ -285,7 +285,7 @@ class PVTIntake(unittest.TestCase):
 
         original = package.review_fixture(
             yaml.safe_load(
-                (self.toolkit / "pvt_examples/oil.yaml").read_text(encoding="utf-8")
+                (self.toolkit / "examples/pvt_examples/oil.yaml").read_text(encoding="utf-8")
             ),
             prepare_lab_study,
         )
@@ -478,7 +478,7 @@ class PVTIntake(unittest.TestCase):
         self.assertTrue(Path(pvt_data.__file__).is_relative_to(self.toolkit))
         self.assertTrue(Path(split.__file__).is_relative_to(self.src))
         study = yaml.safe_load(
-            (self.toolkit / "pvt_examples/oil.yaml").read_text(encoding="utf-8")
+            (self.toolkit / "examples/pvt_examples/oil.yaml").read_text(encoding="utf-8")
         )
 
         def prepare():
