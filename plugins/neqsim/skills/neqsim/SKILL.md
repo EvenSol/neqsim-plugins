@@ -211,7 +211,12 @@ For the **synthetic reference case only**, run
 in-session MCP feed flash. Continue locally with JPype for the coupled equipment
 model. Give the user the HTML report, SVG, CSV and replay JSON. The study
 requires both local runtimes. Do not substitute this fixture for a user's
-specific field. Empty feasible sets require reporting the failed constraints.
+specific field. The invented volatile-oil feed uses a native composite liquid
+IPR (linear above its calculated bubble point and Vogel below it), illustrative
+stock-tank liquid productivity indices and a declared single-stage stock-tank
+flash for converting oil volume to total produced mass. The report records the
+bubble point, rate basis and flash labels; these are not measured field data.
+Empty feasible sets require reporting the failed constraints.
 
 ## Subsea network (SURF) studies
 

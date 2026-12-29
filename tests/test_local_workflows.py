@@ -3,6 +3,7 @@
 import asyncio
 import csv
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -32,6 +33,45 @@ else:
     raise AssertionError("MCP runner was accepted as the Python wheel library")
 """
     subprocess.run([sys.executable, "-c", probe, scripts, runner], check=True)
+
+
+def check_field_inflow(study):
+    """Independent composite IPR and stock-tank mass-basis checks on shipped cases."""
+    basis = study["inflow_basis"]
+    assert basis["law"] == "composite linear/Vogel"
+    pb = basis["bubble_point_bara"]
+    pwf = basis["bottomhole_bara"]
+    factor = basis["produced_mass_kg_per_stock_tank_sm3"]
+    assert math.isclose(pb, 217.2027, abs_tol=0.01)
+    assert pwf == 160.0 < pb
+    assert basis["stock_tank_temperature_K"] == 288.15
+    assert basis["stock_tank_bara"] == 1.01325
+    assert math.isclose(factor, 1260.5709, abs_tol=0.1)
+    assert basis["liquid_pi_sm3_day_bar"] == {"A": 15.0, "B": 12.0}
+    assert [s["reservoir_bara"] for s in study["snapshots"]] == [240, 220]
+    for s in study["snapshots"]:
+        pr = s["reservoir_bara"]
+        assert pr > pb
+        for case in s["cases"]:
+            for tag, pi in (("A", 15.0), ("B", 12.0)):
+                stream = case["streams"][tag + " bottomhole"]
+                inflow = stream["inflow"]
+                x = pwf / pb
+                expected = pi * (pr - pb) + pi * pb / 1.8 * (1 - 0.2 * x - 0.8 * x**2)
+                assert set(inflow["bottomhole_phase_types"]) == {"GAS", "OIL"}
+                # Near the bubble point the cubic EOS may label the single phase
+                # GAS; do not use that label as the inflow rate basis.
+                assert len(inflow["reservoir_phase_types"]) == 1
+                assert math.isclose(stream["bara"], pwf, rel_tol=1e-6)
+                assert math.isclose(
+                    inflow["stock_tank_liquid_sm3_day"], expected, rel_tol=1e-6
+                )
+                assert math.isclose(
+                    stream["kg_h"], expected * factor / 24, rel_tol=1e-6
+                )
+            assert abs(case["mass_residual_kg_h"]) < 1e-3
+            assert all(abs(v) < 1e-6 for v in case["boundary_residual_mol_s"].values())
+            assert abs(case["host_energy_residual_kW"]) < 1e-3
 
 
 def main():
@@ -127,6 +167,7 @@ def main():
         )
         study = json.loads((out / "case.json").read_text())
         assert study["preflight"]["route"] == "local-stdio"
+        check_field_inflow(study)
         assert [x["selected_mp_bara"] for x in study["snapshots"]] == [12, 12]
         assert (
             study["snapshots"][0]["cases"][0]["streams"]["HP feed"]["kg_h"]
@@ -136,7 +177,13 @@ def main():
         with (out / "streams.csv").open() as stream:
             assert len(list(csv.DictReader(stream))) == 72
         ElementTree.parse(out / "flow.svg")
-        assert (out / "report.html").read_text(encoding="utf-8").count("<section>") == 3
+        report = (out / "report.html").read_text(encoding="utf-8")
+        assert report.count("<section>") == 3
+        assert "composite linear/Vogel" in report
+        assert "217.20 bara" in report
+        assert "stock-tank oil (not oil density)" in report
+        assert "Reservoir flash label(s): GAS" in report
+        assert "squared-pressure productivity indices" not in report
         print("Local routing, workflow and field report checks passed")
 
 

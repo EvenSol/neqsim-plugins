@@ -1,4 +1,4 @@
-"""Synthetic dry hydrocarbon benchmark. All flow rates are steady state."""
+"""Synthetic volatile-oil hydrocarbon benchmark. All flow rates are steady state."""
 
 from pathlib import Path
 import sys
@@ -8,8 +8,9 @@ from neqsim import jneqsim
 # Hosts that set PYTHONSAFEPATH=1 (or run python -P) omit the script directory.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-eq = jneqsim.process.equipment
 from field_data import FEED
+
+eq = jneqsim.process.equipment
 
 
 def vector(stream):
