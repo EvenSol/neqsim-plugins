@@ -123,6 +123,7 @@ Each file holds the rules for its task. Open it first and do not work from memor
 | The public wet-gas exercise (case 01), trial IDs and replay files | `references/wet-gas-exercise.md` |
 | An E300 reservoir fluid deck in a process, or moving a process with its decks | `references/e300-cases.md` |
 | A compressor performance map in process JSON | `references/compressor-curves.md` |
+| Native refrigeration circuits or cascades, and P-h state plots | `references/native-refrigeration.md` (check the selected runner first) |
 | Listing, running, changing, saving or adding a ready-made process case, or showing its draw.io drawing | `library/README.md` |
 
 ## Use the public NeqSim workflows

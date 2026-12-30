@@ -1,15 +1,17 @@
 """Offline checks for the two moving MCP channels."""
 import hashlib
 import io
+import json
 import os
 from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plugins/neqsim/skills/neqsim/scripts"))
 import runner_modes as modes
+import refrigeration_example as refrigeration
 sys.path.pop(0)
 
 
@@ -110,6 +112,79 @@ class RunnerModes(unittest.TestCase):
                         with self.assertRaises(ValueError):
                             modes.resolve(mode, self.cache)
             request.assert_not_called()
+
+
+class RefrigerationExample(unittest.TestCase):
+    def setUp(self):
+        self.definition = json.loads(refrigeration.EXAMPLE.read_text(encoding="utf-8"))
+        self.session = MagicMock()
+        self.session.tools.return_value = {"getSchema": {}, "validateInput": {}, "runProcess": {}}
+        self.schema = {"x-refrigerationSystem": {"type": "RefrigerationSystem"}}
+        self.validation = {"status": "success", "valid": True}
+        circuit = {"designBasis": {}, "results": {}, "compressorStages": [], "condenserOutlet": {}}
+        self.result = {
+            "status": "success", "qualityGate": {"verdict": "passed"},
+            "report": {"cold": circuit, "warm": circuit}, "processDefinition": self.definition,
+        }
+
+    @staticmethod
+    def reply(payload):
+        return {"content": [{"type": "text", "text": json.dumps(payload)}]}
+
+    def tool_calls(self):
+        return [call.args[1]["name"] for call in self.session.request.call_args_list]
+
+    def test_shipped_case_contains_live_coupling(self):
+        cold, warm = self.definition["process"]
+        self.assertEqual(cold["properties"]["refrigerant"], "ethane")
+        self.assertEqual(cold["properties"]["levels"][0]["loads"][0]["duty_kW"], 1000.0)
+        self.assertEqual(warm["properties"]["refrigerant"], "propane")
+        self.assertEqual(warm["properties"]["levels"][0]["loads"],
+                         [{"cascadeCondenserOf": cold["name"]}])
+        self.assertNotIn("fluid", self.definition)
+
+    def test_native_example_discovers_validates_then_runs_identical_definition(self):
+        self.session.request.side_effect = [
+            self.reply(self.schema), self.reply(self.validation), self.reply(self.result)
+        ]
+        self.assertEqual(refrigeration.run_example(self.session, self.definition), self.result)
+        self.assertEqual(self.tool_calls(), ["getSchema", "validateInput", "runProcess"])
+        validation, run = self.session.request.call_args_list[1:]
+        self.assertEqual(
+            validation.args[1]["arguments"]["inputJson"], run.args[1]["arguments"]["processJson"]
+        )
+
+    def test_unavailable_native_schema_never_dispatches_a_calculation(self):
+        self.session.request.return_value = self.reply({"type": "object"})
+        with self.assertRaisesRegex(RuntimeError, "unavailable"):
+            refrigeration.run_example(self.session, self.definition)
+        self.assertEqual(self.tool_calls(), ["getSchema"])
+
+    def test_preflight_rejection_never_dispatches_a_calculation(self):
+        self.session.request.side_effect = [self.reply(self.schema), self.reply({"valid": False})]
+        with self.assertRaisesRegex(RuntimeError, "preflight rejected"):
+            refrigeration.run_example(self.session, self.definition)
+        self.assertEqual(self.tool_calls(), ["getSchema", "validateInput"])
+
+    def test_failed_or_incomplete_result_is_not_reported_as_success(self):
+        for result in [
+            {**self.result, "qualityGate": {"verdict": "failed"}},
+            {**self.result, "report": {"cold": {}}},
+            {**self.result, "processDefinition": None},
+        ]:
+            self.session.request.side_effect = [
+                self.reply(self.schema), self.reply(self.validation), self.reply(result)
+            ]
+            with self.assertRaises(RuntimeError):
+                refrigeration.run_example(self.session, self.definition)
+
+    def test_contradictory_schema_copies_are_rejected(self):
+        self.session.request.return_value = {
+            **self.reply(self.schema), "structuredContent": {"type": "object"}
+        }
+        with self.assertRaisesRegex(RuntimeError, "ambiguous"):
+            refrigeration.run_example(self.session, self.definition)
+        self.assertEqual(self.tool_calls(), ["getSchema"])
 
 
 if __name__ == "__main__":

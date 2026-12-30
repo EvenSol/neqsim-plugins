@@ -1,0 +1,51 @@
+{
+  "process": [
+    {
+      "type": "RefrigerationSystem",
+      "name": "cold",
+      "properties": {
+        "refrigerant": "ethane",
+        "condensingTemperature_C": -10.0,
+        "isentropicEfficiency": 0.75,
+        "levels": [
+          {
+            "name": "cold level",
+            "evaporatingTemperature_C": -65.0,
+            "superheat_K": 3.0,
+            "loads": [
+              {
+                "name": "process duty",
+                "duty_kW": 1000.0,
+                "processOutletTemperature_C": -60.0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "RefrigerationSystem",
+      "name": "warm",
+      "properties": {
+        "refrigerant": "propane",
+        "condenserCoolingMedium": {
+          "supplyTemperature_C": 25.0,
+          "returnTemperature_C": 32.0,
+          "approach_K": 3.0
+        },
+        "isentropicEfficiency": 0.78,
+        "levels": [
+          {
+            "name": "warm level",
+            "evaporatingTemperature_C": -15.0,
+            "loads": [
+              {
+                "cascadeCondenserOf": "cold"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
