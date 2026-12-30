@@ -528,6 +528,21 @@ You can also write directly at [NeqSim discussions](https://github.com/equinor/n
 
 The [process guide](https://github.com/equinor/neqsim-plugins/blob/main/docs/process-models.md) and the [SURF guide](https://github.com/equinor/neqsim-plugins/blob/main/docs/surf-studies.md) have the details.
 
+### Pure CO₂ and hydrogen viscosity on the pinned MCP runner
+
+The plugin's pinned **4.0.0-alpha.1** MCP runner has known transport-property limitations, separate from equation-of-state density accuracy. The reporter measured the following deviations below the reference viscosity on that runner ([Colab #938](https://github.com/EvenSol/NeqSim-Colab/issues/938), [#939](https://github.com/EvenSol/NeqSim-Colab/issues/939#issuecomment-8196349927)):
+
+| Pure fluid | Reported conditions | Viscosity deviation |
+| --- | --- | --- |
+| CO₂ | 10 °C, 50–200 bara | 7–17% low |
+| Hydrogen | 25 °C, 100–900 bara | 10–15% low |
+
+Selecting GERG-2008 alone does not correct the pinned runner's viscosity, and a successful flash is not a transport-property qualification. Do not apply a fixed percentage correction or use these values unqualified for pressure-drop or equipment sizing. The historical 3.32.0 direct-wheel route is also affected; do not assume switching to it resolves the problem.
+
+Later **master builds** include pure-fluid viscosity defaults and optional model selection/reporting ([core #6563](https://github.com/equinor/neqsim/pull/6563), [#6564](https://github.com/equinor/neqsim/pull/6564), [#6570](https://github.com/equinor/neqsim/pull/6570)). The [30 December packaged master replay](https://github.com/EvenSol/NeqSim-Colab/issues/939#issuecomment-8138174610) tested 13 transport cases through the MCP client, including pure hydrogen at 25 °C and 900 bara (11.872833 µPa·s with default and `Muzny_mod`), an applicability warning for explicitly selected friction theory, and rejection of `Muzny_mod` on a hydrogen/methane blend. The [CO₂ replay](https://github.com/EvenSol/NeqSim-Colab/issues/938#issuecomment-8138162775) at 10 °C and 100 bara gave 98.166233 µPa·s with SRK and 98.242531 µPa·s with GERG-2008, reporting `CO2DefaultViscosityMethod`. These are results for a verified master artifact, not evidence of a corrected pinned release.
+
+For an engineering calculation requiring these properties, ask the assistant to identify the actual runner version/build, check whether its tool schema supports transport selection, report the selected per-phase viscosity method and applicability warnings, and compare the result with a suitable independent reference at the requested state. The local launcher can use an explicitly selected trusted runner via `NEQSIM_MCP_JAR` (see the [README](https://github.com/equinor/neqsim-plugins/blob/main/README.md)). Otherwise use a separately qualified reference method or report the limitation without using the suspect viscosity as a design basis. Do not apply pure-fluid reference correlations to mixtures; CO₂ density and conductivity qualification remain separate from viscosity. Source changes do not change the pinned runtime until it is updated and replayed.
+
 ### Known problems in 3.32.0
 
 These are historical reports for the direct-wheel/legacy runner release. Upstream source fixes or a closed issue do not prove the correction is present in an installed runtime. The alpha.1 gallery checks are not a retest of all these defects. Keep the workaround for affected releases until the installed version is verified with the relevant regression.
