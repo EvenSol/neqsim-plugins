@@ -401,21 +401,23 @@ def field(output, kw, kg_h):
     from field_data import FEED
 
     flash = preflight(FEED)
-    from field_model import gather, export
+    from field_model import export, field_basis, gather
     from field_report import write_report
 
+    basis = field_basis()
     study = {
         "schema": 1,
         "engine": version("neqsim"),
         "workflow": workflow,
         "feed": FEED,
+        "inflow_basis": basis,
         "preflight": flash,
         "route": "local-jpype",
         "limits": {"kW": kw, "kg_h": kg_h, "min_bara": 95},
         "snapshots": [],
     }
     for pressure in (240, 220):
-        inlet, streams = gather(pressure)
+        inlet, streams = gather(pressure, basis)
         cases = [export(inlet, streams, mp) for mp in (8, 12, 16)]
         selected = choose(cases, kw, kg_h)
         study["snapshots"].append(
