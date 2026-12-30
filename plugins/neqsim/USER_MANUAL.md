@@ -136,6 +136,9 @@ A fluid is a list of components with amounts, plus an equation of state. Every c
 | Dry natural gas, oil and gas without water | SRK or PR |
 | Water, glycols (MEG, TEG) or methanol present | CPA |
 | Natural gas where high accuracy of density matters | GERG-2008 |
+| Dense CO₂ where density accuracy matters (supported composition and phase region) | GERG-2008 |
+
+For dense CO₂ transport or injection, check density against a suitable reference at the actual pressure, temperature and composition. In the reported pure-CO₂ cases (4–40 °C, 100–200 bara), GERG-2008 agreed with the reference within about 0.03% ([Colab #970](https://github.com/EvenSol/NeqSim-Colab/issues/970)); this is not a general qualification of mixtures, wet streams or near-critical states. Selecting GERG-2008 for density does not fix viscosity on the pinned MCP runner (see [known limits](#14-limits-and-what-has-been-tried)).
 
 NeqSim also offers PC-SAFT and UMR-PRU. If you have no preference, say so and ask the assistant which model it chose and why.
 
