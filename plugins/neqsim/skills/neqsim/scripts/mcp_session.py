@@ -425,13 +425,14 @@ def _number(value):
     return type(value) in (int, float) and -math.inf < value < math.inf
 
 
-# Pinned 3.32.0 wire identities from FlowAssuranceRunner.createFluid,
+# Wire identities from FlowAssuranceRunner.createFluid and the ECPA adapter,
 # FluidDefaults.resolveMixingRule and EosMixingRuleType. These are checks
 # on the returned metadata only. Never change the user's dispatch.
 _HYDRATE_MODELS = {
     "SRK": ("SRK-EOS", "CLASSIC"),
     "PR": ("PR-EOS", "CLASSIC"),
     "CPA": ("CPAs-SRK-EOS-statoil", "CLASSIC_TX_CPA"),
+    "ECPA": ("Electrolyte-CPA-EOS-statoil", "CLASSIC_TX_CPA"),
     "GERG2008": ("GERG2008-EOS", "CLASSIC"),
     "PCSAFT": ("PCSAFT-EOS", "CLASSIC"),
     "UMRPRU": ("UMR-PRU-MC-EoS", "HV"),
@@ -452,17 +453,18 @@ _RULE_IDS = {
 
 
 def _hydrate_request(spec):
-    """Guard the nested 3.32.0 FlowAssuranceRunner.runHydrateRiskMap binding.
+    """Guard the nested FlowAssuranceRunner.runHydrateRiskMap binding.
 
     The advertised outer schema cannot describe which settings the chosen
     analysis reads. Revisit this list when updating the runner pin. The
-    3.32.0 runner rejects the same models, fields and analysisConfig itself.
-    Checking here stops the request before Java starts.
+    runner rejects unsupported models, fields and analysisConfig itself.
+    ECPA requires a server supporting the electrolyte map; older servers may
+    reject it, and the client must not fall back to CPA.
     """
     # Do not rewrite aliases (including CPA-SRK) or accept an ignored inhibitor.
     model = spec.get("model", "SRK")
     if not isinstance(model, str) or model.upper() not in _HYDRATE_MODELS:
-        raise ValueError("Unsupported hydrateRiskMap model for NeqSim 3.32.0")
+        raise ValueError("Unsupported hydrateRiskMap model")
     if "analysisConfig" in spec and spec["analysisConfig"] != {}:
         raise ValueError(
             "hydrateRiskMap does not apply analysisConfig in 3.32.0. "
@@ -495,6 +497,25 @@ def _hydrate_request(spec):
         or not any(feed.values())
     ):
         raise ValueError("Expected named nonnegative molar amounts in components")
+    if model.upper() == "ECPA":
+        rule = spec.get("mixingRule", "CLASSIC_TX_CPA")
+        if not isinstance(rule, str) or rule.strip().upper() not in (
+            "10", "CLASSIC_TX_CPA"
+        ):
+            raise ValueError("ECPA requires mixing rule 10 (CLASSIC_TX_CPA)")
+        if any(
+            amount > 0 and key.casefold() in {"nacl", "kcl", "cacl2"}
+            for key, amount in feed.items()
+        ):
+            raise ValueError(
+                "ECPA requires explicit charge-balanced ions, not molecular salt"
+            )
+        # The native nonreactive adapter omits zero amounts. Do not allow
+        # a request that the existing exact-feed receipt cannot reconcile.
+        if any(amount == 0 for amount in feed.values()):
+            raise ValueError(
+                "ECPA components must be positive; omit zero amounts explicitly"
+            )
     for index, point in enumerate(_hydrate_points(spec)):
         if (
             not isinstance(point, dict)
@@ -803,12 +824,17 @@ def _incomplete_hydrate_map(payload):
 
 
 def _hydrate_basis_matches(data, provenance, spec):
-    """Bind the resolved 3.32.0 fluid to the same request as the stations."""
+    """Bind the resolved fluid to the same request as the stations."""
     model, default = _HYDRATE_MODELS[spec.get("model", "SRK").upper()]
     rule = spec.get("mixingRule")
     if rule is not None and not isinstance(rule, str):
         return False
     name = (rule or "").strip().upper() or default
+    if spec.get("model", "SRK").upper() == "ECPA":
+        if name == "10":
+            name = "CLASSIC_TX_CPA"
+        if name != "CLASSIC_TX_CPA":
+            return False
     number = _RULE_IDS.get(name)
     if (
         number is None
@@ -915,6 +941,30 @@ def _hydrate_mismatch(payload, spec):
     ):
         return True
     data = payload["data"]
+    # The currently pinned runner predates saline applicability warnings.
+    # A recognized salt in a non-electrolyte result must never look passed.
+    # Preserve the response for review, without silently changing the model.
+    if spec.get("model", "SRK").upper() != "ECPA":
+        salts = [
+            key
+            for key, amount in spec["components"].items()
+            if amount > 0
+            and (
+                key.casefold() in {"nacl", "kcl", "cacl2"}
+                or key.endswith(("+", "-"))
+            )
+        ]
+        if salts:
+            warnings = payload.get("warnings")
+            if (
+                gate.get("verdict") != "warning"
+                or not isinstance(warnings, list)
+                or not all(isinstance(w, str) for w in warnings)
+            ):
+                return True
+            text = " ".join(warnings).casefold()
+            if "ecpa" not in text or any(salt.casefold() not in text for salt in salts):
+                return True
     if not _hydrate_basis_matches(data, provenance, spec):
         return True
     requested = _hydrate_points(spec)
