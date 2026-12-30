@@ -49,6 +49,35 @@ class WorkflowTest(unittest.TestCase):
                 details = self.registry.metadata[repo + "/" + item["path"]]
                 self.assertTrue(details["description"])
 
+    def test_plant_design_requires_the_pinned_core_layout_study(self):
+        root = (self.module.AGENTS, "agent", "process-plant-3d-design-agent")
+        layout = "neqsim-plant-layout-study"
+        design = "neqsim-process-plant-3d-design"
+        required = self.registry.resolve(*root)["required_skills"]
+        self.assertEqual(
+            {(item["repo"], item["id"]) for item in required},
+            {(self.module.SKILLS, design), (self.module.CORE, layout)},
+        )
+        with ZipFile(ROOT / "dist/neqsim-public-packs.zip") as bundle:
+            agent = bundle.read(f"neqsim-community/agents/{root[2]}.md").decode()
+            self.assertRegex(agent, rf"(?m)^Required NeqSim skills: .*\b{layout}\b")
+            self.assertIn(
+                f"neqsim-community/skills/{design}/examples/move_compressor.py",
+                bundle.namelist(),
+            )
+
+        # A future community namesake must not mask a missing core checkout.
+        key = (self.module.CORE, "skill", layout)
+        community = self.registry.index[self.module.SKILLS, "skill", design]
+        self.registry.index[self.module.SKILLS, "skill", layout] = {
+            **community,
+            "id": layout,
+        }
+        self.assertEqual(self.registry.resolve(*root)["required_skills"], required)
+        del self.registry.index[key]
+        with self.assertRaisesRegex(ValueError, f"Missing skill: neqsim/{layout}"):
+            self.registry.resolve(*root)
+
     def test_public_catalog_closure(self):
         with ZipFile(ROOT / "dist/neqsim-public-packs.zip") as bundle:
             self.assertEqual(

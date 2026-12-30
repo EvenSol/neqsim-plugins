@@ -96,6 +96,33 @@ no declared basis. Its required `neqsim-fluid-quality-check` screens the
 feed. Only a successful flash supplies the phase results. Keep each host's
 retrieved file and digest separate from local command output.
 
+## Check a specialist with two skill owners
+
+Ask the client to review a synthetic 3 m move of compressor K-101. Before
+running the example, check the installed session's dependency list.
+
+```sh
+python -I -S scripts/catalog.py --resolve process-plant-3d-design-agent --kind agent --source community
+```
+
+Expect `neqsim-process-plant-3d-design` from community skills and
+`neqsim-plant-layout-study` from NeqSim core, each at its own revision in
+`references/sources.json`. Stop if either is unavailable. A community
+skill with the same name cannot replace the core layout study.
+
+From the extracted public pack root, set `NEQSIM_CORE` to the matching
+local NeqSim checkout. The following POSIX example uses its routing code.
+
+```sh
+design=neqsim-community/skills/neqsim-process-plant-3d-design
+PYTHONPATH="${NEQSIM_CORE:?}/devtools:$design/src" python "$design/examples/move_compressor.py"
+```
+
+With the example's synthetic geometry, the inlet and outlet routes each
+grow by 2 m and the bypass shortens by 2 m even though its endpoints stay
+fixed. Restoring K-101 clears the review list. Treat these as routing
+estimates. They do not establish pipe stress, clearance or design approval.
+
 ## Session transport check
 
 For local Java MCP, both Python clients launch the session runner over
