@@ -1,13 +1,68 @@
 """Synthetic pressure snapshots with NeqSim well inflow, gathering, separation and export."""
 
 import math
-from pathlib import Path
 import sys
+from pathlib import Path
 
 # Hosts that set PYTHONSAFEPATH=1 (or run python -P) omit the script directory.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from separation_train import FEED, eq, vector, train, enthalpy, jneqsim
+from field_data import (
+    BOTTOMHOLE_BARA,
+    LIQUID_PI_SM3_DAY_BAR,
+    RESERVOIR_TEMPERATURE_K,
+    STOCK_TANK_BARA,
+    STOCK_TANK_TEMPERATURE_K,
+)
+from separation_train import FEED, enthalpy, eq, jneqsim, train, vector
+
+
+def fluid_at(temperature, pressure):
+    fluid = jneqsim.thermo.system.SystemSrkEos(temperature, float(pressure))
+    for name, x in FEED.items():
+        fluid.addComponent(name, x)
+    fluid.setMixingRule(2)
+    return fluid
+
+
+def flash(fluid):
+    jneqsim.thermodynamicoperations.ThermodynamicOperations(fluid).TPflash()
+    fluid.initProperties()
+    return fluid
+
+
+def field_basis():
+    # Use the same recombined feed for the reservoir bubble point and for a
+    # declared single-stage stock-tank flash. Do not use liquid density alone:
+    # the produced wellstream also carries gas liberated at stock-tank conditions.
+    bubble = fluid_at(RESERVOIR_TEMPERATURE_K, 200.0)
+    jneqsim.thermodynamicoperations.ThermodynamicOperations(
+        bubble
+    ).bubblePointPressureFlash(False)
+    pb = bubble.getPressure("bara")
+    stock = flash(fluid_at(STOCK_TANK_TEMPERATURE_K, STOCK_TANK_BARA))
+    if not stock.hasPhaseType("oil"):
+        raise ValueError("Stock-tank flash did not retain oil")
+    liquid_volume = stock.getPhase("oil").getVolume("m3")
+    total_mass = stock.getTotalNumberOfMoles() * stock.getMolarMass()
+    if not all(math.isfinite(x) and x > 0 for x in (pb, liquid_volume, total_mass)):
+        raise ValueError("Invalid bubble-point or stock-tank mass-volume basis")
+    if not pb > BOTTOMHOLE_BARA:
+        raise ValueError(
+            "Reference oil study requires bottomhole pressure below bubble point"
+        )
+    return {
+        "law": "composite linear/Vogel",
+        "bubble_point_bara": pb,
+        "bottomhole_bara": BOTTOMHOLE_BARA,
+        "reservoir_temperature_K": RESERVOIR_TEMPERATURE_K,
+        "liquid_pi_sm3_day_bar": dict(LIQUID_PI_SM3_DAY_BAR),
+        "coefficient_source": "illustrative synthetic assumptions, not well tests",
+        "stock_tank_temperature_K": STOCK_TANK_TEMPERATURE_K,
+        "stock_tank_bara": STOCK_TANK_BARA,
+        "stock_tank_basis": "single-stage SRK flash of recombined feed",
+        "produced_mass_kg_per_stock_tank_sm3": total_mass / liquid_volume,
+    }
 
 
 def snapshot(stream):
@@ -43,31 +98,59 @@ def choke(tag, stream, pressure):
     return valve.getOutletStream()
 
 
-def gather(pressure):
+def gather(pressure, basis=None):
+    basis = field_basis() if basis is None else basis
+    pb = basis["bubble_point_bara"]
+    pwf = basis["bottomhole_bara"]
+    factor = basis["produced_mass_kg_per_stock_tank_sm3"]
+    if not math.isfinite(pressure) or pressure <= pwf:
+        raise ValueError("Reservoir pressure must exceed flowing bottomhole pressure")
     headers = eq.mixer.Mixer("Gathering header")
     streams = {}
-    for tag, pi in (("A", 0.000026), ("B", 0.000021)):
-        fluid = jneqsim.thermo.system.SystemSrkEos(353.15, float(pressure))
-        for name, x in FEED.items():
-            fluid.addComponent(name, x)
-        fluid.setMixingRule(2)
+    for tag, pi in basis["liquid_pi_sm3_day_bar"].items():
+        fluid = fluid_at(RESERVOIR_TEMPERATURE_K, pressure)
         reservoir = eq.stream.Stream("Reservoir " + tag, fluid)
-        reservoir.setFlowRate(1.0, "MSm3/day")
+        # Seed the stream at positive rate; WellFlow sets the produced mass rate.
+        reservoir.setFlowRate(1.0, "kg/sec")
         reservoir.run()
         well = eq.reservoir.WellFlow("Well " + tag)
         well.setInletStream(reservoir)
-        well.setWellProductionIndex(pi)
-        well.setOutletPressure(160.0, "bara")
+        ipr = eq.reservoir.InflowPerformance.composite(pi, pressure, pb)
+        well.setInflowPerformance(ipr)
+        well.setProducedMassPerStockTankVolume(factor)
+        well.setOutletPressure(pwf, "bara")
         well.solveFlowFromOutletPressure(True)
         well.run()
         bh = well.getOutletStream()
-        if not math.isclose(
-            bh.getFlowRate("MSm3/day"), pi * (pressure**2 - 160**2), rel_tol=1e-6
+        if not (
+            bh.getFluid().hasPhaseType("gas") and bh.getFluid().hasPhaseType("oil")
         ):
-            raise ValueError("Well inflow mismatch")
+            raise ValueError("Reference oil study requires gas and oil at bottomhole")
+        liquid_rate = well.getLiquidRate()
+        if not (
+            liquid_rate > 0
+            and math.isclose(liquid_rate, ipr.rate(pwf), rel_tol=1e-6)
+            and math.isclose(
+                bh.getFlowRate("kg/hr"), liquid_rate * factor / 24, rel_tol=1e-6
+            )
+        ):
+            raise ValueError("Liquid inflow or produced mass mismatch")
         wh = line("Tubing " + tag, bh, 1500, 1200, 0.15)
         headers.addStream(choke("Choke " + tag, wh, 90))
-        streams[tag + " bottomhole"] = snapshot(bh)
+        streams[tag + " bottomhole"] = {
+            **snapshot(bh),
+            "inflow": {
+                "stock_tank_liquid_sm3_day": liquid_rate,
+                "reservoir_phase_types": [
+                    str(reservoir.getFluid().getPhase(i).getType())
+                    for i in range(reservoir.getFluid().getNumberOfPhases())
+                ],
+                "bottomhole_phase_types": [
+                    str(bh.getFluid().getPhase(i).getType())
+                    for i in range(bh.getFluid().getNumberOfPhases())
+                ],
+            },
+        }
         streams[tag + " wellhead"] = snapshot(wh)
     headers.run()
     mixed = headers.getOutletStream()

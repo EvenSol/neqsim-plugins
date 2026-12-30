@@ -629,7 +629,6 @@
   },
   "neqsim-community-agents/agents/process-plant-3d-design-agent/AGENT.md": {
     "context_skills": [
-      "neqsim-plant-layout-study",
       "neqsim-plant-layout-geometry",
       "neqsim-pid-process-operations",
       "neqsim-engineering-3d-illustration",
@@ -641,9 +640,10 @@
       "neqsim-acoustic-induced-vibration-screening",
       "neqsim-hazop-node-pack"
     ],
-    "description": "Turns a NeqSim process model into a detailed, modular 3D concept design with equipment internals, piping, utilities, instruments, safety systems, supports, registers and a review of what is missing or guessed.",
+    "description": "Turns a NeqSim process model into a detailed, modular 3D concept design with equipment internals, piping, utilities, instruments, safety systems, supports, registers and a review of what is missing or guessed. Reviews affected pipe runs when equipment moves in an existing layout.",
     "required_skills": [
-      "neqsim-process-plant-3d-design"
+      "neqsim-process-plant-3d-design",
+      "neqsim-plant-layout-study"
     ]
   },
   "neqsim-community-agents/agents/process-safety-agent/AGENT.md": {
@@ -1457,7 +1457,7 @@
   },
   "neqsim-community-skills/skills/process/neqsim-process-plant-3d-design/SKILL.md": {
     "calculation_basis": "hybrid",
-    "description": "Turn a NeqSim process model into a detailed, modular 3D concept design with sized equipment, internals, piping, utilities, instruments, safety systems, supports and registers. USE WHEN: asked to make, design or model a process plant, skid or module in 3D from a NeqSim model, or to add detail to one."
+    "description": "Turn a NeqSim process model into a detailed, modular 3D concept design with sized equipment, internals, piping, utilities, instruments, safety systems, supports and registers. USE WHEN: asked to make, design or model a process plant, skid or module in 3D from a NeqSim model, to add detail to one, or to review pipe runs after moving equipment."
   },
   "neqsim-community-skills/skills/process/neqsim-production-loss-accounting/SKILL.md": {
     "calculation_basis": "screening",

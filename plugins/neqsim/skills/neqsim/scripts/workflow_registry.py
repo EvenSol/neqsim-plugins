@@ -24,6 +24,7 @@ CORE_REQUIREMENTS = {
         "neqsim-plant-data",
     },
     (AGENTS, "near-well-injectivity-agent"): {"neqsim-api-patterns"},
+    (AGENTS, "process-plant-3d-design-agent"): {"neqsim-plant-layout-study"},
     (AGENTS, "reservoir-souring-agent"): {"neqsim-production-chemistry"},
     (AGENTS, "vfp-lift-curve-agent"): {"neqsim-vfp-lift-curves", "neqsim-api-patterns"},
     (SKILLS, "neqsim-integrated-well-planning"): {"neqsim-agent-handoff"},

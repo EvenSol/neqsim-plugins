@@ -77,13 +77,14 @@ def write_report(study, folder):
     td:first-child,th:first-child{text-align:left}th{background:#e6f2f1}svg{display:block;width:100%}
     @media print{section{padding:0}body{font-size:13px}*{print-color-adjust:exact}}</style>"""
     limits = study["limits"]
+    basis = study["inflow_basis"]
     pages = [
         head,
         f"""<section><header>NEQSIM &nbsp; / &nbsp; CONCEPT SCREENING &nbsp; / &nbsp; 01</header>
     <h1>Reservoir to export</h1><p>Two producing wells feed a three-stage train. The screen selects the lowest shaft power among feasible intermediate pressures at each reservoir pressure.</p>
     {diagram}<p>The 5 km line and 120 m rise feed a choke to 60 bara. LP and MP gas combine after LP boosting. The export train separates condensate at 40 °C before the 10 km gas line. All pressures are absolute.</p>
     <h2>Operating limits</h2><p>Illustrative limits of {limits["kW"]:,.0f} kW shaft power, {limits["kg_h"]:,.0f} kg/h knockout return and at least 95 bara delivery. Only three MP set points were tested.</p>
-    <h2>Calculation basis</h2><p>NeqSim {escape(study["engine"])} · SRK · 80 °C reservoir fluid. Fixed 160 bara bottomhole pressure, squared-pressure productivity indices of 2.6 and 2.1 × 10⁻⁵ MSm³/day/bar². Isothermal Beggs–Brill segments. The snapshots are independent. No water, decline forecast, equipment maps or sales specification checks.</p>
+    <h2>Calculation basis</h2><p>NeqSim {escape(study["engine"])} · SRK · 80 °C reservoir fluid. Invented volatile-oil feed, not laboratory data. Calculated bubble point {basis["bubble_point_bara"]:.2f} bara. Fixed {basis["bottomhole_bara"]:g} bara bottomhole pressure; native composite linear/Vogel liquid IPR (linear above bubble point, Vogel below). Illustrative stock-tank liquid productivity indices: {" · ".join(f"{escape(k)} {v:g} Sm³/day/bar" for k, v in basis["liquid_pi_sm3_day_bar"].items())} (not well-test data). Single-stage SRK stock-tank flash at {basis["stock_tank_temperature_K"]-273.15:g} °C and {basis["stock_tank_bara"]:g} bara gives {basis["produced_mass_kg_per_stock_tank_sm3"]:.2f} kg of complete produced stream per Sm³ of stock-tank oil (not oil density). Isothermal Beggs–Brill segments. The snapshots are independent. No water, decline forecast, equipment maps or sales specification checks.</p>
     <p>Feed mol% · {" · ".join(f"{escape(k)} {100*v:g}" for k,v in study["feed"].items())}</p></section>""",
     ]
     with (folder / "streams.csv").open("w", newline="", encoding="utf-8") as f:
@@ -107,8 +108,28 @@ def write_report(study, folder):
                 if best
                 else "No feasible MP setting"
             )
+            first = s["cases"][0]
+            well_summary = " · ".join(
+                f"{tag}: {first['streams'][tag + ' bottomhole']['inflow']['stock_tank_liquid_sm3_day']:.1f} Sm³/day"
+                for tag in basis["liquid_pi_sm3_day_bar"]
+            )
+            regime = (
+                "above"
+                if s["reservoir_bara"] > basis["bubble_point_bara"]
+                else "at/below"
+            )
+            phase_types = first["streams"]["A bottomhole"]["inflow"]
+            phases = (
+                f"Reservoir flash label(s): {', '.join(phase_types['reservoir_phase_types'])}; "
+                f"bottomhole flash: {', '.join(phase_types['bottomhole_phase_types'])}."
+            )
+            summary = (
+                f"<p>Reservoir pressure {regime} the calculated bubble point; flowing bottomhole "
+                f"pressure below it. Stock-tank liquid inflow: {escape(well_summary)}. "
+                f"{escape(phases)} Phase labels are reported as returned by SRK.</p>"
+            )
             pages.append(
-                f'<section><header>NEQSIM &nbsp; / &nbsp; RESERVOIR {s["reservoir_bara"]} BARA &nbsp; / &nbsp; 0{i}</header><h1>{conclusion}</h1><table><tr><th>MP bara</th><th>Power kW</th><th>Return kg/h</th><th>Delivery bara</th><th>Checks</th></tr>'
+                f'<section><header>NEQSIM &nbsp; / &nbsp; RESERVOIR {s["reservoir_bara"]} BARA &nbsp; / &nbsp; 0{i}</header><h1>{conclusion}</h1>{summary}<table><tr><th>MP bara</th><th>Power kW</th><th>Return kg/h</th><th>Delivery bara</th><th>Checks</th></tr>'
             )
             for r in s["cases"]:
                 t = r["train"]
