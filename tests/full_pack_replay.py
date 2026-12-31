@@ -101,6 +101,72 @@ def check_runtime(core, refs, members):
         raise ValueError("Unexpected full pack runtime properties")
 
 
+def stage_receiver(archive, full, refs, case):
+    """Stage only the files used by case 01, including for offline receipt checks."""
+    from mcp_session import load_record
+
+    members = archive.namelist()
+    index = load_record((refs / "public-pack.json").read_text(encoding="utf-8"))
+
+    def read(name):
+        if members.count(name) != 1 or name not in index:
+            raise ValueError(f"Missing or ambiguous full pack dependency: {name}")
+        with archive.open(name) as stream:
+            return stream.read(index[name][0] + 1)
+
+    identity = {"sources.json": read("sources.json")}
+    if load_record(identity["sources.json"].decode()) != case["source_revisions"]:
+        raise ValueError("Full pack source pins disagree with session")
+    for name in ("neqsim", "neqsim-community"):
+        key = f"{name}/plugin.json"
+        identity[key] = read(key)
+        manifest = load_record(identity[key].decode())
+        if manifest["name"] != name or manifest["version"] != case["plugin_version"]:
+            raise ValueError(f"Incompatible full pack release for {name}")
+
+    for key in (
+        "neqsim/mcp.json",
+        "neqsim/servers/NeqsimMcpLauncher.java",
+        "neqsim/servers/neqsim-mcp-server.properties",
+    ):
+        if members.count(key) != 1:
+            raise ValueError(f"Missing or ambiguous full pack runtime file: {key}")
+        archive.extract(key, full)
+    check_runtime(full / "neqsim", refs, members)
+
+    # Take the inventory from the trusted session, never from the incoming ZIP.
+    # Unlisted modules and bytecode must not enter either import directory.
+    community = "neqsim-community/"
+    files = [
+        community + "agents/pvt-agent.md",
+        community + "com.github.copilot/agents/pvt-agent.agent.md",
+    ]
+    for skill, package in (
+        ("neqsim-fluid-quality-check", "fluid_quality_check"),
+        ("neqsim-thermoml-experimental-data", "thermoml_experimental_data"),
+    ):
+        folder = f"{community}skills/{skill}/"
+        files.append(folder + "SKILL.md")
+        prefix = f"{folder}src/{package}/"
+        modules = [
+            key for key in index
+            if key.startswith(prefix) and key.endswith(".py")
+            and key[len(prefix):].removesuffix(".py").isidentifier()
+        ]
+        if prefix + "__init__.py" not in modules:
+            raise ValueError(f"Missing full pack dependency index for {skill}")
+        files.extend(modules)
+
+    for key in [*identity, *files]:
+        data = identity[key] if key in identity else read(key)
+        if [len(data), hashlib.sha256(data).hexdigest()] != index[key]:
+            raise ValueError(f"Mismatched full pack dependency: {key}")
+        if key in files:
+            path = full / key
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+
+
 def verify(
     session_root,
     attachment,
@@ -136,27 +202,9 @@ def verify(
     )
     with TemporaryDirectory() as tmp:
         full = Path(tmp)
-        with ZipFile(ROOT / "dist/neqsim-public-packs.zip") as archive:
-            members = archive.namelist()
-            archive.extractall(full)
-        from mcp_session import load_record
-
-        if (
-            load_record((full / "sources.json").read_text(encoding="utf-8"))
-            != case["source_revisions"]
-        ):
-            raise ValueError("Full pack source pins disagree with session")
-        for name in ("neqsim", "neqsim-community"):
-            manifest = load_record(
-                (full / name / "plugin.json").read_text(encoding="utf-8")
-            )
-            if (
-                manifest["name"] != name
-                or manifest["version"] != case["plugin_version"]
-            ):
-                raise ValueError(f"Incompatible full pack release for {name}")
         core = full / "neqsim"
-        check_runtime(core, session_root / "skills/neqsim/references", members)
+        with ZipFile(ROOT / "dist/neqsim-public-packs.zip") as archive:
+            stage_receiver(archive, full, session_root / "skills/neqsim/references", case)
         if check_only:
             from replay_water import attachment_receipt
 
