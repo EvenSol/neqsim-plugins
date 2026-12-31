@@ -216,6 +216,52 @@ Result: a table. At 10 bara the density is 7.80 kg/m3 and Z is 0.975. At 40 bara
 
 The margin is the operating temperature minus the hydrate temperature. A negative value means the fluid is colder than hydrate equilibrium. Give an inhibitor such as MEG as part of the composition.
 
+### Scale in an analysed brine (MCP, version-qualified)
+
+> For an invented brine at 80 °C and 100 bara, estimate the barite saturation index and amount of scale for Na 28,000, Cl 46,000, SO₄ 180, HCO₃ 320, Ba 120 and Ca 1,800 mg/L, pH 6.4. Compare the four scale analyses and show the quality gates and warnings.
+
+**Runtime matters.** The common mg/L input below was replayed through the plugin's local MCP client on the published [NeqSim v4.0.0-alpha.2 prerelease](https://github.com/equinor/neqsim/releases/tag/v4.0.0-alpha.2), after checking the runner's published SHA-256 `b8c2c3381443319b9786c8381a56940d2f4a3a8b028773143918961bd1764925`. It is not a claim that the stable or historical pinned runner supports this input. In a session, confirm the actual runner version and advertised schema before sending the inputs; if unsupported, report that limitation instead of silently changing units or using a different calculation. The plugin's development mode builds current master; that is a different runtime and needs its own replay.
+
+Send this JSON as the `chemistryJson` argument of `runChemistry`:
+
+```json
+{
+  "analysis": "electrolyteScale",
+  "temperature_C": 80,
+  "pressure_bara": 100,
+  "pH": 6.4,
+  "na_mgL": 28000,
+  "cl_mgL": 46000,
+  "so4_mgL": 180,
+  "hco3_mgL": 320,
+  "ba_mgL": 120,
+  "ca_mgL": 1800
+}
+```
+
+Use the same water for the other calls, changing only `analysis` and adding `"mineral": "BaSO4"` for the single-mineral equilibrium call. The versioned example produced these values:
+
+| Analysis | Additional input | Initial barite SI (log₁₀ of saturation ratio) | Barite mg/L | Quality gate |
+| --- | --- | ---: | ---: | --- |
+| `electrolyteScale` | — | 1.549 | not calculated | passed |
+| `multiMineralScale` | — | 1.549 | 193.6 | passed |
+| `electrolyteScaleEquilibrium` | `mineral: BaSO4` | 1.554 | 193.8 | warning |
+| `electrolyteMultiScaleEquilibrium` | — (minerals selected by runner) | 1.554 | 193.8 | warning |
+
+All eight calls (each analysis with 80 °C and, separately, 353.15 K) returned success and identical corresponding results across the two temperature units. For the equilibrium examples the runner reports g per litre of brine, converted here to mg/L; do not confuse the saturation ratio itself with its logarithm. These are synthetic consistency checks, not mineral-data or plant qualification. The equilibrium warnings are material: the sulfate calculation does not use the supplied pH, the multi-equilibrium route does not combine carbonate scale with Ba/Sr sulfate scale, and both report `publicationReady: false`. The positive SI alone is not an inhibitor dose or precipitation-rate prediction.
+
+For a reproducible command-line replay from a checkout of the plugin repository, obtain the official prerelease JAR using the link above, verify its published SHA-256, and select that trusted local artifact explicitly (Linux shell example; Windows not replayed):
+
+```bash
+python docs/calculation-gallery/scale_examples.py > scale-inputs.json
+NEQSIM_MCP_JAR=/path/to/verified/neqsim-mcp-server-4.0.0-alpha.2-runner.jar \
+  python plugins/neqsim/skills/neqsim/scripts/mcp_stdio.py \
+  --batch runChemistry --input scale-inputs.json > scale-results.jsonl
+python docs/calculation-gallery/scale_examples.py --check scale-results.jsonl
+```
+
+The [replay checker](../../docs/calculation-gallery/scale_examples.py) checks the four analysis identities, status, quality gates, equilibrium pH warning and non-publication status, barite values and Celsius/Kelvin parity. For full analysis-specific inputs, charge-balance changes, water mass and qualification boundaries, see the [core chemistry MCP guide](https://github.com/equinor/neqsim/blob/v4.0.0-alpha.2/docs/chemistry/mcp.md#one-water-analysis) and [Colab issue #1014](https://github.com/EvenSol/NeqSim-Colab/issues/1014).
+
 ### Gas quality by a standard
 
 > Calculate the calorific value and Wobbe index of that gas by ISO 6976.
