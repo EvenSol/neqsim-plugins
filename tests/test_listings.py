@@ -151,19 +151,29 @@ class UserFacingPages(unittest.TestCase):
         import re
 
         gallery = ROOT / "docs/calculation-gallery"
-        source = (PLUGIN / "skills/neqsim/scripts/mcp_session.py").read_text(encoding="utf-8")
-
-        release = re.search(r'(?m)^RELEASE = "([^"]+)"', source).group(1)
-        digest = re.search(r'(?m)^SHA256 = "([^"]+)"', source).group(1)
-        data = json.loads((gallery / f"replay-{release}.json").read_text(encoding="utf-8"))
-        self.assertEqual(data["provenance"]["runner_release"], release)
-        self.assertEqual(data["provenance"]["runner_sha256"], digest)
-        self.assertEqual(set(data["wall_seconds"]), {"flash", "envelope", "compression", "models",
-                                                     "pipeline", "relief", "dynamic"})
-        self.assertEqual(len(data["checks"]), 9)
-        self.assertTrue(all(entry["passed"] for entry in data["checks"]))
-        self.assertIn(f"replay-{release}.json", (PLUGIN / "USER_MANUAL.md").read_text(encoding="utf-8"))
-        self.assertIn("not a chat conversation", data["provenance"]["client"])
+        source = (PLUGIN / "skills/neqsim/scripts/_runtime_release.py").read_text(encoding="utf-8")
+        manual = (PLUGIN / "USER_MANUAL.md").read_text(encoding="utf-8")
+        current_release = re.search(r'(?m)^RELEASE = "([^"]+)"', source).group(1)
+        current_digest = re.search(r'(?m)^SHA256 = "([^"]+)"', source).group(1)
+        self.assertIn(f"NeqSim {current_release} MCP runner", manual)
+        replays = {
+            "4.0.0-alpha.1": "943d0ac23ecdf5878e5d1839855e50eb8c82df99737526f7dc3fd34797b56b81",
+            current_release: current_digest,
+        }
+        for release, digest in replays.items():
+            with self.subTest(release=release):
+                file = f"replay-{release}.json"
+                data = json.loads((gallery / file).read_text(encoding="utf-8"))
+                self.assertEqual(data["provenance"]["runner_release"], release)
+                self.assertEqual(data["provenance"]["runner_sha256"], digest)
+                self.assertEqual(
+                    set(data["wall_seconds"]),
+                    {"flash", "envelope", "compression", "models", "pipeline", "relief", "dynamic"},
+                )
+                self.assertEqual(len(data["checks"]), 9)
+                self.assertTrue(all(entry["passed"] for entry in data["checks"]))
+                self.assertIn(file, manual)
+                self.assertIn("not a chat conversation", data["provenance"]["client"])
         self.assertTrue((gallery / "results.json").is_file(), "historical results must remain")
 
     def test_manual_links_and_figures_resolve(self):

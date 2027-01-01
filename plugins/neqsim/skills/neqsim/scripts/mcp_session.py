@@ -14,12 +14,13 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.request import urlopen
 
-RELEASE = "4.0.0-alpha.1"
-# The published Python wheel for the direct route. No 4.0.0 wheel exists yet.
-WHEEL_RELEASE = "3.32.0"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from _runtime_release import RELEASE, SHA256
+from _runtime_release import WHEEL_RELEASE as WHEEL_RELEASE
+
 JAR_NAME = f"neqsim-mcp-server-{RELEASE}-runner.jar"
 JAR_URL = f"https://github.com/equinor/neqsim/releases/download/v{RELEASE}/{JAR_NAME}"
-SHA256 = "943d0ac23ecdf5878e5d1839855e50eb8c82df99737526f7dc3fd34797b56b81"
 SDK_VERSION = "1.29.0"
 
 
@@ -687,7 +688,11 @@ def _batch_failed(payload, batch):
     data = payload.get("data", payload)
     if not isinstance(data, dict) or payload.get("status") != "success":
         return True
-    summary, rows = data.get("summary"), data.get("results")
+    # Alpha.2 avoids duplicating large batch rows in data, retaining them
+    # at the top level. An explicitly present conflicting copy is still
+    # invalid, as are missing rows in both locations.
+    summary = data.get("summary", payload.get("summary"))
+    rows = data.get("results", payload.get("results"))
     if not isinstance(summary, dict) or not isinstance(rows, list):
         return True
     # ApiEnvelope also exposes compatibility copies at the top level.

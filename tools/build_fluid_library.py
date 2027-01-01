@@ -219,7 +219,7 @@ DEFINED = [
          title="Sour natural gas with CO2 and H2S", sat=("dewPointT", 50.0, "bara"),
          comps={"nitrogen": 0.01, "CO2": 0.12, "H2S": 0.08, "methane": 0.71, "ethane": 0.05,
                 "propane": 0.02, "n-butane": 0.01}),
-    dict(name="co2-rich-ccs-stream", kind="gas", eos="SRK", mixingRule="classic", ref=(20.0, 100.0),
+    dict(name="co2-rich-ccs-stream", kind="gas", eos="GERG2008", mixingRule="classic", ref=(20.0, 100.0),
          title="CO2-rich stream with light impurities (CCS style)", sat=None,
          comps={"CO2": 0.95, "nitrogen": 0.02, "methane": 0.02, "oxygen": 0.005, "argon": 0.005}),
     dict(name="hydrogen-natural-gas-blend", kind="gas", eos="SRK", mixingRule="classic",

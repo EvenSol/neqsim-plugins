@@ -22,14 +22,14 @@
     }
   ],
   "validated": {
-    "neqsim": "4.0.0-alpha.1",
-    "date": "2026-12-26",
+    "neqsim": "4.0.0-alpha.2",
+    "date": "2027-01-01",
     "gate": "passed",
-    "notes": "The chiller is a simple cooler to a set temperature, not a gas-gas exchanger model."
+    "notes": "The chiller is a simple cooler to a set temperature, not a gas-gas exchanger model. Illustrative refrigeration basis: \u221215 \u00b0C supply, \u221210 \u00b0C return and a 5 K minimum approach."
   },
   "source": "EvenSol/neqsim-plugins",
-  "processSha256": "83dba20e43bc2ae64f82baa38fae3ca80c6f3a1e0735015d4061c46d819335d9",
-  "drawioFor": "83dba20e43bc2ae64f82baa38fae3ca80c6f3a1e0735015d4061c46d819335d9",
+  "processSha256": "c387be79e59c5055dd0dd7d526f97499c7cb29feb8d09ecdd5b5cebeba332cd6",
+  "drawioFor": "c387be79e59c5055dd0dd7d526f97499c7cb29feb8d09ecdd5b5cebeba332cd6",
   "drawingReview": {
     "neqsim": "3.32.0",
     "sheets": [

@@ -461,7 +461,7 @@ def chunk_signature(payloads):
         fields["provenance"] = provenance
         return fields
 
-    rows = payload.get("data", payload)["results"]
+    rows = payload.get("data", {}).get("results", payload.get("results"))
     return hashlib.sha256(chunk_bytes([stable(payload), *map(stable, rows)])).digest()
 
 

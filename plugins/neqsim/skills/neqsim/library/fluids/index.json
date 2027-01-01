@@ -1,5 +1,5 @@
 {
-  "release": "4.0.0-alpha.1",
+  "release": "4.0.0-alpha.2",
   "fluids": [
     {
       "name": "co2-rich-ccs-stream",
@@ -7,18 +7,18 @@
       "kind": "gas",
       "status": "synthetic",
       "title": "CO2-rich stream with light impurities (CCS style) (synthetic)",
-      "description": "Invented gas with defined components, SRK (NeqSim `fluid` block, mole fractions sum to 1). Reference conditions 20 C and 100 bara.",
+      "description": "Invented gas with defined components, GERG2008 (NeqSim `fluid` block, mole fractions sum to 1). Reference conditions 20 C and 100 bara.",
       "tags": [
         "gas",
-        "SRK",
+        "GERG2008",
         "defined components",
         "synthetic"
       ],
-      "eos": "SRK",
+      "eos": "GERG2008",
       "format": "fluid-json",
       "water": false,
       "file": "core/co2-rich-ccs-stream.fluid.json",
-      "sha256": "cfb8440468a0b006a6f54d5a72641019b6c1577c26462dfb315fae0f24f81d6e"
+      "sha256": "ec89bf1d4464c5ab8b29488e5f93d63ddca5593db3bb6f1c8f390ad8fadf2782"
     },
     {
       "name": "hydrogen-natural-gas-blend",
