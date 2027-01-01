@@ -671,6 +671,39 @@ class OfflineReplay(unittest.TestCase):
                     self.reject([*args, *flags], "full pack runtime", PATH="",
                                 NEQSIM_MCP_JAR="must-not-resolve.jar")
 
+        # The launcher alone used to produce an attachment receipt. Require the
+        # rendered workflows and the actual modules on both paths before Java.
+        with ZipFile(self.root / "dist/neqsim-public-packs.zip") as archive:
+            for key in archive.namelist():
+                if key.startswith((
+                    "neqsim-community/agents/pvt-agent.md",
+                    "neqsim-community/com.github.copilot/agents/pvt-agent.agent.md",
+                    "neqsim-community/skills/neqsim-fluid-quality-check/",
+                    "neqsim-community/skills/neqsim-thermoml-experimental-data/",
+                )):
+                    entries[key] = archive.read(key)
+        prefix = "neqsim-community/skills/"
+        for changed in (
+            "neqsim-community/agents/pvt-agent.md",
+            "neqsim-community/com.github.copilot/agents/pvt-agent.agent.md",
+            prefix + "neqsim-fluid-quality-check/SKILL.md",
+            prefix + "neqsim-fluid-quality-check/src/fluid_quality_check/checker.py",
+            prefix + "neqsim-thermoml-experimental-data/src/thermoml_experimental_data/units.py",
+        ):
+            with self.subTest(dependency=changed):
+                with ZipFile(kit / "dist/neqsim-public-packs.zip", "w") as bundle:
+                    for key, data in entries.items():
+                        if key == changed:
+                            if key.endswith(".md"):
+                                continue
+                            data = b"raise AssertionError('must not import')"
+                        bundle.writestr(key, data)
+                for flags in (["--check"], []):
+                    error = self.reject([*args, *flags], "full pack dependency", PATH="",
+                                        NEQSIM_MCP_JAR="must-not-resolve.jar")
+                    self.assertIn(changed, error)
+                    self.assertNotIn("must not import", error)
+
     def test_matching_index_cannot_authorize_a_different_runner(self):
         with patch.object(sys, "path", [str(self.root / "tests"), *sys.path]):
             from full_pack_replay import check_runtime
