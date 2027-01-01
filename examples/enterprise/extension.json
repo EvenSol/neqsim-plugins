@@ -6,7 +6,7 @@
   "route": "local",
   "engine": "3.32.0",
   "public": [
-    ["neqsim-community-agents", "agent", "pvt-agent", "2c03d841aea2f32578c34c30bb48a28b0be1aa13"],
-    ["neqsim-community-skills", "skill", "neqsim-fluid-quality-check", "cddec210a7e9f3fb02aa43d27f792b46b6f0d69d"]
+    ["neqsim-community-agents", "agent", "pvt-agent", "2dc480efeefb8648f0e04ab16aae9e6937122a84"],
+    ["neqsim-community-skills", "skill", "neqsim-fluid-quality-check", "cda09fe8b879deecda2d3e380c62a6967366a42e"]
   ]
 }
