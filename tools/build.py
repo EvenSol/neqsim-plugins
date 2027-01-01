@@ -195,6 +195,12 @@ def index_public_pack(session, full, rows, excluded):
         "neqsim/servers/mcp_stdio.py", "neqsim/servers/mcp_session.py",
         "neqsim/servers/runner_modes.py",
     ]
+    # Case 01 also consumes the Copilot rendering and two Python packages.
+    # Pin their bytes in the session without bundling the code a second time.
+    names.append("neqsim-community/com.github.copilot/agents/pvt-agent.agent.md")
+    for skill in ("neqsim-fluid-quality-check", "neqsim-thermoml-experimental-data"):
+        source = full / "neqsim-community/skills" / skill / "src"
+        names.extend(path.relative_to(full).as_posix() for path in source.rglob("*.py"))
     for row in rows:
         if row["repo"] == "neqsim-community-agents" and row["id"] in excluded:
             continue

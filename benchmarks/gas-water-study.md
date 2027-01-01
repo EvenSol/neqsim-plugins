@@ -147,8 +147,13 @@ Expect `operation` to be `attachment_checked`, with `executed` and
 no calculated values or transfer verdict. The `source_engine` and
 `source_jar_sha256` fields describe the validated case declaration.
 There are no execution fields on this receipt. The full kit also checks
-its Java launcher, MCP command and runner properties against the paired
-session index before returning. Keep both archives from the same build.
+the Java launcher, MCP command, runner properties, both PVT agent renderings,
+and the instructions and Python sources used for fluid quality and ThermoML
+comparison against the paired session index. It does this before issuing a
+receipt or importing any community code. Only the files needed for this
+case are checked. For example, if the feed checker is missing, restore the
+matching pair from the trusted build and repeat the check. Do not fill in
+files from another installation. Keep both archives from the same build.
 Even reversed gas and aqueous
 labels can satisfy component balances. Keep the result pending until an
 approved computer can complete a fresh numerical replay.
