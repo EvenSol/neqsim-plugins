@@ -4,7 +4,7 @@ Made by `python scripts/fluid_library.py index`. Every shipped fluid is syntheti
 
 | Fluid | Kind | EoS | Water | Title |
 | --- | --- | --- | --- | --- |
-| `co2-rich-ccs-stream` | gas | SRK | no | CO2-rich stream with light impurities (CCS style) (synthetic) |
+| `co2-rich-ccs-stream` | gas | GERG2008 | no | CO2-rich stream with light impurities (CCS style) (synthetic) |
 | `hydrogen-natural-gas-blend` | gas | SRK | no | Natural gas with 20 mol% hydrogen (synthetic) |
 | `lean-natural-gas` | gas | SRK | no | Lean natural gas (synthetic) |
 | `lng-lean` | liquid | SRK | no | Lean LNG (synthetic) |

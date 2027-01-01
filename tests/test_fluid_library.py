@@ -21,6 +21,12 @@ class FluidLibrary(unittest.TestCase):
         self.assertEqual(problems, [])
         self.assertGreaterEqual(count, 40)
 
+    def test_dense_co2_uses_the_same_model_in_the_catalog_and_process_input(self):
+        entry = fl.discover(("core",))["co2-rich-ccs-stream"]
+        model = fl.read_json(fl.data_file(entry))["model"]
+        self.assertEqual(model, "GERG2008")
+        self.assertEqual(entry["meta"]["eos"], model)
+
     def test_reservoir_types_and_water(self):
         entries = {n: e["meta"] for n, e in fl.discover().items() if e["meta"]["kind"] == "reservoir"}
         self.assertEqual({m["reservoirType"] for m in entries.values()}, {"gas", "gas-condensate", "oil", "heavy-oil"})

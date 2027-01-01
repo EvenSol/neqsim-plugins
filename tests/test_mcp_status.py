@@ -253,6 +253,12 @@ class BatchTest(unittest.TestCase):
             self.assertEqual(engineering_failed(stdio, batch=self.batch), failed)
 
         check(False)
+        # Actual alpha.2 response: nested summary, top-level result rows.
+        check(False, data={"summary": summary})
+        check(False, data={"summary": summary, "results": rows})
+        check(True, data={"summary": summary, "results": None})
+        check(True, data={"summary": dict(summary, succeeded=1)})
+        check(True, results=None, data={"summary": summary})
         check(True, status="partial")
         check(
             True, results=[{k: v for k, v in rows[0].items() if k != "fluid"}, rows[1]]
@@ -312,6 +318,13 @@ class BatchTest(unittest.TestCase):
         repeat["provenance"].update(timestamp="later", computationTimeMs=2)
         repeat["flash"]["phases"].reverse()
         self.assertEqual(original, chunk_signature([{"results": [repeat]}]))
+        summary = {"totalCases": 1, "succeeded": 1, "failed": 0}
+        duplicate = {"summary": summary, "results": [row]}
+        compact = {"summary": summary, "results": [row], "data": {"summary": summary}}
+        self.assertEqual(
+            chunk_signature([dict(duplicate, data=duplicate)]),
+            chunk_signature([compact]),
+        )
         hidden = dict(row, warnings=[], data={"warnings": row["warnings"]})
         self.assertNotEqual(original, chunk_signature([{"results": [hidden]}]))
         for path, value in (
