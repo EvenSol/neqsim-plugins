@@ -50,7 +50,7 @@ The plugin is listed as **NeqSim** in Claude, Codex and ChatGPT, and as `neqsim`
 
 - **A session that can run programs.** The plugin has no calculation server of its own. It runs NeqSim where your assistant runs code.
 - **Java 21 or newer and Python 3.10 or newer.** Standard calculations need no Python packages.
-- **A first download.** The first calculation downloads the NeqSim 4.0.0-alpha.1 runner (about 95 MB) from the NeqSim release on GitHub and checks it against a fixed checksum. Later calculations reuse it. In our test the first flash took 9 seconds including the download and the next one 4 seconds. Your network and machine will differ.
+- **A first download.** The first calculation downloads the NeqSim 4.0.0-alpha.2 runner from the NeqSim release on GitHub and checks it against a fixed checksum. Later calculations reuse it. Set `NEQSIM_MCP_JAR` to select an existing trusted runner. Use `mcp_stdio.py --doctor` to check the selected route and installed wheel.
 
 If Java or the runner is missing, the plugin says so in one line and calculates nothing. To see what a session has, ask "Check whether NeqSim can run here", or run `python scripts/mcp_stdio.py --doctor` in the plugin's `skills/neqsim` folder.
 
@@ -67,7 +67,7 @@ The calculation runs inside your session. The plugin never sends a case to a hos
 
 ## Before you rely on a result
 
-A result is a model prediction from NeqSim 4.0.0-alpha.1, a prerelease, or from NeqSim 3.32.0 on the direct Python route. It is not validated against measurements unless you supply them. Check that the solver converged, that the balances close, that the pressures and units are what you meant, and that the chosen model suits the fluid. Treat reports as screening until a person has confirmed the engineering basis.
+A result is a model prediction from NeqSim 4.0.0-alpha.2, a prerelease, or from NeqSim 3.32.0 on the direct Python route. It is not validated against measurements unless you supply them. Check that the solver converged, that the balances close, that the pressures and units are what you meant, and that the chosen model suits the fluid. Treat reports as screening until a person has confirmed the engineering basis.
 
 ## Run it yourself
 

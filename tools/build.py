@@ -17,7 +17,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SESSION = ROOT / "plugins/neqsim"
 REFERENCES = SESSION / "skills/neqsim/references"
-RUNTIME_VERSION = "4.0.0-alpha.1"
+RUNNER_SCRIPTS = ("mcp_stdio.py", "mcp_session.py", "runner_modes.py", "_runtime_release.py")
 
 
 def source_repos(workspace, fetch):
@@ -192,8 +192,7 @@ def index_public_pack(session, full, rows, excluded):
         "sources.json", "neqsim/plugin.json", "neqsim-community/plugin.json",
         "neqsim/mcp.json", "neqsim/servers/NeqsimMcpLauncher.java",
         "neqsim/servers/neqsim-mcp-server.properties",
-        "neqsim/servers/mcp_stdio.py", "neqsim/servers/mcp_session.py",
-        "neqsim/servers/runner_modes.py",
+        *(f"neqsim/servers/{name}" for name in RUNNER_SCRIPTS),
     ]
     # Case 01 also consumes the Copilot rendering and two Python packages.
     # Pin their bytes in the session without bundling the code a second time.
@@ -256,6 +255,7 @@ def build(args, repos):
             if fields.get(key)
         }
     sys.path.insert(0, str(SESSION / "skills/neqsim/scripts"))
+    from _runtime_release import RELEASE
     from workflow_registry import required_repo
 
     # Discover every pinned source, but never install a native agent whose
@@ -358,7 +358,7 @@ def build(args, repos):
                 "--out",
                 full,
                 "--mcp-version",
-                RUNTIME_VERSION,
+                RELEASE,
                 "--set-version",
                 manifest["version"],
                 "--only",
@@ -395,7 +395,7 @@ def build(args, repos):
             path.write_text(json.dumps(catalog, indent=2) + "\n", encoding="utf-8")
         shutil.copy2(REFERENCES / "sources.json", full / "sources.json")
         # Optional Python stdio entry point for hosts that select a moving runner.
-        for filename in ("mcp_stdio.py", "mcp_session.py", "runner_modes.py"):
+        for filename in RUNNER_SCRIPTS:
             shutil.copy2(session / "skills/neqsim/scripts" / filename,
                          full / "neqsim/servers" / filename)
         index_public_pack(session, full, rows, excluded)
