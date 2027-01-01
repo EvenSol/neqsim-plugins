@@ -210,6 +210,22 @@ Result: a table. At 10 bara the density is 7.80 kg/m3 and Z is 0.975. At 40 bara
   <img src="./assets/manual/phase-envelope.png" alt="Phase envelope with the bubble line, the dew line, the critical point, a cricondenbar of 75.1 bara and a cricondentherm of -27.7 °C" width="640">
 </p>
 
+**Wet gas and gas with inhibitors.** Include water, methanol or glycol in the feed.
+Use an association model such as SRK-CPA where suitable for the mixture, and check
+which liquid phase appears. Older runners can reach the tracing limit with these
+feeds. For a targeted dew-line study, choose a pressure range and bracket the
+appearance of the relevant liquid with multiphase temperature–pressure flashes
+at each pressure. Report only the range and phases you verified.
+
+If `getPhaseEnvelope` returns a nonempty `data.separatedComponents`, label
+`data.envelope` and its extrema as results for the feed with those components
+removed. Plot `data.aqueousDewLine` separately when it contains points. An empty
+aqueous curve leaves the aqueous condensation boundary unresolved. Use the full
+feed at the operating pressure to check for liquid, since liquid can form outside
+the reduced-composition envelope. Check the warning and avoid using the reduced
+extrema for whole-feed limits, especially for alcohol-rich or CPA cases. See the
+[core example and limits](https://github.com/equinor/neqsim/blob/353c1e39dd0fbe88d2d9266895f39b9214827075/docs/pvtsimulation/phase_envelope_guide.md).
+
 ### Hydrate margin
 
 > What is the hydrate margin for 90 mol% methane and 10 mol% water at 100 bara and 5 °C? Use CPA.
