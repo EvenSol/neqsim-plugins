@@ -6,7 +6,7 @@
 
 This manual is for people who use the plugin by talking to an assistant (Claude, ChatGPT, Copilot or Codex). You do not run commands yourself. The manual shows what to ask and distinguishes the original NeqSim 3.32.0 examples from the calculation gallery replayed on an earlier MCP runner. Numbers and figures are labeled with their execution basis.
 
-The plugin source pins NeqSim 4.0.0-alpha.2 for MCP and the 3.32.0 wheel for direct Python. The original examples use 3.32.0 and the saved gallery replay used alpha.1. Check your installed runner with `mcp_stdio.py --doctor` before comparing results.
+Plugin 0.1.21 · NeqSim 4.0.0-alpha.2 MCP runner · direct Python wheel 3.32.0. The original examples use 3.32.0. Check your installed runner with `mcp_stdio.py --doctor` before comparing results.
 
 Ask “Use stable mode” for the latest non-prerelease or “Use development mode and report the NeqSim commit” for recent master changes. Both modes check GitHub at launch. Development builds the official source locally with Git and JDK 21+, then reuses the runner until master changes. A build can take several minutes. Keep related cases in one session or batch. These choices affect MCP calculations only.
 
@@ -34,7 +34,7 @@ Ask “Use stable mode” for the latest non-prerelease or “Use development mo
 
 Start with a fluid or process, ask for the calculation and its checks, and keep the result's version, units and assumptions. The assistant discovers the tool schema and routes more involved engineering work to the pinned core or community workflow. A listed tool is not proof that every use of it is validated.
 
-The [checked calculation gallery](https://github.com/equinor/neqsim-plugins/blob/main/docs/calculation-gallery/README.md) ran seven public synthetic cases with 3.32.0. They were replayed on the SHA-256-verified 4.0.0-alpha.1 MCP server through the plugin's local command-line client (Java 21), and all nine gallery checks passed. Times below are rounded wall times for this one warm-server replay, including the checks and plots, not service promises or 3.32.0 timing measurements. Startup/download is excluded. The [complete replay results and provenance](https://github.com/equinor/neqsim-plugins/blob/main/docs/calculation-gallery/replay-4.0.0-alpha.1.json) are saved separately from the original figures. No full chat-client conversation was tested.
+The [checked calculation gallery](https://github.com/equinor/neqsim-plugins/blob/main/docs/calculation-gallery/README.md) ran seven public synthetic cases with 3.32.0. They were replayed on the SHA-256-verified 4.0.0-alpha.1 MCP server through the plugin's local command-line client (Java 21), and all nine gallery checks passed. Times below are rounded wall times for this one warm-server replay, including the checks and plots, not service promises or 3.32.0 timing measurements. Startup/download is excluded. The [complete replay results and provenance](https://github.com/equinor/neqsim-plugins/blob/main/docs/calculation-gallery/replay-4.0.0-alpha.1.json) are saved separately from the original figures. The same nine checks passed in the [alpha.2 replay](https://github.com/equinor/neqsim-plugins/blob/main/docs/calculation-gallery/replay-4.0.0-alpha.2.json). No full chat-client conversation was tested.
 
 | Calculation | Example prompt | What comes back | Evidence and replay time |
 | --- | --- | --- | --- |

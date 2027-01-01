@@ -2,7 +2,7 @@
 
 This page follows one gas from a simple flash to a dynamic run. For each step it shows what you can ask, the answer NeqSim gave and how the answer was checked. All data are invented.
 
-The original numbers and figures come from `gallery.py` and the NeqSim 3.32.0 runner. The same cases were replayed on the pinned 4.0.0-alpha.1 runner through the plugin's local command-line MCP client: [separate replay results](replay-4.0.0-alpha.1.json), including the runner digest, timings and nine passing checks. The original `results.json` and figures remain 3.32.0 evidence. The script stops with an error if a check fails. The checks show that the calculations are consistent. They do not validate the models against measurements.
+The original numbers and figures come from `gallery.py` and the NeqSim 3.32.0 runner. The seven cases were replayed through the local command-line MCP client on [alpha.1](replay-4.0.0-alpha.1.json) and [alpha.2](replay-4.0.0-alpha.2.json). Each record retains its runner digest, timings and nine passing checks. The original `results.json` and figures remain 3.32.0 evidence. The script stops with an error if a check fails. The gallery checks calculation consistency. Validation against measurements requires separate evidence.
 
 **The gas**, in mol%: nitrogen 1, CO2 2, methane 80, ethane 8, propane 5, n-butane 2, n-hexane 2.
 
