@@ -78,6 +78,55 @@ class WorkflowTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, f"Missing skill: neqsim/{layout}"):
             self.registry.resolve(*root)
 
+    def test_gas_treatment_water_spec_handoff(self):
+        """Exercise the agent's metric instruction against the shipped skill."""
+        agent = "gas-treatment-agent"
+        skill = "neqsim-water-dewpoint-dehydration-screening"
+        plan = self.registry.resolve(self.module.AGENTS, "agent", agent)
+        self.assertIn(
+            (self.module.SKILLS, skill, self.registry.pins[self.module.SKILLS]),
+            [(s["repo"], s["id"], s["revision"]) for s in plan["required_skills"]],
+        )
+        pack = ROOT / "dist/neqsim-public-packs.zip"
+        with ZipFile(pack) as bundle:
+            for path in (
+                f"agents/{agent}.md",
+                f"com.github.copilot/agents/{agent}.agent.md",
+            ):
+                with self.subTest(path=path):
+                    instructions = bundle.read("neqsim-community/" + path).decode()
+                    self.assertIn('water_spec_unit="mg/Sm3"', instructions)
+                    self.assertIn("standard conditions", instructions)
+
+        # Import from the archive only. A developer checkout or installed
+        # distribution could otherwise hide a stale or incomplete package.
+        probe = """
+import sys
+sys.path.insert(0, sys.argv[1])
+from water_dewpoint_dehydration_screening import WaterDewpointModel
+
+model = WaterDewpointModel()
+case = dict(pressure=70.0, temperature=293.15)
+metric = model.evaluate(**case, water_spec=32, water_spec_unit="mg/Sm3")
+field = model.evaluate(**case, water_spec=32 / 16.05)
+assert metric.dehydration_required and field.dehydration_required
+assert metric.water_spec_mg_sm3 == 32
+assert abs(metric.spec_ratio - field.spec_ratio) < 0.01
+ambiguous = model.evaluate(**case, water_spec=32)
+assert ambiguous.dehydration_warning == "watch" and ambiguous.warnings
+try:
+    model.evaluate(**case, water_spec=32, water_spec_unit="ppm")
+except ValueError as exc:
+    assert "water_spec_unit" in str(exc)
+else:
+    raise AssertionError("An unsupported water specification unit was accepted")
+"""
+        subprocess.run(
+            [sys.executable, "-I", "-S", "-c", probe,
+             str(pack / "neqsim-community/skills" / skill / "src")],
+            check=True,
+        )
+
     def test_public_catalog_closure(self):
         with ZipFile(ROOT / "dist/neqsim-public-packs.zip") as bundle:
             self.assertEqual(
