@@ -4,9 +4,9 @@
 
 # NeqSim plugin user manual
 
-This manual is for people who use the plugin by talking to an assistant (Claude, ChatGPT, Copilot or Codex). You do not run commands yourself. The manual shows what to ask and distinguishes the original NeqSim 3.32.0 examples from the calculation gallery replayed on the pinned MCP server. Numbers and figures are labeled with their execution basis.
+This manual is for people who use the plugin by talking to an assistant (Claude, ChatGPT, Copilot or Codex). You do not run commands yourself. The manual shows what to ask and distinguishes the original NeqSim 3.32.0 examples from the calculation gallery replayed on an earlier MCP runner. Numbers and figures are labeled with their execution basis.
 
-Plugin 0.1.21 · NeqSim 4.0.0-alpha.1 replay server · direct Python wheel 3.32.0. The original examples and illustrations are from 3.32.0; the separate gallery replay below uses the pinned server. Your numbers can differ.
+The plugin source pins NeqSim 4.0.0-alpha.2 for MCP and the 3.32.0 wheel for direct Python. The original examples use 3.32.0 and the saved gallery replay used alpha.1. Check your installed runner with `mcp_stdio.py --doctor` before comparing results.
 
 Ask “Use stable mode” for the latest non-prerelease or “Use development mode and report the NeqSim commit” for recent master changes. Both modes check GitHub at launch. Development builds the official source locally with Git and JDK 21+, then reuses the runner until master changes. A build can take several minutes. Keep related cases in one session or batch. These choices affect MCP calculations only.
 
@@ -54,7 +54,7 @@ The [checked calculation gallery](https://github.com/equinor/neqsim-plugins/blob
 
 ### Worked examples from the gallery
 
-The synthetic gas composition and complete input definitions are in the gallery. The values here are from the pinned alpha.1 replay, rounded as indicated; the linked figures are the original 3.32.0 illustrations, not regenerated images of the replay.
+The synthetic gas composition and complete input definitions are in the gallery. The values here are from the saved alpha.1 replay, rounded as indicated; the linked figures are the original 3.32.0 illustrations, not regenerated images of the replay.
 
 - **Compression sweep:** “Remove the liquid at 30 bara and compress 50 t/h of feed. Show power and discharge temperature from 50 to 120 bara, with 75% isentropic efficiency.” At 90 bara SRK gives about 2,435 kW against CoolProp's 2,416 kW; the largest sweep difference was below the declared 3% tolerance. [Power figure](https://github.com/equinor/neqsim-plugins/blob/main/docs/calculation-gallery/figures/compressor-power.png).
 - **Model comparison:** “Run the same scrubber, compressor and aftercooler at 90 bara with SRK, PR and GERG-2008.” The calculated powers are approximately 2,435, 2,375 and 2,416 kW; the spread is 2.47%, below the declared 5% cross-model comparison limit. Agreement between models is not measurement validation. [Model comparison table](https://github.com/equinor/neqsim-plugins/blob/main/docs/calculation-gallery/README.md#4-how-much-does-the-model-matter).
@@ -593,9 +593,9 @@ You can also write directly at [NeqSim discussions](https://github.com/equinor/n
 
 The [process guide](https://github.com/equinor/neqsim-plugins/blob/main/docs/process-models.md) and the [SURF guide](https://github.com/equinor/neqsim-plugins/blob/main/docs/surf-studies.md) have the details.
 
-### Pure CO₂ and hydrogen viscosity on the pinned MCP runner
+### Pure CO₂ and hydrogen viscosity on alpha.1
 
-The plugin's pinned **4.0.0-alpha.1** MCP runner has known transport-property limitations, separate from equation-of-state density accuracy. The reporter measured the following deviations below the reference viscosity on that runner ([Colab #938](https://github.com/EvenSol/NeqSim-Colab/issues/938), [#939](https://github.com/EvenSol/NeqSim-Colab/issues/939#issuecomment-8196349927)):
+The earlier **4.0.0-alpha.1** MCP runner had transport-property limitations, separate from equation-of-state density accuracy. The reporter measured the following deviations below the reference viscosity on that runner ([Colab #938](https://github.com/EvenSol/NeqSim-Colab/issues/938), [#939](https://github.com/EvenSol/NeqSim-Colab/issues/939#issuecomment-8196349927)):
 
 | Pure fluid | Reported conditions | Viscosity deviation |
 | --- | --- | --- |
@@ -627,4 +627,4 @@ These are historical reports for the direct-wheel/legacy runner release. Upstrea
 
 **What has been tried**
 
-The original chapter examples were run with NeqSim 3.32.0 from the command line in a Claude cloud session. The gallery was also replayed in a ChatGPT execution session using the plugin’s command-line MCP client on the pinned 4.0.0-alpha.1 server: seven cases and nine passed checks. This was a tool replay, not a natural-language chat-client prompt test. Saving to Google Drive and opening the file again was tried with an earlier release. A full conversation in Claude, ChatGPT, VS Code or Copilot has not been checked for this release, so the wording of the assistant's answers will differ from the examples.
+The original chapter examples were run with NeqSim 3.32.0 from the command line in a Claude cloud session. The gallery was also replayed in a ChatGPT execution session using the plugin’s command-line MCP client on the 4.0.0-alpha.1 server: seven cases and nine passed checks. This was a tool replay, not a natural-language chat-client prompt test. Saving to Google Drive and opening the file again was tried with an earlier release. A full conversation in Claude, ChatGPT, VS Code or Copilot has not been checked for this release, so the wording of the assistant's answers will differ from the examples.

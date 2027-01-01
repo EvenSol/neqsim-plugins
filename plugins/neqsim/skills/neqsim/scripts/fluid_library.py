@@ -34,10 +34,13 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from _runtime_release import RELEASE
+
 SKILL = Path(__file__).resolve().parents[1]
 LIB = SKILL / "library" / "fluids"
 LAYERS = ("user", "community", "core")
-RELEASE = "4.0.0-alpha.1"
 KINDS = ("reservoir", "gas", "liquid")
 REQUIRED = ("title", "description", "kind", "status", "tags", "classification", "format", "file",
             "eos", "source", "validated")

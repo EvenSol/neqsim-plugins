@@ -85,6 +85,87 @@ def check_flash_batch(scripts, example):
         assert "Traceback" not in rejected.stderr, rejected.stderr
 
 
+def check_pinned_calculation_regressions(scripts):
+    """Exercise the published runner through the installed standard-library client."""
+    client = [sys.executable, "-I", "-S", scripts / "mcp_stdio.py", "--call"]
+
+    def call(tool, args, status):
+        reply = subprocess.run(
+            [*client, tool], input=json.dumps(args), text=True, capture_output=True
+        )
+        assert reply.returncode == (0 if status == "success" else 1), reply.stderr
+        envelope = json.loads(reply.stdout)
+        assert not envelope.get("isError"), envelope
+        result = json.loads(envelope["content"][0]["text"])
+        assert result["status"] == status, result
+        return result
+
+    base = json.loads(
+        (scripts.parent / "library/core/gas-compression-export.json").read_text()
+    )
+    power = "stage 1.power"
+    unknown = "stage 1.outTemperature"
+    study = call(
+        "runParametricStudy",
+        {
+            "studyJson": {
+                "baseProcess": base,
+                "sweeps": [
+                    {
+                        "address": "feed.flowRate",
+                        "unit": "kg/hr",
+                        "values": [100000, 50000, 0, -20000],
+                    }
+                ],
+                "outputs": [
+                    {"address": power, "unit": "kW"},
+                    {"address": unknown, "unit": "C"},
+                ],
+            }
+        },
+        "success",
+    )
+    assert study["qualityGate"]["verdict"] == "warning", study
+    assert study["totalCases"] == 4 and study["convergedCases"] == 3, study
+    high, half, zero, rejected = study["cases"]
+    for case in (high, half, zero):
+        assert case["converged"] and case["valid"], case
+        assert unknown in case["outputErrors"], case
+    assert high["outputs"][power] > 0.0
+    assert math.isclose(
+        high["outputs"][power], 2 * half["outputs"][power], rel_tol=1e-7
+    )
+    assert zero["outputs"][power] == 0.0
+    assert not rejected["converged"] and not rejected.get("outputs"), rejected
+    assert (
+        "feed.flowRate" in rejected["error"] and "physical limits" in rejected["error"]
+    )
+    assert study["outputSummary"][power]["sampleCount"] == 3, study
+
+    dose = call(
+        "runFlowAssurance",
+        {
+            "flowAssuranceJson": {
+                "analysis": "hydrateDose",
+                "model": "CPA",
+                "components": {"methane": 0.98, "water": 0.02},
+                "inhibitor": "MEG",
+                "waterBasis": "freeWater",
+                "pressure_bara": 80.0,
+                "temperature_C": 5.0,
+                "requiredMargin_C": 3.0,
+                "waterKgPerHour": 50.0,
+                "maxKgPerKgWater": 0.0,
+            }
+        },
+        "error",
+    )
+    assert dose["qualityGate"]["verdict"] == "failed", dose
+    assert any(
+        "maxKgPerKgWater must be greater than 0" in e["message"] for e in dose["errors"]
+    ), dose
+
+
 def check_envelope_options(scripts):
     # The pinned Java binding ignores extra arguments. A later unsupported
     # setting must stop the whole input before the first tool invocation.
@@ -493,6 +574,7 @@ def main():
         assert stdio_payload["status"] == "success"
         assert stdio_payload["provenance"]["converged"]
         check_flash_batch(scripts, example)
+        check_pinned_calculation_regressions(scripts)
         check_envelope_options(scripts)
         check_native_batch(scripts, example)
         advertised = json.loads(
@@ -616,8 +698,9 @@ def main():
         properties = archive.read(
             "neqsim/servers/neqsim-mcp-server.properties"
         ).decode()
-        assert "version=4.0.0-alpha.1\n" in properties
-        assert "jar=neqsim-mcp-server-4.0.0-alpha.1-runner.jar\n" in properties
+        assert "version=4.0.0-alpha.2\n" in properties
+        assert "jar=neqsim-mcp-server-4.0.0-alpha.2-runner.jar\n" in properties
+        assert "neqsim/servers/_runtime_release.py" in members
     checker = FluidQualityChecker(required_components=("methane", "water"))
     assert checker.check(result["feed_mole_fraction"]).is_usable
     assert not checker.check({"methane": 0.9, "water": -0.1}).is_usable

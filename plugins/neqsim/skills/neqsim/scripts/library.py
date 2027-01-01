@@ -37,11 +37,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from _runtime_release import RELEASE
+
 SKILL = Path(__file__).resolve().parents[1]
 LIB = SKILL / "library"
 SHIPPED = ("core", "community", "experimental")
 LAYERS = ("user",) + ("community", "core", "experimental")
-RELEASE = "4.0.0-alpha.1"
 META_KEYS = ("title", "description", "kind", "status", "tags", "classification")
 
 
