@@ -220,11 +220,12 @@ def check_native_batch(scripts, example):
         result = subprocess.run(
             command, input=json.dumps(args), capture_output=True, text=True
         )
-        assert (result.returncode == 0) == success, result.stderr
+        assert (result.returncode == 0) == success, (result.stderr, result.stdout[:1500])
         return json.loads(json.loads(result.stdout)["content"][0]["text"])
 
     response = call(batch, True)
-    results = response["data"]["results"]
+    results = response["results"]
+    assert response["data"].get("results", results) == results
     # Same SRK-CPA release as case 01. Allow 1e-8 absolute mole fraction.
     for row, ppm in zip(
         results[:3], (686.814379, 919.537581, 1218.708269), strict=True
@@ -322,6 +323,8 @@ def check_native_batch(scripts, example):
         first = records[0]["response"]["content"][0]
         payload = json.loads(first["text"])
         for block in (payload, payload["data"]):
+            if "results" not in block:
+                continue
             row = block["results"][0]
             for view in (row, row["data"]):
                 view["fluid"] = block["results"][1]["fluid"]

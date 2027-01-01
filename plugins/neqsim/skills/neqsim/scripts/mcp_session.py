@@ -688,7 +688,11 @@ def _batch_failed(payload, batch):
     data = payload.get("data", payload)
     if not isinstance(data, dict) or payload.get("status") != "success":
         return True
-    summary, rows = data.get("summary"), data.get("results")
+    # Alpha.2 avoids duplicating large batch rows in data, retaining them
+    # at the top level. An explicitly present conflicting copy is still
+    # invalid, as are missing rows in both locations.
+    summary = data.get("summary", payload.get("summary"))
+    rows = data.get("results", payload.get("results"))
     if not isinstance(summary, dict) or not isinstance(rows, list):
         return True
     # ApiEnvelope also exposes compatibility copies at the top level.
