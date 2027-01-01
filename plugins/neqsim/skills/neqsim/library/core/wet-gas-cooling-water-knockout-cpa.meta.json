@@ -22,14 +22,14 @@
     }
   ],
   "validated": {
-    "neqsim": "4.0.0-alpha.1",
-    "date": "2026-12-26",
+    "neqsim": "4.0.0-alpha.2",
+    "date": "2027-01-01",
     "gate": "passed",
-    "notes": "Check the hydrate margin separately with the hydrate workflow before using the cold case."
+    "notes": "Check the hydrate margin separately with the hydrate workflow before using the cold case. Illustrative cold-utility basis: 0 \u00b0C supply, 5 \u00b0C return and a 5 K minimum approach."
   },
   "source": "EvenSol/neqsim-plugins",
-  "processSha256": "1e7a579d6a4eab0dd7a24763f6aace4234b14743b8c20ed62a1a7167c125e25c",
-  "drawioFor": "1e7a579d6a4eab0dd7a24763f6aace4234b14743b8c20ed62a1a7167c125e25c",
+  "processSha256": "86b17be8b4585e418f709f88db73208d9fc1f973192d456b2cdcd1400b2d56bc",
+  "drawioFor": "86b17be8b4585e418f709f88db73208d9fc1f973192d456b2cdcd1400b2d56bc",
   "drawingReview": {
     "neqsim": "3.32.0",
     "sheets": [

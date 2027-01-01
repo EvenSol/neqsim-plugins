@@ -50,6 +50,18 @@
         "outTemperature": [
           -5.0,
           "C"
+        ],
+        "utilitySupplyTemperature": [
+          -15,
+          "C"
+        ],
+        "utilityReturnTemperature": [
+          -10,
+          "C"
+        ],
+        "utilityApproachTemperature": [
+          5,
+          "K"
         ]
       }
     },
